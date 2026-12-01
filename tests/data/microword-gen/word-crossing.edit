@@ -1,0 +1,7 @@
+# YBUS-DEST-SEL widened to bit 32 crosses from word 0 into word 1.
+# expect: field YBUS-DEST-SEL crosses a 32-bit word boundary
+@@ old
+field YBUS-DEST-SEL 28 4
+@@ new
+field YBUS-DEST-SEL 28 5
+@@ end

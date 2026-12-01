@@ -1,0 +1,1034 @@
+<p class="lede">Chapter 2 treated each processor&rsquo;s memory as a column of bits that
+is simply there. This chapter looks at what the memory is made of, why some
+reads take twice as long as others, and how the machine notices, and often
+repairs, a bit that has gone wrong. It ends with the housekeeping the
+processor chip does besides arithmetic, and with the way the sequencer keeps
+each program inside the memory it was given.</p>
+
+<h2 id="memory-chips">Ordinary memory chips, 22 bits at a time</h2>
+
+<p>Apart from each processor&rsquo;s flags and latches, and a small bank of
+chip-wide settings that a later section of this chapter describes, the
+processor chips hold no data. The memory sits outside them, in ordinary
+memory chips bought from other makers <ref>TS87 p. 24</ref>. Each processor chip is wired to its
+memory by 22 lines: 16 for data, one for each of its processors, and 6 more
+used for error checking <ref>TS90 p. 92; BETA p. 28</ref>. The two
+processor chips of a node together have a path 44 bits wide
+<ref>TS90 p. 92</ref>. The node drawing in Chapter 2
+(<a data-fig="ts90-node"></a>) shows the two 22-bit paths, one to each
+chip, each arriving at a block marked <a data-term="ecc" data-forward>ECC</a>; this chapter explains what
+that block does.</p>
+
+<p>In every cycle that touches memory, a processor chip reads or writes 22
+bits at once: the 16 data bits at the bit address the sequencer sent, one
+in each processor&rsquo;s column, and the 6 extra bits that belong with
+them. The extra bits are computed from the 16 data bits each time they are
+written <ref>BETA pp. 21-22</ref>. What they are for, and how they are computed,
+is most of this chapter. First, though, the memory chips themselves.</p>
+
+<p>The memory chips came in three sizes. The release notes for version
+6.1 of Paris, of January 1992, name the machine&rsquo;s memory options by
+the size of their memory chips. Chips of 256K bits, the &ldquo;small
+memories&rdquo;, give each processor 64K bits of memory; chips of 1M bits
+(1,048,576), the &ldquo;large memories&rdquo;, give each processor 256K
+bits; and chips of 4M bits, the &ldquo;jumbo memories&rdquo;, give each
+processor 1M bits <ref>PARIS60 pp. 700-701</ref>.</p>
+
+<p class="inference">In every option a memory chip holds four times as
+many bits as one processor&rsquo;s memory. That suggests that each chip
+holds four bits at every address, so that the chips are four bits
+wide.</p>
+
+<p>A test program that Thinking Machines wrote in 1991 names the memory
+chip behind a failing bit. It puts each processor chip&rsquo;s 16 data
+bits on four memory chips, four bits on each, and the 12 error-checking
+bits of a node&rsquo;s two processor chips on two more memory chips, six
+on each: ten memory chips for each node
+<ref>ARC61 tape 2, cm-optional diagnostics/chip/f6102/memory-tester.sbin4</ref>.
+That supports four-bit chips for the data.</p>
+
+<p>A slide from a Thinking Machines seminar for customers draws a node
+another way. Beside the two processor chips, and a third chip that
+connects the floating-point unit, it shows eight data chips and three
+chips for error checking, with 16 data bits and 6 error-checking bits
+going to each processor chip. It
+labels the memory 32 sets of 64K &times; 1 bits
+<ref>R5SLIDES p. 3</ref>.</p>
+
+<p class="inference">Eleven chips of four bits fit that drawing on the
+small memories, with 64K bits for each processor: eight chips hold the
+32 data bits and three hold the 12 error-checking bits, four on
+each.</p>
+
+<p class="unknown">The test program and the slide disagree: two chips of
+six error-checking bits, or three chips. Both are Thinking Machines
+statements, and neither says which memory option it describes. That they
+describe different options is only a guess, and how the error-checking
+chips of the larger memories are organized is not known. No source
+states outright how the memory chips were organized.</p>
+
+<p class="inference">The 1988 technical report labels the memory in its
+drawing of one processor &ldquo;64K &times; 1 bits&rdquo;
+<ref>HA88 p. 8</ref>, which Chapter 2 showed
+(<a data-fig="ha88-processor"></a>). That label reads best as one
+processor&rsquo;s view of memory, one bit at each of 64K addresses, and
+not as a description of the chips. The reference manual draws the same
+conclusions (<a data-manual="5.1"></a>).</p>
+
+<h2 id="dram-pages">Rows, pages and page faults</h2>
+
+<p>The memory is of the kind called
+<dfn data-term="dram" data-gloss="Dynamic random-access memory: the common kind of memory chip, which keeps each bit as a tiny electric charge in a grid of rows and columns and must have its charges renewed regularly.">DRAM</dfn>,
+short for dynamic random-access memory; the manual for programs inside the
+sequencer speaks of the rows of its &ldquo;dynamic memory&rdquo;
+<ref>IMP p. 19</ref>. A DRAM chip keeps
+each bit as a tiny electric charge, and it arranges its bits in a grid
+of rows and columns. To read a bit, the chip first opens the whole row
+that holds it, copying the row into a set of amplifiers along its edge, and
+then picks the one column wanted. Once a row is open, more bits from the
+same row can be read quickly; a bit from another row means closing the open
+row and opening a new one, which takes extra time. That is how DRAM chips
+of the period worked in general, and the CM-2&rsquo;s documents use the
+same picture.</p>
+
+<p>Thinking Machines&rsquo; documents call a DRAM row a page. A read from a
+different page than the access before it, read or write, is a
+<dfn data-term="page-fault" data-gloss="On the CM-2, a memory read from a different DRAM row (page) than the access before it. The row must be opened first, so the cycle takes 8 ticks instead of 4.">page fault</dfn>
+<ref>IMP p. 19</ref>. (The word means something quite different on most
+other computers, where a page fault is the operating system fetching
+memory from disk. Here it only means opening a new row.) A cycle that
+reads memory normally lasts 4 of the sequencer&rsquo;s clock
+<a data-term="clock-tick" data-forward>ticks</a>; a page fault stretches it
+to 8 <ref>IMP p. 19</ref>. <a data-fig="dram-page"></a> shows the idea
+on a made-up chip, far smaller than any real one.
+<span class="synthetic">Synthetic example</span></p>
+
+<figure data-fig="dram-page" data-svg="dram-page.svg"
+ data-alt="Left: a made-up memory chip drawn as a grid of 8 rows and 12 columns, with row 2 highlighted and copied into a strip below labelled row 2 held open, the page, with a note that real rows are far longer. Right: four reads drawn as bars to scale. Reading row 2, column 5 and then row 2, column 9 take 4 ticks each because row 2 is open. Reading row 6, column 1 takes 8 ticks because row 6 must be opened first, a page fault. Reading row 6, column 3 then takes 4 ticks again.">
+<figcaption>Rows and pages. A read from the row that is already open takes 4
+ticks; a read from another row has to open it first and takes 8, which the
+CM-2&rsquo;s documents call a page fault. The chip is made up, with only
+8 rows of 12 bits.</figcaption>
+</figure>
+
+<p>The microcode can tell the sequencer how to treat pages: normally, or as
+if every access were a page fault, or as if none were
+<ref>rev-4-uwdefs, ENC FLD A</ref>. The cost of crossing pages is easy to
+see in a published figure. A low-level routine that moves a field between
+chips, sending the value of each of twelve processors on every chip to a
+different chip, takes 0.75 microseconds per bit when the source and the
+destination fields are on the same DRAM page, and 1.05 microseconds per bit when they are not: 25 or 34
+microseconds for 32 bits <ref>CMIS p. 42</ref>.</p>
+
+<p class="inference">Applied to the addition of Chapter 2, the page-fault
+rule of the manual for programs inside the sequencer <ref>IMP p. 19</ref>
+has a plain consequence. If the fields A and B lie on different pages,
+every LOADB reads page B just after the STORE wrote page A, and every LOADA
+reads page A just after the LOADB read page B, so both reads are page
+faults. With the 7-tick STORE of the tool that assembled the microcode
+<ref>ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>,
+each bit then costs 8 + 8 + 7 = 23 ticks instead of 4 + 4 + 7 = 15, about
+half as long again. No source works the example; the reference manual
+makes the same count (<a data-manual="9.1"></a>).</p>
+
+<h2 id="page-length">From address to row and column: how long a page is</h2>
+
+<p>How long is a page? The manual for programs inside the sequencer gives
+two lengths: pages of 256 bits in machines with &ldquo;64k
+memories&rdquo;, and of 1,024 bits in machines with &ldquo;1 Megabyte
+memories&rdquo; <ref>IMP p. 19</ref>. It does not say what the two names
+measure, and neither matches an option exactly. No option gives a
+processor a megabyte, and the low-level programmers&rsquo; manual of the
+same year lists only 64K and 256K bits per processor
+<ref>CMIS p. 7</ref>, so the second name describes an option that manual
+does not list. The answer lies in the way an address reaches the memory
+chips.</p>
+
+<p>DRAM chips of the period took their address in two halves on the same
+pins: first the row, then the column. Some of the address bits therefore
+form the row and the rest the column, and that choice sets the length of
+a page. The column picks one bit within the open row, so a page holds as
+many addresses as the column bits can count.</p>
+
+<p>The sequencer sends each bit address to the processor boards on 20
+wires, one for each bit <ref>SEQSCH sheet 35</ref>. It does not always
+send bit 9 on wire 9, or bit 12 on wire 12. As the sequencer takes in
+each new address, logic on its board rearranges the bits according to a
+two-bit code for the size of the memory, one of the settings the
+sequencer keeps
+<ref>SEQSCH sheet 29</ref>. A test program that Thinking Machines wrote
+in 1991 sets each code in turn, gives the sequencer addresses, reads back
+what it will send, and checks the rearrangement
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-maddr.sbin4</ref>.
+With the code for the jumbo memories, for example, address bits 17 to
+10 go out on wires 15 to 8, bit 18 on wire 17, and bits 9 and 8 on wires
+18 and 16. The low eight bits always go out on wires 7 to 0. The
+reference manual gives the whole table
+(<a data-manual="5.3"></a>).</p>
+
+<p>Under the code for the large memories the test accepts either of two
+bits on wire 18, address bit 18 or address bit 9
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-maddr.sbin4</ref>.
+<span class="certainty inference">The two answers most likely belong to
+two versions of the sequencer. The wire matters only to a jumbo memory
+under the code for large memories, which is the code the start-up
+program sets on a machine whose boards carry memories of both larger
+sizes. With bit 9 on the wire, the sequencer and the node&rsquo;s own
+address chip, described next, reach the same bit at every address; with
+bit 18 they reach different bits for half the addresses. And Thinking
+Machines&rsquo; own start-up code says that a changed sequencer handles
+that mix</span>
+<ref>ARC61 tape 2, cm-optional boot/beta/f6101/init.lisp</ref>.
+<span class="certainty unknown">Which machines had which version is not
+known.</span></p>
+
+<p>Each node also has a chip that can supply addresses of its own, which
+<a data-chapter="sprint"></a> describes, and that chip forms the row and
+the column itself. It has ten address outputs and an input that chooses
+whether they carry the row or the column
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>.
+A second 1991 test sets it for each memory size in
+turn and checks the row and column it makes. With the setting that
+matches the memory, the column is the address&rsquo;s low 8, 9 or 10
+bits and the row the next 8, 9 or 10, for the small, large and jumbo
+memories
+<ref>ARC61 tape 2, cm-optional diagnostics/sprint/f6100/indirect-address-tests.sbin4</ref>.
+<span class="certainty inference">That makes 16, 18 or 20 address bits
+in all, just as many as memory chips of four bits at each address need
+in the three sizes, which supports the four-bit chips of the first
+section, if the chip&rsquo;s rows and columns do reach the memory
+chips, itself an inference (below)</span>.</p>
+
+<p class="inference">No drawing of a processor board has been found, so
+how a board connects the 20 wires to the memory chips&rsquo; pins is an
+inference. The processors and the node&rsquo;s own chip read and write
+the same memory, so for every address both must reach the same bit. Only
+one wiring makes the two tests agree under the jumbo code: wires 8 to
+15, 17 and 19 go to the row pins, wires 0 to 7, 16 and 18 to the column
+pins, and smaller chips use only the lower pins. The same wiring then
+makes the two agree under the other codes, for each memory size under its
+own code. The step rests on three things no source says: that the
+wiring does not change with the code, that both paths drive the same
+chip pins, and that one board design serves all three sizes
+(<a data-manual="5.3"></a>).</p>
+
+<p class="inference">With that wiring, and the code that matches the
+memory, a page holds 256, 512 or 1,024 consecutive bit addresses in the
+small, large and jumbo memories, because the column is the
+address&rsquo;s low 8, 9 or 10 bits. The manual&rsquo;s two lengths are
+then the smallest and the largest, its names read as bits per processor;
+it never mentions 512.</p>
+
+<p>A Thinking Machines design document for the sequencer, of March 1987,
+states the same three lengths by memory chip: 256 bits with chips of
+256K bits, 512 with chips of 1M bits and 1,024 with chips of 4M bits. It
+asks that a run of accesses within one page send only the column
+<ref>DEF5 pp. 22-23</ref>. So Thinking Machines itself gives the lengths,
+though in an early design document; how the wires produce them is still
+the inference above.</p>
+
+<p>The system software of 1991 gives another clue. Its layout of memory
+sets aside for the router an area of 512 bits, starting at a multiple of
+512, which it calls a page and places so that the router&rsquo;s reads
+and writes stay within one DRAM page
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/memory.lisp</ref>.
+<span class="certainty inference">With the page lengths above, that
+holds in the large and jumbo memories; in the small memories the area
+spans two pages.</span></p>
+
+<p class="inference">The sequencer&rsquo;s circuit that notices a change
+of page compares the top 12 bits of each new address with what the
+wires still carry from the address before, and it too is given the
+memory-size code <ref>SEQSCH sheets 29, 43</ref>. Under each code, every address bit that
+goes to a row pin enters the same part of the circuit as the wire that
+carries it. So the circuit most likely compares just the bits that form
+the row, wherever the code puts them. One case shows it plainly. Under
+the jumbo code, address bits 9 and 8 travel on wires 18 and 16. The part
+of the circuit that takes those two address bits does not see those two
+wires, and it keeps no copy of the address before
+<ref>SEQSCH sheet 29</ref>, so a change in bit 9 or 8 cannot count as a
+new page: they are column bits, as a page of 1,024 addresses needs
+(<a data-manual="5.4"></a>).</p>
+
+<p class="unknown">The drawings do not show the logic inside that
+circuit, so it is not known whether a change in an address bit that the
+installed memory does not use still counts as a new page
+(<a data-microcode="2.8"></a>).</p>
+
+<h2 id="dram-refresh">Refresh</h2>
+
+<p>The charges that hold the bits in a DRAM leak away. Left alone for more
+than a small fraction of a second, a row forgets what it held. So every row
+must be read and written back at regular intervals, whether or not a
+program needs it. This is
+<dfn data-term="refresh" data-gloss="Reading and rewriting every row of a DRAM at regular intervals so that its leaking charges do not lose their bits. On the CM-2 each refresh costs 4 or 8 ticks.">refresh</dfn>.
+It is true of every DRAM, not only the CM-2&rsquo;s.</p>
+
+<p>On the CM-2 a refresh happens at regular intervals and costs 4 or 8
+ticks each time. Taken over a whole program it slows the machine by 3.5
+percent, or 7 percent in machines with revision 2 of the Nexus board
+<ref>IMP p. 19</ref>. A test that Thinking Machines wrote in 1991
+times a run of steps and passes only if each refresh in it adds two or
+three counts of real time. <span class="certainty inference">If it
+counts once every 4 ticks, a refresh takes 8 to 12 ticks, so the test
+expects the 8-tick cost and not the 4</span>
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-performance-monitor.sbin4</ref>;
+<a data-chapter="timing"></a>
+explains how it counts. Refresh cannot be dropped in just anywhere. Each step
+of the microcode carries a bit that says whether a refresh may follow it
+<ref>rev-4-uwdefs, REF CNTL</ref>, and the tool that assembled the
+microcode forbids a refresh straight after a STORE, a READ or a ROUTE, and
+after two kinds of step that work the floating-point interface chip of
+<a data-chapter="sprint"></a>
+<ref>ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>.</p>
+
+<h2 id="parity-bits">When a bit goes wrong: parity</h2>
+
+<p>Memory chips are very reliable, but not perfect. Now and then a stored
+bit flips from 0 to 1 or from 1 to 0, and once in a while a whole chip
+fails. A machine with 65,536 processors has a great many memory chips, so
+it needs a way to notice.</p>
+
+<p>The simplest way is to store one extra bit with each group of bits,
+chosen so that the group plus the extra bit holds an even number of 1s.
+The extra bit is a
+<dfn data-term="parity" data-gloss="An extra bit stored with a group of bits and chosen so that the total number of 1s is even (even parity). If one bit later flips, the count becomes odd and the error is noticed, though not located.">parity bit</dfn>,
+and this scheme is called even parity. For the four bits 1011 the parity
+bit is 1, making four 1s in all; for 1001 it is 0. When the group is read
+back, the reader counts the 1s again. If the count has become odd, some
+bit has flipped.</p>
+
+<p>Parity has two limits. It says that a bit is wrong but not which one, so
+the data cannot be repaired. And if two bits flip, the count is even again
+and nothing is noticed.</p>
+
+<p>The CM-2 uses parity in several places. One is the nanoinstruction
+itself. Besides the 16 instruction bits, the sequencer sends a 17th wire
+that carries even parity over the other 16. The chip specification&rsquo;s
+text says so for every kind of cycle but NOP, though its table shows the
+wire undriven in a READ, the cycle in which the chips themselves drive the
+instruction wires <ref>BETA p. 7</ref>. Its section on parity is not
+consistent either: its first sentence spares from the check only a NOP
+and a READ of a chip that is not selected, while its paragraph on
+instruction parity checks every cycle but NOP and READ
+<ref>BETA p. 21</ref>. The chip specification explains why
+even parity was chosen: it catches what the authors call &ldquo;the all ones
+error&rdquo;, which they expected to be the more likely fault
+<ref>BETA p. 7</ref>. If a fault drives all 17 wires to 1, the chip sees
+seventeen 1s, an odd count, and reports an error.</p>
+
+<h2 id="correcting-codes">Codes that correct</h2>
+
+<p>A better scheme stores several extra bits, each one a parity bit over a
+different, overlapping group of the data bits. Such extra bits are
+<dfn data-term="check-bit" data-gloss="An extra bit stored with a group of data bits and computed from some of them, so that errors can be detected or corrected when the data are read back.">check bits</dfn>.
+<a data-fig="ecc-idea"></a> works a small made-up example with four data
+bits and three check bits.
+<span class="synthetic">Synthetic example</span></p>
+
+<p>Check bit P1 is the parity of data bits D1, D2 and D4; P2 of D1, D3 and
+D4; P3 of D2, D3 and D4. All seven bits are stored. Later, when the data
+bits are read back, the reader computes the three check bits again from
+the data it got and compares them with the three that were stored. If one
+bit has flipped, the checks it takes part in come out different and the
+others agree. Because every bit takes part in its own combination of
+checks, the pattern of disagreements names the bit. In the figure, D3 has
+flipped: P2 and P3 disagree and P1 agrees, and D3 is the only bit that is
+in P2 and P3 but not in P1. The reader flips it back.</p>
+
+<figure data-fig="ecc-idea" data-svg="ecc-idea.svg"
+ data-alt="Three panels and a strip below. Panel 1, writing: four data bits D1 to D4 hold 1 0 1 1, and three check bits are computed, P1 from D1, D2 and D4, P2 from D1, D3 and D4, P3 from D2, D3 and D4, giving 0 1 0. Panel 2: D3 flips from 1 to 0 while the check bits stay 0 1 0. Panel 3, reading: the checks are computed again from the data read; P1 agrees, P2 and P3 disagree, and since only D3 takes part in P2 and P3 but not in P1, D3 is the wrong bit. The strip lists which checks each bit takes part in: D1 in P1 and P2, D2 in P1 and P3, D3 in P2 and P3, D4 in all three, and each check bit only in itself.">
+<figcaption>How check bits locate a flipped bit. Each bit takes part in its
+own combination of checks, so the checks that disagree on reading point to
+the bit that changed. (A made-up example with four data bits.)</figcaption>
+</figure>
+
+<p>A scheme like this is an
+<dfn data-term="ecc" data-gloss="Error-correcting code: a set of check bits stored with the data and chosen so that a flipped bit can be located and repaired, not merely noticed. The CM-2 stores 6 check bits with every 16 data bits.">error-correcting code</dfn>,
+or ECC. The pattern of agreements and disagreements, written as one bit per
+check (0 where the stored and the recomputed check bits agree, 1 where they
+differ), is the
+<dfn data-term="syndrome" data-gloss="The pattern of check bits that disagree when data protected by an error-correcting code is read back: the stored check bits combined bit by bit with the recomputed ones. All 0s means no error; otherwise the pattern points to the bit that is wrong.">syndrome</dfn>.
+A syndrome of all 0s means that nothing has changed. In the figure the
+syndrome, in the order P1, P2, P3, is 011, the pattern that belongs to
+D3.</p>
+
+<p>The small code has a weakness. Suppose two bits flip, D1 and D2. D1
+upsets P1 and P2, D2 upsets P1 and P3; P1 is upset twice and comes out
+agreeing, so the syndrome is 011 again. The reader would &ldquo;repair&rdquo;
+D3, which was right, and leave three bits wrong. The cure is to give every
+data bit an odd number of checks and every check bit itself one. Then a
+single flipped bit always upsets an odd number of checks, while two
+flipped bits upset an even number, because each check they share is upset
+twice and comes out agreeing. An even number of disagreements, other than
+none, then means &ldquo;more than one bit is wrong&rdquo;: the reader cannot
+repair the data, but it knows not to try. This is the kind of code the
+CM-2&rsquo;s processor chip uses.</p>
+
+<h2 id="chip-code">The processor chip&rsquo;s code</h2>
+
+<p>The processor chip stores 6 check bits with every 16 data bits, the 22
+bits it reads or writes in each cycle. The chip specification says that its code corrects every
+single-bit error and detects every double-bit error, and that each check
+bit is computed from eight of the 16 data bits, as a table in the
+specification lists (<a data-fig="beta-ecc-table"></a>)
+<ref>BETA pp. 21-22</ref>.</p>
+
+<figure data-fig="beta-ecc-table" data-crop="BETA" data-page="22"
+ data-box="0.12 0.145 0.775 0.298"
+ data-alt="Typewritten table from the Beta chip specification. Six rows, one per check bit ECC0 to ECC5, and sixteen columns, one per memory pin 0 to 15. Each row holds eight 1s marking the data bits that check bit is computed from, and starts with the word XNOR or XOR. A note below says which check bits use which.">
+<figcaption>The chip specification&rsquo;s table of the error-correcting
+code: for each of the six check bits, the eight data bits it is computed
+from <ref>BETA p. 22</ref>.</figcaption>
+</figure>
+
+<p>Counting the 1s in the table shows how the code works. Every data bit
+takes part in exactly three of the six checks, and no two data bits take
+part in the same three <ref>BETA p. 22</ref>. A single flipped data bit
+therefore makes three checks disagree, in a pattern that belongs to that
+bit alone; a flipped check bit makes only itself disagree. Two flipped bits
+make two, four or six checks disagree: an even number. The specification
+puts the guarantee in terms of the syndrome. An error of several bits is
+caught for certain when its syndrome holds an even number of 1s, and every
+two-bit error is of that kind <ref>BETA p. 22</ref>.</p>
+
+<p>Here is the code at work on one made-up case. Suppose a processor chip
+reads a word of memory in which data bit 5 has flipped since it was written. In the
+table, memory pin 5 takes part in check bits ECC1, ECC3 and ECC4, so those
+three come out different when the chip recomputes them, and the syndrome,
+written from ECC0 to ECC5, is 010110. No other data bit has that pattern,
+so the chip corrects bit 5. Had bits 5 and 9 both flipped, bit 9 would have
+upset ECC0, ECC2 and ECC3 as well; ECC3 is upset twice and agrees again,
+and the syndrome is 111010, with four 1s. That count is even, so the chip
+reports an error it cannot correct.
+<span class="synthetic">Synthetic example</span></p>
+
+<p>The specification defines the syndrome exactly so: the bit-by-bit
+comparison, an exclusive OR, of the six stored check bits with the six
+computed ones <ref>BETA p. 14</ref>.</p>
+
+<p class="unknown">The table and the note printed under it disagree about
+one detail. Each row of the table begins with XNOR or XOR, meaning that the
+check bit is stored either inverted or as is, and the table marks ECC0 to
+ECC3 as inverted. The note says that only ECC0 to ECC2 are inverted and
+ECC3 to ECC5 are not <ref>BETA p. 22</ref>. Which one the chips follow is
+not known. It does not change how errors are found, since a check bit that
+is inverted both when written and when recomputed compares the same way,
+but it does change which check bits a given word carries. The chip
+definitions of the 1991 software carry the same table, and Thinking
+Machines&rsquo; 1991 model of the code inverts ECC0 to ECC3, as the table
+does <ref>ARC61 tape 2, cm-optional defs/beta/f6101/chip-specification.sbin4, defs/beta/f6101/ecc.lisp</ref>.
+That shows what the software assumed, not what the chips did, and the
+reference manual keeps the question open (<a data-manual="22"></a>,
+question 3).</p>
+
+<h2 id="parity-mode">Parity mode and ECC mode</h2>
+
+<p>The chip can also run its memory with plain parity. In parity mode the
+first of the six extra lines carries an even parity bit over the 16 data
+bits, and the other five simply repeat data bits 1 to 5
+<ref>BETA p. 21</ref>. The specification gives the reason for the mode:
+it keeps the Beta chip partly compatible with the earlier Alpha chip,
+which had no error correction <ref>BETA p. 2</ref>.</p>
+
+<p>Which mode a cycle uses is decided cycle by cycle. A LOADA, LOADB,
+STORE or <a data-term="rug" data-forward>RUG</a> cycle runs in parity mode if its own nanoinstruction asks for
+it, through an instruction bit called PMODE, or if a setting held in the
+chip asks for it for every cycle; otherwise it runs in ECC mode. A READ or
+<a data-term="loadi" data-forward>LOADI</a> follows the chip&rsquo;s setting alone. A ROUTE, the router&rsquo;s
+cycle, always runs in parity mode <ref>BETA pp. 7-9, 21</ref>. The
+PMODE bit comes from the specification&rsquo;s descriptions of the
+cycles; its section on parity names only the chip&rsquo;s setting and the
+ROUTE <ref>BETA p. 21</ref>.</p>
+
+<p>The ROUTE is unusual in another way. The router, which
+<a data-chapter="router"></a> describes, keeps the messages passing
+through a chip in buffers held in memory, and a ROUTE&rsquo;s bit
+address points into them. The chip specification has seven buffers; one
+kind of chip has five, as that chapter explains
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp</ref>. In a ROUTE the chip reads
+8 of its 16 memory bits and writes the other 8 in the same cycle. In the
+specification, seven bits of each half belong to the seven buffers, and
+it says the eighth is used so that each half is &ldquo;an even number of bits&rdquo;, which
+keeps the parity bit at 0 <ref>BETA p. 21</ref>.
+<span class="certainty inference">The phrase reads best as an even number
+of 1s. Then the parity of the whole word is 0 whatever the half being
+written holds, so the chip never needs the other half to compute
+it</span>.</p>
+
+<p class="inference">ECC is the normal mode wherever the memory has check
+bits. The low-level programmers&rsquo; manual lists ECC as the default
+choice for every cycle it describes <ref>CMIS p. 14</ref>. The 1991 system
+software tests for check bits when it starts the machine: it writes a word
+in parity mode that would be one bit wrong under the code, switches to ECC
+mode and reads it back, and stays in ECC mode if the word comes back
+corrected, in parity mode otherwise <ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/common-ucode-interface.lisp</ref>. Neither
+source says in so many words that machines with check bits never ran
+their ordinary work in parity mode.</p>
+
+<h2 id="error-records">What the chip does with an error</h2>
+
+<p>The chip specification counts four ways in which a chip can detect an
+error: a parity error on the nanoinstruction; a memory error, found by
+parity or ECC whenever memory is read into the chip; and a parity error in
+a router message, which counts twice, since the router checks messages
+going forward and going backward separately <ref>BETA p. 21</ref>.
+Whatever the error, the chip records it in two
+<dfn data-term="register" data-gloss="A small group of bits inside a chip that holds a setting or a status and is read or written as a unit.">registers</dfn>,
+small groups of bits inside the chip that hold a setting or a status and
+are read or written as a unit. A 6-bit syndrome register receives the
+syndrome of the memory read, and an error-code register receives a number
+that says what kind of error it was <ref>BETA p. 14</ref>. The code is recorded on the cycle after the
+error <ref>BETA p. 21</ref>, and both stay as they are until they are
+written again, by the microcode or by the next error
+<ref>BETA p. 14</ref>.</p>
+
+<table>
+<caption>The processor chip&rsquo;s error codes</caption>
+<thead>
+<tr><th class="num">Code</th><th>Error</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>parity error in a router message</td></tr>
+<tr><td class="num">1</td><td>parity error on the nanoinstruction</td></tr>
+<tr><td class="num">2</td><td>memory parity error, in parity mode</td></tr>
+<tr><td class="num">3</td><td>single-bit memory error, in ECC mode (corrected)</td></tr>
+<tr><td class="num">4</td><td>memory error of more than one bit, in ECC mode</td></tr>
+<tr><td class="num">5</td><td>reading or writing a chip register that does not exist</td></tr>
+</tbody>
+</table>
+
+<p>The table follows the specification&rsquo;s list <ref>BETA p. 14</ref>.
+A single-bit error in ECC mode is corrected as the data come into the
+chip, and the processors compute with the right bit
+<ref>BETA p. 22</ref>. Every other error is also signalled to the rest of
+the machine: the chip drives an error pin, provided that error signalling
+is switched on. A setting called Signal-All-Errors decides whether
+corrected single-bit errors are signalled too; it starts switched off
+<ref>BETA pp. 14, 16, 22</ref>. (The specification&rsquo;s text calls the
+corrected error code 4, but its own table numbers it 3
+<ref>BETA p. 14</ref>.)</p>
+
+<p>The cycle that reads the word does not write the corrected bit back
+into memory: in a LOADA, a LOADB or a READ the chip leaves its memory pins
+undriven <ref>BETA p. 8</ref>.</p>
+
+<p class="inference">The wrong bit therefore stays in the memory chip,
+and is corrected afresh each time it is read, until that bit address is
+next written: for example by a STORE that writes the corrected value back
+from the C latch.</p>
+
+<p>Above the processor chips, other parts keep watch too. The
+floating-point interface chip handles the same 44 memory bits
+<ref>TS90 p. 92</ref>. Beside each 16-bit half of the data it has six
+pins for check bits <ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>,
+and Thinking Machines&rsquo; 1987 manual for the chip joins each group
+of six to the check-bit lines of the processor chip that shares that
+half <ref>VAS87 p. 3</ref>. The interface chip checks the words it reads
+from memory: it corrects a single flipped bit, notices two, and records
+the errors and the syndrome of each half
+<ref>VAS87 p. 10; ARC61 tape 2, cm-optional diagnostics/sprint/f6100/ecc-tests.sbin4</ref>.
+It has its own settings for reporting single-bit and double-bit errors
+<ref>CMIS p. 23</ref>.</p>
+
+<p>The microcode of the 1992 system software counts on the two kinds of
+chip using one code.
+The processor chips read, with the error-correcting code switched on,
+words that the interface chip puts on the memory lines or has stored,
+results of floating-point arithmetic among them, and the interface chip
+takes in words that a processor chip&rsquo;s STORE writes
+<ref>ARC611 microcode-cm2/paris-ucode.cs, decoded</ref>.
+<span class="certainty inference">So the interface chip most likely
+writes, beside each word it stores, the check bits that a processor chip
+would have written for it</span>. No source says which part supplies
+those bits; the reference manual lists the question
+(<a data-manual="22"></a>, question 20).</p>
+
+<p>The sequencer saves error
+signals from the processor array in one of its status registers
+<ref>SEQSCH sheet 5</ref>;
+<a data-chapter="traps"></a> follows what happens next. To the user, a
+double-bit error is fatal to the running program and is reported by the
+system&rsquo;s error handling, and the verification program that came with
+the 1992 system software ends by scanning all of memory for single-bit
+errors <ref>RN611 p. 31</ref>. The same idea protects the DataVault disk
+store on a larger scale: it spreads the bits of its data over 32 disks and keeps
+error-correcting information on 7 more <ref>OS88 p. 10</ref>, as
+<a data-chapter="io"></a> describes.</p>
+
+<h2 id="rug">The RUG: the chip&rsquo;s own registers</h2>
+
+<p>The error code and the syndrome are not the state of any one processor.
+They belong to the chip as a whole, and so do many other settings. The
+processor chip keeps all such chip-wide state in a bank of registers,
+the
+<dfn data-term="rug" data-gloss="The bank of chip-wide registers inside each processor chip, holding error status, router settings and other state that belongs to no single processor. The RUG cycle reads and writes it.">RUG</dfn>
+<ref>BETA p. 4</ref>. It holds the bits that are not tied to a single
+processor: error status, router settings, the settings of the circuit that
+rearranges bits on their way to memory, and more. The specification
+expands the name as &ldquo;Chip Status Register&rdquo;, which does not
+explain the letters <ref>BETA p. 15</ref>.</p>
+
+<p>The RUG has 32 numbered places; the RUG cycle, one of the eight kinds of
+cycle of Chapter 2, names one of them with a 5-bit register number
+<ref>BETA p. 7</ref>. A RUG cycle moves up to 16 bits at a time, one
+through each processor&rsquo;s A or C latch <ref>BETA pp. 6, 15</ref>. It
+comes in six variants. Four of them, which the specification calls RUG-W-A,
+RUG-W-C, RUG-R-A and RUG-R-C, write a register from the A or the C latch
+(the W variants) or read a register into one (the R variants); while one
+latch talks to the register, the other latch is loaded from memory or
+written to it in the same cycle. The other two serve the NEWS grid and the
+wires between chips <ref>BETA pp. 7, 9</ref>. Because each cycle moves one
+latch to or from the RUG and the other to or from memory, copying several
+registers to or from memory overlaps nicely: N registers take N + 1
+cycles <ref>BETA pp. 11-12</ref>.</p>
+
+<p><a data-fig="beta-rug-registers"></a> shows part of the
+specification&rsquo;s list. Some of the places, in plain words:</p>
+
+<table>
+<caption>Some of the RUG registers of the Beta chip</caption>
+<thead>
+<tr><th class="num">Number</th><th>Holds</th><th>Explained in</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0&ndash;16</td><td>the state of the chip&rsquo;s part of the router</td><td><a data-chapter="router"></a></td></tr>
+<tr><td class="num">17, 18</td><td>settings of the circuit that rearranges bits on their way to memory</td><td><a data-chapter="hypercube"></a></td></tr>
+<tr><td class="num">19</td><td>error settings and records: Signal-All-Errors, enables for the error pin, for the chip&rsquo;s global signal and for the LED use of its chip-select pin, the 6-bit syndrome and the error code</td><td>here; the global signal in <a data-chapter="scans"></a></td></tr>
+<tr><td class="num">21</td><td>status: the parity-mode setting, the state of the <a data-term="chip-select" data-forward>chip-select</a> pin, and a 4-bit serial number that identifies the kind of chip (1 for the Beta)</td><td>here</td></tr>
+<tr><td class="num">22</td><td>which wires between chips to send on and to listen to</td><td><a data-chapter="news"></a></td></tr>
+<tr><td class="num">23</td><td>router modes</td><td><a data-chapter="router"></a></td></tr>
+<tr><td class="num">30</td><td>no register: writing it is an error, and reading it gives 0s</td><td>here</td></tr>
+<tr><td class="num">31</td><td>&ldquo;sink&rdquo;: writes are ignored and reads give 0s</td><td>here</td></tr>
+</tbody>
+</table>
+
+<p>The table follows the specification <ref>BETA pp. 15-18</ref>. Number
+30 is one way the error code 5 of the previous section can arise. The serial
+number let software tell chips apart. The specification gives the
+Beta&rsquo;s serial number as 1 <ref>BETA p. 16</ref>, and Thinking
+Machines&rsquo; software calls the chip that reads serial number 1 the
+&ldquo;eunuch&rdquo;
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/router-memory.lisp</ref>.
+So this book calls that kind of chip the Beta, after the specification,
+and <a data-chapter="router"></a> introduces the other two. &ldquo;The
+Beta chip&rdquo; still means any processor chip of the CM-2, of whichever
+kind; &ldquo;the Beta&rdquo; alone means this one kind.
+<span class="certainty unknown">The same software uses the word
+&ldquo;beta&rdquo; once more, for a chip kind that its list sets apart
+from the eunuch, probably the Boxer, so which chip Thinking Machines
+itself meant by &ldquo;beta&rdquo; is not settled</span>
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp</ref>. The 1992
+verification program reports the kinds of processor chip it found, for
+example &ldquo;Eunuch and Boxer chips&rdquo; <ref>RN611 p. 31</ref>, and
+the reference manual explains the names (<a data-manual="18"></a>).</p>
+
+<figure data-fig="beta-rug-registers" data-crop="BETA" data-page="16"
+ data-box="0.10 0.07 0.84 0.69"
+ data-alt="Typewritten page from the Beta chip specification listing RUG registers 17 to 21 as Lisp definitions with comments: flip0 and flip1, each 16 bits; the error register with signal-all-errors, error-enable, global-enable, led-enable, a 6-bit syndrome and the error code; message-p; and the status register with parity-p, pin-test-p, input-latch, global-latch, the chip-select pin and a 4-bit serial number.">
+<figcaption>Part of the chip specification&rsquo;s list of RUG registers,
+with the error register (19) and the status register (21)
+<ref>BETA p. 16</ref>.</figcaption>
+</figure>
+
+<h2 id="chip-select">Picking out one chip</h2>
+
+<p>Every nanoinstruction goes to every processor chip at once. Sometimes,
+though, the sequencer needs to talk to a single chip: to read back what is
+in its memory, or to write a value into it alone. For that each chip has
+a
+<dfn data-term="chip-select" data-gloss="A signal to each processor chip that marks it as selected, so that a READ cycle or a direct write affects only the chips the sequencer has picked out.">chip select</dfn>
+input: a pin that the sequencer can use to mark some chips as selected
+<ref>BETA pp. 6, 28</ref>. The chip takes note of it on READ,
+<a data-term="loadi" data-forward>LOADI</a> and RUG
+cycles <ref>BETA p. 6</ref>.</p>
+
+<p>The READ cycle, code 4 in Chapter 2&rsquo;s table, writes nothing. A
+chip that is selected reads its 16 memory bits at the bit address and
+drives them back onto its instruction wires, so that the sequencer
+receives one bit from each of the chip&rsquo;s 16 processors; the chips
+that are not selected leave the wires alone. A READ changes no other
+state in any chip, except that every chip takes note of its chip-select
+input and a selected chip records a memory error if it finds one
+<ref>BETA p. 8</ref>. On the sequencer board a register called RDATA
+latches the instruction wires <ref>SEQSCH sheet 31</ref>, and the 1991
+microcode takes the data from it after each READ
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>.
+<a data-term="loadi" data-forward>LOADI</a>, which
+<a data-chapter="bit-serial-arithmetic"></a> explains, uses the same
+selection to write data into the chosen chips.</p>
+
+<p>The sequencer picks chips with a chip-select register on its board.
+The microcode loads it and can read it back, and the sequencer&rsquo;s
+documentation gives it 13 bits, numbered 0 to 12
+<ref>rev-4-uwdefs, DBUS SRC SEL</ref>. The board&rsquo;s drawings build it
+in two parts that are loaded together. An ordinary register holds bits 12
+and 7 to 0. A programmable logic chip forms bits 11 to 8 from the bits the
+microcode loads and from a few signals of the board; its program is not on
+the drawings. Two decoders turn bits 8 to 5 into 16 board selects
+<ref>SEQSCH sheet 33</ref>. Toward the processor boards the sequencer
+sends bits 4 to 0 as a chip address, bits 8 to 5 as a board address and
+bit 12 on a line of its own named REG0, with a parity bit over the chip
+address and REG0 <ref>SEQSCH sheet 36</ref>. The designers&rsquo; block
+diagram of the board draws the register only 12 bits wide
+<ref>SEQSCH sheet 43</ref>; the reference manual gives the details
+(<a data-manual="5.8"></a>).</p>
+
+<p class="unknown">How the processor boards turn these lines into the
+chip-select pins of single chips is not known. Nor is what bits 11 to 9
+select, since the program of the logic chip that forms them is not on the
+drawings, or whether some value selects every chip. A drawing of a
+processor board and that program would settle these
+(<a data-manual="22"></a>, question 15).</p>
+
+<p>The 1991 software uses bit 12 to reach a small block of registers
+instead of a chip. It calls the block a matrix RUG and the board that
+holds it a matrix board, and it numbers the matrix boards in steps of 32
+chip numbers <ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-interface.lisp, defs/beta/f6101/constant.lisp</ref>.
+To reach one board&rsquo;s block it loads the chip-select register
+with bit 12 set, plus the board&rsquo;s first chip number (32 times the
+board&rsquo;s number) and a register number from 0 to 31, and issues a
+READ to read the register or a
+<a data-term="loadi" data-forward>LOADI</a> to write it. (Its comments
+call the bit &ldquo;bit 13&rdquo;, counting from 1.) It uses three
+registers of the block
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-interface.lisp, defs/beta/f6101/matrix-board-specification.sbin4</ref>:</p>
+
+<table>
+<caption>The registers of a matrix board that the 1991 software uses</caption>
+<thead>
+<tr><th class="num">Register</th><th>Use</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>status, 16 bits, read (the next table)</td></tr>
+<tr><td class="num">1</td><td>the board&rsquo;s configuration memory, 8 bits wide, addressed by the bit address the sequencer sends</td></tr>
+<tr data-forward><td class="num">2</td><td>a LOADI to it clears what the software calls the board&rsquo;s bus parity, its record of parity errors</td></tr>
+</tbody>
+</table>
+
+<p>The status register gathers the board&rsquo;s own checks: parity
+errors on the lines that carry nanoinstructions, addresses and the data
+of input and output, parity errors on the wires between chips, and a
+warning that the board is running hot
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/matrix-board-specification.sbin4</ref>:</p>
+
+<table>
+<caption>The status register of a matrix board, as the 1991 definitions give it</caption>
+<thead>
+<tr><th>Bits</th><th>What they report</th></tr>
+</thead>
+<tbody>
+<tr><td>0&ndash;6</td><td>a parity error on the wires between chips, one bit for each of the seven groups of wires numbered 5 to 11 (<a data-chapter="hypercube"></a> explains the numbering)</td></tr>
+<tr><td>7</td><td>named twice (below)</td></tr>
+<tr><td>8</td><td>thermal warning</td></tr>
+<tr><td>9, 10, 11</td><td>parity errors on the nanoinstruction, on the input and output lines, and on the address lines</td></tr>
+<tr><td>12&ndash;14</td><td>the memory parts fitted: 1, 2 or 4 for 64K, 256K or 1M bits per processor; any other value is an error</td></tr>
+<tr><td>15</td><td>the configuration memory is busy</td></tr>
+</tbody>
+</table>
+
+<p>The definitions give bit 7 two names: a parity error on what they
+call dimension control, and DC-on. Their map of the register also
+gives the memory-part field a single bit, where their own list of the
+register&rsquo;s bits gives it three
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/matrix-board-specification.sbin4</ref>;
+the table follows the list. The software that starts the machine clears
+every board&rsquo;s bus parity through register 2, and reads
+each board&rsquo;s status to look for a board that is too hot
+<ref>ARC611 etc.sun4/coldboot-paris, static analysis</ref>
+(<a data-chapter="cold-boot"></a>).</p>
+
+<p>A matrix board is a processor board. A 1988 paper by Thinking
+Machines authors calls the processor boards matrix boards: each carries
+512 processors on 32 processor chips, with their floating-point chips and
+memory chips <ref>TR88 p. 7</ref>. The sequencer&rsquo;s drawings also
+call the processor array the matrix <ref>SEQSCH sheets 36, 43</ref>, and
+the loader&rsquo;s messages speak of reading data from a matrix board over
+the instruction lines <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="inference">REG0 very likely makes a board answer with this
+block instead of with a chip. The sequencer design document of March
+1987 describes such a bit, which with the five-bit chip address reads
+registers on the matrix board, the chip address keeping its usual
+meaning when the bit is clear <ref>DEF5 p. 12</ref>. Likewise the
+five low bits of the chip-select value very likely number the 32 chips
+of a board: a 1991 fault-finding tool marks board <var>b</var> by
+writing chip numbers 32<var>b</var> to 32<var>b</var>&nbsp;+&nbsp;31
+<ref>ARC61 tape 2, cm-optional hardware/error/f6101/find-cm-error.lisp</ref>.
+The reference manual draws the same conclusions
+(<a data-manual="5.8"></a>); how a board decodes the lines into its
+block is not known.</p>
+
+<p>The 1991 microcode that reads
+one processor shows what goes into the register. It takes the
+processor&rsquo;s number divided by 16, with the lowest bit cleared, which
+names the first of the two chips of the processor&rsquo;s node, and adds a
+fixed offset that the system software keeps; for the node&rsquo;s other
+chip it adds 1. The routine also shows how the 32 bits that a node keeps
+at one address divide between its two chips. It writes the 32-bit value
+across the node at one address and reads it back in two halves: the 16
+bits from the first chip, the even-numbered one, become bits 15 to 0 of
+the value, and the 16 from the odd-numbered chip bits 31 to 16
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>.
+<a data-chapter="bit-serial-arithmetic"></a> follows that routine.</p>
+
+<p>The chip-select pin has a second job. The specification&rsquo;s list of
+pins describes it as &ldquo;Chip select, active low and LED&rdquo;
+<ref>BETA p. 28</ref>. Active low means that a signal counts as on when
+its pin is at the low voltage, near 0 volts, and as off when the pin is
+high. On a STORE the chip drives the pin itself from its
+global signal, a bit it latches from its 16 processors on that STORE, and
+on a ROUTE with a signal from its router; in both cases only if a setting
+called LED enable is on <ref>BETA pp. 8-9, 16, 29</ref>.
+<a data-chapter="scans"></a> explains the global signal and
+<a data-chapter="router"></a> the router.</p>
+
+<p>The cabinet carries red lights on its front and back, one for each
+processor chip: 4,096 in a machine of 65,536 processors
+<ref>TR88 p. 7</ref>, that is, one for every 16 processors
+<ref>TS87 p. 17; TS90 p. 85</ref>. The sequencer has a signal that
+&ldquo;controls the latching of the LED on the matrix board&rdquo;
+<ref>DEF5 p. 12</ref>, and a light keeps the value it was given until the
+next time the lights are latched <ref>PARIS60 p. 307; DEF5 p. 12</ref>.</p>
+
+<p class="inference">The chip-select pin very likely drives its chip&rsquo;s
+light, through a latch on the processor board that takes the pin&rsquo;s
+value when the sequencer&rsquo;s signal arrives. The pin is named for an
+LED, the chip drives it only when its LED enable is on
+<ref>BETA pp. 16, 29</ref>, and the sequencer&rsquo;s signal names the LED
+on the matrix board, which is a processor board, as explained
+above. No drawing of a processor board has been
+found, so no source shows the wiring.</p>
+
+<p>A light is on when none of its chip&rsquo;s 16 processors offers a 1
+to the global signal, and off when any of them does.
+<a data-term="paris">Paris</a> documents this rule for a program&rsquo;s own
+pattern: a
+group&rsquo;s light is on only when every selected virtual processor of
+the group holds 0 <ref>PARIS60 p. 307</ref>. A comment in the 1991
+microcode that sets the lights reports the same rule, and calls it the
+opposite of &ldquo;the spec&rdquo;
+<ref>ARC61 tape 2, cm-optional paris/hardware/random/f6102/hodgepodge-uc.lisp</ref>.
+The fault-finding tool met above uses the rule to point at a hot
+board: it writes ones into every chip of each board whose status
+reports a thermal warning, latches the lights and asks the operator to
+look, so that the board&rsquo;s 32 lights go dark
+<ref>ARC61 tape 2, cm-optional hardware/error/f6101/find-cm-error.lisp</ref>.</p>
+
+<p>The chip specification itself can be read two ways. Its table of the
+pin lights the LED, with the pin at 5 volts, in the row where the global
+signal is 0 <ref>BETA p. 29</ref>. If &ldquo;global&rdquo; there means the
+answer to the question &ldquo;does any processor offer a 1?&rdquo;, the
+table describes exactly the rule above. If it means the bit the chip
+latches, which is 1 when no processor offers a 1, the table lights the LED
+when some processor does; but then the pin would carry the opposite of
+the latched bit, while the specification says that the pin is driven from
+the latch and that both are active low <ref>BETA pp. 8, 16, 29</ref>.</p>
+
+<p class="inference">The first reading is very likely the one the
+specification means, since only it agrees with the specification&rsquo;s
+other pages. An earlier design, the 1983 specification of a chip with 32
+processors, lit its LED when any processor&rsquo;s flag was 1
+<ref>CHIP83 pp. 3, 29</ref>, the opposite rule, so it may be the
+&ldquo;spec&rdquo; the comment means.</p>
+
+<p class="unknown">Which specification the comment means, and how the
+processor boards latch the pins and drive the lights, including whether
+they invert the signal, are not known. A drawing of a processor board
+would settle the second. The reference manual collects what is known
+about the lights in <a data-manual="11.4"></a>.</p>
+
+<h2 id="bounds">Keeping programs inside their memory</h2>
+
+<p>The 1988 paper on the operating system describes how several users
+can share one machine by taking turns. Each user&rsquo;s program is given
+a part of every processor&rsquo;s memory, and while its turn lasts it uses
+all the processors <ref>OS88 p. 8</ref>. Nothing a program does may then
+touch another&rsquo;s part. The paper says that the hardware enforces
+this with &ldquo;bounds registers&rdquo;, which stop one user&rsquo;s
+program from changing another user&rsquo;s memory, by mistake or on
+purpose <ref>OS88 p. 10</ref>.</p>
+
+<p>The registers sit on the sequencer board. The sequencer keeps the bit
+address that it sends with each nanoinstruction in a register of its own
+<ref>CMIS p. 7; rev-4-uwdefs</ref>, and the microcode loads that register
+with each new address it needs. Each time it does, two comparator chips
+can check the new address against two windows of memory, each given by a
+lower and an upper limit
+<ref>rev-4-uwdefs, LD MADDR; SEQSCH sheet 30</ref>. This is
+<dfn data-term="bounds-checking" data-gloss="The sequencer's check that a bit address the microcode loads lies inside one of two permitted windows of memory, one for the user's data and one for the system's scratch memory, so that a program cannot reach memory it was not given. Each step of the microcode says whether the check applies.">bounds checking</dfn>.</p>
+
+<ul>
+<li>One window is for the user&rsquo;s data, the memory of the virtual
+processors. The other is for what the documentation calls scratch memory
+<ref>rev-4-uwdefs, LD MADDR</ref>: a part of every processor&rsquo;s memory
+that the system keeps for its own use, for example for the router&rsquo;s
+buffers <ref>ARC61 tape 2, cm-optional defs/beta/f6101/memory.lisp</ref>.
+It is not the sequencer&rsquo;s own <a data-term="scratch-ram" data-forward>scratch RAM</a>, which
+<a data-chapter="sequencer-board"></a> describes. The scratch window lies
+above the user&rsquo;s <ref>rev-4-uwdefs, LD MADDR</ref>.</li>
+<li>An address is an error if it lies below the user&rsquo;s window,
+between the two windows, or above the scratch window
+<ref>rev-4-uwdefs, LD MADDR</ref>. The sequencer records each of the three
+cases in its status register <ref>SEQSCH sheet 5</ref>.</li>
+<li>The limits are 16 bits long and are compared with the top 16 of the
+address&rsquo;s 20 bits <ref>rev-4-uwdefs, LD MADDR</ref>. The lowest 4
+bits play no part, so a window&rsquo;s edges fall on multiples of 16 bit
+addresses, and each limit names a block of 16 addresses. The comparators
+see the address as the microcode worked it out, before the sequencer
+rearranges its bits for the memory size
+<ref>SEQSCH sheets 29, 30</ref>.</li>
+<li>Both limits belong to the window: an address in the block that the
+lower or the upper limit names is inside it <ref>rev-4-uwdefs, LD
+MADDR</ref>.</li>
+<li>Each step of the microcode says whether the check applies
+<ref>rev-4-uwdefs, BOUND CHK</ref>. The tool
+that assembled the microcode asks for it in every step that loads a new
+address, unless the routine&rsquo;s author turned it off, and in no other
+step <ref>ARC611 cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4, ASM-PHASE-2</ref>.</li>
+</ul>
+
+<p>That rule for the upper limit is the 1991 one. The sequencer design
+document of March 1987, with its single window, treated an address at or
+above the upper limit as an error, and noted that the top 16 addresses
+therefore could not be used when a processor has 1M bits <ref>DEF5 p.
+7</ref>. The later software follows the later rule, and every source
+that confirms it is Thinking Machines&rsquo; own. Their Lisp start-up
+code of 1990 notes that on the sequencer of revision 4 the upper limit
+belongs to the window <ref>ARC61 tape 2, cm-optional
+boot/beta/f6101/init.lisp</ref>. Their 1991 test of the memory address,
+with the upper limit of the scratch window at an address B, expects
+B + 15 to pass and B + 16 to be reported as above the window
+<ref>ARC61 tape 2, cm-optional
+diagnostics/microcontroller/f6100/uc-maddr.sbin4</ref> (research survey
+&sect;38); no test tries the user window&rsquo;s upper limit. And the
+<a data-term="cold-boot" data-forward>cold boot</a>, which starts the
+machine, checks memory up to two addresses below its end, in the block
+that the scratch window&rsquo;s upper limit names, while errors are
+reported (research survey &sect;36; <a data-manual="5.6"></a>). The
+program that shares a machine among several users gives each program
+it runs a scratch window whose upper limit is the last address of the
+highest block of memory that program was given
+<ref>ARC611 etc.sun4/ts-daemon, static analysis</ref>.</p>
+
+<p>The board of revision 4 was drawn in 1987. On it the comparator chips
+can treat each limit either way, and one programmed part, whose logic is
+not drawn, chooses for both windows
+<ref>AMD88 p. 3-109; SEQSCH sheet 30</ref>
+(<a data-chapter="sequencer-board"></a>). The documentation gives the
+rule for a step that loads a new address; what the checkers do in a step
+that asks for the check without loading one is
+<a data-chapter="open-questions"></a>&rsquo;s question 21.</p>
+
+<p>The four limits are loaded through the same part of the microcode
+instruction that loads a new address, each with a code of its own
+<ref>rev-4-uwdefs, LD MADDR</ref>.
+<a data-chapter="sequencer-board"></a> shows the comparators on the board,
+and the reference manual gives the details (<a data-manual="5.6"></a>).</p>
+
+<h2 id="memory-sizes">How much memory a machine had</h2>
+
+<p>The 1987 machines had 64K bits (8 kilobytes) of memory per processor,
+half a gigabyte in a full machine <ref>TS87 p. 24; HA88 p. 8</ref>. The
+low-level programmers&rsquo; manual of 1989 gives 65,536 or 262,144 bits
+per processor <ref>CMIS p. 7</ref>, the small and the large memories of
+this chapter&rsquo;s first section. By 1990 a processor could have up to
+128 kilobytes, 1M bits, for 8 gigabytes in a machine of 65,536 processors
+<ref>TS90 pp. 12, 15</ref>, and the Paris release notes of 1992 list all
+three options <ref>PARIS60 pp. 700-701</ref>. The 20-bit bit address of
+Chapter 2 reaches exactly 1M bits (1,048,576) <ref>CMIS p. 7</ref>, so
+the jumbo memories used the whole address.</p>
+
+<p>Not all of it is the user&rsquo;s. Starting a machine from scratch
+clears all of memory and sets up data that the system keeps in every
+processor&rsquo;s memory <ref>TS87 p. 30</ref>. The 1992 verification run
+reports a &ldquo;CM physical memory limit&rdquo; of 254,464 on a machine
+of 2,048 processors <ref>RN611 p. 31</ref>.</p>
+
+<p class="inference">If that machine had 262,144 bits per processor, the
+system kept 7,680 bits of each processor&rsquo;s memory for itself. The
+reference manual draws the same conclusion (<a data-manual="5.7"></a>);
+the run does not state the memory size.</p>
+
+<p>What remains is shared by the virtual processors that each physical
+processor plays: the memory of a physical processor is divided among them
+<ref>TS90 p. 80</ref>. At a VP ratio of 16, a processor with 262,144 bits
+has 16,384 for each of its virtual processors, and somewhat fewer once the
+system&rsquo;s share is set aside.</p>
+
+<section class="in-short">
+<ul>
+<li>Each processor chip reads and writes its memory 22 bits at a time: 16
+data bits, one per processor, and 6 check bits. Memory chips of three
+sizes gave each processor 64K, 256K or 1M bits.</li>
+<li>The memory is DRAM. A read from a different row than the access before
+it, a page fault, takes 8 ticks instead of 4, and regular refresh costs a
+few percent of the machine&rsquo;s time.</li>
+<li>The sequencer rearranges the bits of each address to suit the size of
+the memory before it sends them. With the matching setting, a row most
+likely holds 256, 512 or 1,024 consecutive addresses in the three memory
+options.</li>
+<li>A parity bit reveals that one bit has flipped. An error-correcting code
+uses several overlapping parity checks, so the pattern of failed checks,
+the syndrome, names the bit.</li>
+<li>The Beta chip&rsquo;s code puts every data bit in three of six checks.
+It corrects any single flipped bit as the data come in, without writing
+it back, and detects any two; the chip records each error in its RUG, its
+bank of chip-wide registers.</li>
+<li>A chip-select register on the sequencer and a pin on each chip let the
+sequencer address single chips: a READ cycle brings the 16 bits of a
+selected chip back to the sequencer. With one more bit set, the same
+path reaches a processor board&rsquo;s own registers, among them a status
+register that reports the board&rsquo;s parity errors, its thermal
+warning and the size of its memory parts.</li>
+<li>Bounds registers on the sequencer check the bit addresses the
+microcode loads against two windows, so users sharing a machine stay in their own
+memory.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The memory interface, the error-correcting code, the error codes, the
+RUG and the chip-select pin come from the Beta chip specification, the
+January 1987 printout that Chapter 2 also used. The memory options come
+from the Paris release notes of January 1992, bound with the Paris
+reference manual. Page faults and refresh come from the manual for
+programs inside the sequencer, version 5.2 of 1989, with a 1991
+timing test read from its compiled code; the microcode controls for
+them from the definitions of the microcode&rsquo;s
+instruction fields in the 1991 microcode tools. The node&rsquo;s 44-bit
+memory path and the memory sizes come from the two Technical Summaries;
+bounds checking from the 1988 operating-system paper, the same field
+definitions and the sequencer schematics of 1987, with the rule for the
+upper limit also from the Lisp start-up code&rsquo;s note of 1990 and the
+bounds tests of the 1991 memory-address test; the chip-select
+register from the same schematics, its sheets on board selection, the
+lines to the processor boards and the block diagram; and the error
+handling seen by users from the 1992 release notes. The 1991 system
+software on the recovered tapes supplies the router&rsquo;s page-aligned
+buffers, the start-up test for check bits, the routine that reads one
+processor, the comment on the lights, the code and definitions for the
+matrix boards&rsquo; registers and a fault-finding tool that uses them,
+the chip definitions and model of the error-correcting code compared
+with the specification, the floating-point interface chip&rsquo;s pins
+and its tests of its own error checking, the decoded microcode image of
+the 1992 system software, the windows that the program sharing a machine
+among users sets, the tests
+of the sequencer&rsquo;s address rearrangement and of the rows and
+columns formed by the node&rsquo;s own address chip, and the memory test that names the
+memory chips. The slide of a node comes from a Thinking Machines seminar
+for customers on release 5; the page lengths by memory chip, the
+upper limit of 1987 and the bit that reads a board&rsquo;s registers from
+Thinking Machines&rsquo; design document for the sequencer of March 1987;
+and the floating-point interface chip&rsquo;s error checking from its
+1987 user manual. The address path is drawn on the sequencer
+schematics of 1987. The reference
+manual covers the same ground in <a data-manual="5"></a>, the chip-select
+register and the matrix boards in <a data-manual="5.8"></a>, and
+<a data-manual="11.4"></a>, with the
+nanoinstruction details in <a data-manual="4.3"></a>; the address,
+bounds and read-back hardware is described in
+<a data-microcode="2.8"></a>, <a data-microcode="2.11"></a> and
+<a data-microcode="3.10"></a>.</p>
+</section>

@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 420" width="780" height="420" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The flipper: four stages of exchangers</title>
+  <text x="40" y="30" font-size="12" fill="#4a5260">Sum output</text>
+  <text x="40" y="45" font-size="12" fill="#4a5260">of processor</text>
+  <text x="740" y="30" text-anchor="end" font-size="12" fill="#4a5260">written into the</text>
+  <text x="740" y="45" text-anchor="end" font-size="12" fill="#4a5260">column of processor</text>
+  <text x="176.0" y="62" text-anchor="middle" font-weight="bold" fill="#1f2933">stage 0</text>
+  <text x="176.0" y="78" text-anchor="middle" font-size="11" fill="#4a5260">pairs 1 apart</text>
+  <text x="254.0" y="62" text-anchor="middle" font-weight="bold" fill="#1f2933">stage 1</text>
+  <text x="254.0" y="78" text-anchor="middle" font-size="11" fill="#4a5260">pairs 2 apart</text>
+  <text x="350.0" y="62" text-anchor="middle" font-weight="bold" fill="#c05621">stage 2</text>
+  <text x="350.0" y="78" text-anchor="middle" font-size="11" fill="#4a5260">pairs 4 apart</text>
+  <text x="496.0" y="62" text-anchor="middle" font-weight="bold" fill="#1f2933">stage 3</text>
+  <text x="496.0" y="78" text-anchor="middle" font-size="11" fill="#4a5260">pairs 8 apart</text>
+  <line x1="92" y1="96" x2="320" y2="96" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="332" y1="96" x2="640" y2="96" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="100" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">0</text>
+  <text x="650" y="100" font-family="Menlo, Consolas, monospace" font-size="12">0</text>
+  <text x="684" y="100" font-size="11" fill="#c05621">gets 4</text>
+  <line x1="92" y1="113" x2="336" y2="113" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="348" y1="113" x2="640" y2="113" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="117" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">1</text>
+  <text x="650" y="117" font-family="Menlo, Consolas, monospace" font-size="12">1</text>
+  <text x="684" y="117" font-size="11" fill="#c05621">gets 5</text>
+  <line x1="92" y1="130" x2="352" y2="130" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="364" y1="130" x2="640" y2="130" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="134" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">2</text>
+  <text x="650" y="134" font-family="Menlo, Consolas, monospace" font-size="12">2</text>
+  <text x="684" y="134" font-size="11" fill="#c05621">gets 6</text>
+  <line x1="92" y1="147" x2="368" y2="147" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="380" y1="147" x2="640" y2="147" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="151" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">3</text>
+  <text x="650" y="151" font-family="Menlo, Consolas, monospace" font-size="12">3</text>
+  <text x="684" y="151" font-size="11" fill="#c05621">gets 7</text>
+  <line x1="92" y1="164" x2="320" y2="164" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="332" y1="164" x2="640" y2="164" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="168" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">4</text>
+  <text x="650" y="168" font-family="Menlo, Consolas, monospace" font-size="12">4</text>
+  <text x="684" y="168" font-size="11" fill="#c05621">gets 0</text>
+  <line x1="92" y1="181" x2="336" y2="181" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="348" y1="181" x2="640" y2="181" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="185" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">5</text>
+  <text x="650" y="185" font-family="Menlo, Consolas, monospace" font-size="12">5</text>
+  <text x="684" y="185" font-size="11" fill="#c05621">gets 1</text>
+  <line x1="92" y1="198" x2="352" y2="198" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="364" y1="198" x2="640" y2="198" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="202" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">6</text>
+  <text x="650" y="202" font-family="Menlo, Consolas, monospace" font-size="12">6</text>
+  <text x="684" y="202" font-size="11" fill="#c05621">gets 2</text>
+  <line x1="92" y1="215" x2="368" y2="215" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="380" y1="215" x2="640" y2="215" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="219" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">7</text>
+  <text x="650" y="219" font-family="Menlo, Consolas, monospace" font-size="12">7</text>
+  <text x="684" y="219" font-size="11" fill="#c05621">gets 3</text>
+  <line x1="92" y1="232" x2="320" y2="232" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="332" y1="232" x2="640" y2="232" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="236" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">8</text>
+  <text x="650" y="236" font-family="Menlo, Consolas, monospace" font-size="12">8</text>
+  <text x="684" y="236" font-size="11" fill="#c05621">gets 12</text>
+  <line x1="92" y1="249" x2="336" y2="249" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="348" y1="249" x2="640" y2="249" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="253" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">9</text>
+  <text x="650" y="253" font-family="Menlo, Consolas, monospace" font-size="12">9</text>
+  <text x="684" y="253" font-size="11" fill="#c05621">gets 13</text>
+  <line x1="92" y1="266" x2="352" y2="266" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="364" y1="266" x2="640" y2="266" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="270" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">10</text>
+  <text x="650" y="270" font-family="Menlo, Consolas, monospace" font-size="12">10</text>
+  <text x="684" y="270" font-size="11" fill="#c05621">gets 14</text>
+  <line x1="92" y1="283" x2="368" y2="283" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="380" y1="283" x2="640" y2="283" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="287" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">11</text>
+  <text x="650" y="287" font-family="Menlo, Consolas, monospace" font-size="12">11</text>
+  <text x="684" y="287" font-size="11" fill="#c05621">gets 15</text>
+  <line x1="92" y1="300" x2="320" y2="300" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="332" y1="300" x2="640" y2="300" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="304" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">12</text>
+  <text x="650" y="304" font-family="Menlo, Consolas, monospace" font-size="12">12</text>
+  <text x="684" y="304" font-size="11" fill="#c05621">gets 8</text>
+  <line x1="92" y1="317" x2="336" y2="317" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="348" y1="317" x2="640" y2="317" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="321" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">13</text>
+  <text x="650" y="321" font-family="Menlo, Consolas, monospace" font-size="12">13</text>
+  <text x="684" y="321" font-size="11" fill="#c05621">gets 9</text>
+  <line x1="92" y1="334" x2="352" y2="334" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="364" y1="334" x2="640" y2="334" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="338" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">14</text>
+  <text x="650" y="338" font-family="Menlo, Consolas, monospace" font-size="12">14</text>
+  <text x="684" y="338" font-size="11" fill="#c05621">gets 10</text>
+  <line x1="92" y1="351" x2="368" y2="351" stroke="#4a5568" stroke-width="1.2"/>
+  <line x1="380" y1="351" x2="640" y2="351" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="82" y="355" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="12">15</text>
+  <text x="650" y="355" font-family="Menlo, Consolas, monospace" font-size="12">15</text>
+  <text x="684" y="355" font-size="11" fill="#c05621">gets 11</text>
+  <line x1="176" y1="96" x2="176" y2="113" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="96" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="113" r="2.5" fill="#4a5568"/>
+  <line x1="176" y1="130" x2="176" y2="147" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="130" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="147" r="2.5" fill="#4a5568"/>
+  <line x1="176" y1="164" x2="176" y2="181" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="164" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="181" r="2.5" fill="#4a5568"/>
+  <line x1="176" y1="198" x2="176" y2="215" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="198" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="215" r="2.5" fill="#4a5568"/>
+  <line x1="176" y1="232" x2="176" y2="249" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="232" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="249" r="2.5" fill="#4a5568"/>
+  <line x1="176" y1="266" x2="176" y2="283" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="266" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="283" r="2.5" fill="#4a5568"/>
+  <line x1="176" y1="300" x2="176" y2="317" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="300" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="317" r="2.5" fill="#4a5568"/>
+  <line x1="176" y1="334" x2="176" y2="351" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="176" cy="334" r="2.5" fill="#4a5568"/>
+  <circle cx="176" cy="351" r="2.5" fill="#4a5568"/>
+  <line x1="246" y1="96" x2="246" y2="130" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="246" cy="96" r="2.5" fill="#4a5568"/>
+  <circle cx="246" cy="130" r="2.5" fill="#4a5568"/>
+  <line x1="262" y1="113" x2="262" y2="147" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="262" cy="113" r="2.5" fill="#4a5568"/>
+  <circle cx="262" cy="147" r="2.5" fill="#4a5568"/>
+  <line x1="246" y1="164" x2="246" y2="198" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="246" cy="164" r="2.5" fill="#4a5568"/>
+  <circle cx="246" cy="198" r="2.5" fill="#4a5568"/>
+  <line x1="262" y1="181" x2="262" y2="215" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="262" cy="181" r="2.5" fill="#4a5568"/>
+  <circle cx="262" cy="215" r="2.5" fill="#4a5568"/>
+  <line x1="246" y1="232" x2="246" y2="266" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="246" cy="232" r="2.5" fill="#4a5568"/>
+  <circle cx="246" cy="266" r="2.5" fill="#4a5568"/>
+  <line x1="262" y1="249" x2="262" y2="283" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="262" cy="249" r="2.5" fill="#4a5568"/>
+  <circle cx="262" cy="283" r="2.5" fill="#4a5568"/>
+  <line x1="246" y1="300" x2="246" y2="334" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="246" cy="300" r="2.5" fill="#4a5568"/>
+  <circle cx="246" cy="334" r="2.5" fill="#4a5568"/>
+  <line x1="262" y1="317" x2="262" y2="351" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="262" cy="317" r="2.5" fill="#4a5568"/>
+  <circle cx="262" cy="351" r="2.5" fill="#4a5568"/>
+  <line x1="320" y1="96" x2="332" y2="164" stroke="#c05621" stroke-width="2"/>
+  <line x1="320" y1="164" x2="332" y2="96" stroke="#c05621" stroke-width="2"/>
+  <line x1="336" y1="113" x2="348" y2="181" stroke="#c05621" stroke-width="2"/>
+  <line x1="336" y1="181" x2="348" y2="113" stroke="#c05621" stroke-width="2"/>
+  <line x1="352" y1="130" x2="364" y2="198" stroke="#c05621" stroke-width="2"/>
+  <line x1="352" y1="198" x2="364" y2="130" stroke="#c05621" stroke-width="2"/>
+  <line x1="368" y1="147" x2="380" y2="215" stroke="#c05621" stroke-width="2"/>
+  <line x1="368" y1="215" x2="380" y2="147" stroke="#c05621" stroke-width="2"/>
+  <line x1="320" y1="232" x2="332" y2="300" stroke="#c05621" stroke-width="2"/>
+  <line x1="320" y1="300" x2="332" y2="232" stroke="#c05621" stroke-width="2"/>
+  <line x1="336" y1="249" x2="348" y2="317" stroke="#c05621" stroke-width="2"/>
+  <line x1="336" y1="317" x2="348" y2="249" stroke="#c05621" stroke-width="2"/>
+  <line x1="352" y1="266" x2="364" y2="334" stroke="#c05621" stroke-width="2"/>
+  <line x1="352" y1="334" x2="364" y2="266" stroke="#c05621" stroke-width="2"/>
+  <line x1="368" y1="283" x2="380" y2="351" stroke="#c05621" stroke-width="2"/>
+  <line x1="368" y1="351" x2="380" y2="283" stroke="#c05621" stroke-width="2"/>
+  <line x1="440" y1="96" x2="440" y2="232" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="440" cy="96" r="2.5" fill="#4a5568"/>
+  <circle cx="440" cy="232" r="2.5" fill="#4a5568"/>
+  <line x1="456" y1="113" x2="456" y2="249" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="456" cy="113" r="2.5" fill="#4a5568"/>
+  <circle cx="456" cy="249" r="2.5" fill="#4a5568"/>
+  <line x1="472" y1="130" x2="472" y2="266" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="472" cy="130" r="2.5" fill="#4a5568"/>
+  <circle cx="472" cy="266" r="2.5" fill="#4a5568"/>
+  <line x1="488" y1="147" x2="488" y2="283" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="488" cy="147" r="2.5" fill="#4a5568"/>
+  <circle cx="488" cy="283" r="2.5" fill="#4a5568"/>
+  <line x1="504" y1="164" x2="504" y2="300" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="504" cy="164" r="2.5" fill="#4a5568"/>
+  <circle cx="504" cy="300" r="2.5" fill="#4a5568"/>
+  <line x1="520" y1="181" x2="520" y2="317" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="520" cy="181" r="2.5" fill="#4a5568"/>
+  <circle cx="520" cy="317" r="2.5" fill="#4a5568"/>
+  <line x1="536" y1="198" x2="536" y2="334" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="536" cy="198" r="2.5" fill="#4a5568"/>
+  <circle cx="536" cy="334" r="2.5" fill="#4a5568"/>
+  <line x1="552" y1="215" x2="552" y2="351" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="552" cy="215" r="2.5" fill="#4a5568"/>
+  <circle cx="552" cy="351" r="2.5" fill="#4a5568"/>
+  <line x1="96" y1="385" x2="96" y2="371" stroke="#a0aec0" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="96" cy="385" r="2.5" fill="#4a5568"/><circle cx="96" cy="371" r="2.5" fill="#4a5568"/>
+  <text x="108" y="383" font-size="12" fill="#4a5260">an exchanger set to pass its two bits straight through (control bit 0)</text>
+  <line x1="500" y1="371" x2="512" y2="385" stroke="#c05621" stroke-width="2"/><line x1="500" y1="385" x2="512" y2="371" stroke="#c05621" stroke-width="2"/>
+  <text x="520" y="383" font-size="12" fill="#4a5260">set to swap them (control bit 1)</text>
+</svg>

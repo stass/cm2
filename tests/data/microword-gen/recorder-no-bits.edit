@@ -1,0 +1,6 @@
+# A recorder member without a bits= list.
+# expect: recorder member provenance has no bits=
+@@ old
+ bits=MADDR,CHIP-SELECT,ODD,ALU-BYTE,IO-SELECT
+@@ new
+@@ end

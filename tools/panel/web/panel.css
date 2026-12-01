@@ -1,0 +1,686 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/*
+ * The view fills the window; the top bar, the strip, the drawer and the
+ * popover lie over it as near-black translucent layers, so the room shows
+ * through and the text stays readable over the lit cabinet. The one
+ * accent is the LEDs' red. No layer blurs what is behind it: a blur is
+ * recomputed whenever the canvas under it changes, every animation frame
+ * of a running machine, while translucency is one blend.
+ */
+
+:root {
+	--layer: rgba(10, 10, 12, 0.72);
+	--layer-solid: rgba(14, 14, 17, 0.97);
+	--line: rgba(255, 255, 255, 0.09);
+	--text: #dcdce0;
+	--muted: #8f8f98;
+	--faint: #5e5e66;
+	--accent: #ff3b2f;
+	--track: rgba(255, 255, 255, 0.12);
+	--sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI",
+	    Arial, sans-serif;
+	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html, body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+
+body {
+	background: #18181b;
+	color: var(--text);
+	font: 13px/1.4 var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+
+p, h1, h2, h3 {
+	margin: 0;
+}
+
+#scene {
+	position: fixed;
+	inset: 0;
+	cursor: grab;
+	touch-action: none;
+}
+
+#scene canvas {
+	display: block;
+}
+
+.layer {
+	position: fixed;
+	background: var(--layer);
+	z-index: 1;
+}
+
+button {
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+button.icon {
+	width: 32px;
+	height: 32px;
+	border-radius: 16px;
+	font-size: 17px;
+	color: var(--muted);
+}
+
+button.icon:hover,
+button.icon[aria-expanded="true"] {
+	color: var(--text);
+	background: rgba(255, 255, 255, 0.08);
+}
+
+button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+/* ---- The top bar --------------------------------------------------- */
+
+#topbar {
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 64px;
+	box-sizing: border-box;
+	padding: 4px 14px 4px 20px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 20px;
+	border-bottom: 1px solid var(--line);
+}
+
+.identity {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+
+#title {
+	font-size: 26px;
+	font-weight: 650;
+	letter-spacing: 0.02em;
+	color: #f4f4f6;
+	white-space: nowrap;
+}
+
+.identity-lines {
+	min-width: 0;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.identity-lines p {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#identity {
+	color: var(--text);
+}
+
+.badge {
+	display: inline-block;
+	padding: 3px 12px;
+	border-radius: 12px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	border: 1px solid var(--faint);
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.badge-running {
+	border-color: var(--accent);
+	color: #fff;
+	background: rgba(255, 59, 47, 0.18);
+}
+
+.badge-ended {
+	color: var(--text);
+}
+
+.speed {
+	justify-self: end;
+	text-align: right;
+}
+
+.speed-row {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 14px;
+}
+
+.mhz {
+	font-size: 40px;
+	line-height: 40px;
+	font-weight: 300;
+	color: #fff;
+	white-space: nowrap;
+}
+
+.mhz.dim {
+	color: var(--muted);
+}
+
+.spark {
+	width: 160px;
+	height: 32px;
+}
+
+.caption {
+	color: var(--muted);
+	font-size: 12px;
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+.buttons {
+	display: flex;
+	gap: 4px;
+}
+
+/* ---- The strip ----------------------------------------------------- */
+
+#strip {
+	left: 0;
+	right: 0;
+	bottom: 0;
+	max-height: 160px;
+	border-top: 1px solid var(--line);
+	display: flex;
+	flex-direction: column;
+}
+
+.cards {
+	display: flex;
+	min-height: 0;
+}
+
+.card {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 8px 16px;
+	border-right: 1px solid var(--line);
+}
+
+.card:last-child {
+	border-right: 0;
+}
+
+.card p {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.card-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 600;
+}
+
+.card-state {
+	color: var(--muted);
+	font-weight: 400;
+}
+
+.dot {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 4px;
+	background: var(--faint);
+}
+
+.dot-running {
+	background: var(--accent);
+	box-shadow: 0 0 6px var(--accent);
+}
+
+.dot-held {
+	background: #d8a23a;
+}
+
+.card-meter {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 3px;
+}
+
+.card-label {
+	color: var(--muted);
+}
+
+.card-meter meter {
+	flex: 1 1 auto;
+	max-width: 140px;
+}
+
+.card-level {
+	min-width: 3ch;
+	text-align: right;
+}
+
+.card-rates,
+.card-macro {
+	color: var(--muted);
+	margin-top: 2px;
+}
+
+.card-macro {
+	color: var(--text);
+	font-family: var(--mono);
+	font-size: 12px;
+}
+
+.machine-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 6px 16px;
+	border-top: 1px solid var(--line);
+}
+
+.machine-figures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	color: var(--muted);
+	min-width: 0;
+}
+
+.mc-time {
+	color: var(--text);
+}
+
+.evidence-link {
+	white-space: nowrap;
+	color: var(--muted);
+	padding: 2px 4px;
+}
+
+.evidence-link:hover {
+	color: var(--text);
+}
+
+.evidence-go {
+	margin-left: 10px;
+	color: var(--accent);
+}
+
+/* ---- Meters -------------------------------------------------------- */
+
+meter {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 100px;
+	height: 6px;
+	border: 0;
+	border-radius: 3px;
+	background: var(--track);
+	vertical-align: middle;
+}
+
+meter::-webkit-meter-bar {
+	background: var(--track);
+	border: 0;
+	border-radius: 3px;
+	height: 6px;
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+	background: var(--accent);
+	border-radius: 3px;
+}
+
+meter::-moz-meter-bar {
+	background: var(--accent);
+	border-radius: 3px;
+}
+
+/* ---- The drawer ---------------------------------------------------- */
+
+.drawer {
+	top: 64px;
+	right: 0;
+	bottom: 0;
+	width: 26rem;
+	max-width: 100%;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	background: var(--layer-solid);
+	border-left: 1px solid var(--line);
+}
+
+.drawer[hidden],
+.popover[hidden],
+[hidden] {
+	display: none;
+}
+
+.drawer-head {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid var(--line);
+	padding-right: 6px;
+}
+
+.tabs {
+	display: flex;
+	flex: 1 1 auto;
+	overflow-x: auto;
+}
+
+[role="tab"] {
+	padding: 11px 10px 9px;
+	color: var(--muted);
+	border-bottom: 2px solid transparent;
+	white-space: nowrap;
+}
+
+[role="tab"][aria-selected="true"] {
+	color: #fff;
+	border-bottom-color: var(--accent);
+}
+
+.drawer-body {
+	overflow-y: auto;
+	padding: 14px 18px 24px;
+}
+
+.drawer h2 {
+	font-size: 15px;
+	font-weight: 600;
+	color: #f4f4f6;
+	margin-bottom: 8px;
+}
+
+.drawer h3 {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--muted);
+	margin: 18px 0 6px;
+}
+
+.pairs {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 3px 14px;
+	margin: 0;
+}
+
+.pairs dt {
+	color: var(--muted);
+}
+
+.pairs dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.figures {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.figures th,
+.figures td {
+	padding: 3px 4px;
+	text-align: left;
+	font-weight: 400;
+	vertical-align: middle;
+}
+
+.figures th {
+	color: var(--text);
+}
+
+.figures .value {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.figures .value meter {
+	width: 70px;
+	margin-right: 8px;
+}
+
+.figures-head th {
+	color: var(--faint);
+	font-size: 11px;
+}
+
+.subhead th {
+	color: var(--muted);
+	padding-top: 10px;
+	font-weight: 600;
+}
+
+.tag {
+	display: inline-block;
+	padding: 0 6px;
+	border-radius: 8px;
+	font-size: 10px;
+	color: var(--muted);
+	border: 1px solid var(--faint);
+	white-space: nowrap;
+}
+
+.note {
+	color: var(--muted);
+	margin: 10px 0;
+}
+
+.readings {
+	margin: 0;
+	padding-left: 1.1rem;
+}
+
+.readings li {
+	margin-bottom: 8px;
+}
+
+.reading-name {
+	font-weight: 600;
+}
+
+.reading-label {
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: #e0a040;
+}
+
+.glimpse {
+	margin: 14px 0;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--line);
+}
+
+.glimpse h3 {
+	margin-top: 0;
+}
+
+.glimpse-state {
+	color: var(--text);
+	text-transform: none;
+	letter-spacing: 0;
+}
+
+.glimpse-identity {
+	color: var(--muted);
+}
+
+.glimpse-where {
+	margin: 6px 0;
+	display: flex;
+	gap: 12px;
+	align-items: baseline;
+}
+
+.glimpse-address {
+	font-family: var(--mono);
+	color: var(--muted);
+}
+
+.glimpse-routine {
+	font-size: 18px;
+	color: #fff;
+	overflow-wrap: anywhere;
+}
+
+.glimpse-caveat,
+.glimpse-warning {
+	color: #e0a040;
+}
+
+.glimpse-word {
+	font-family: var(--mono);
+	font-size: 11px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	background: rgba(255, 255, 255, 0.05);
+	padding: 6px 8px;
+	border-radius: 4px;
+	margin: 6px 0;
+}
+
+.feed {
+	margin: 6px 0;
+	padding-left: 1.4rem;
+	font-size: 12px;
+}
+
+.feed-code {
+	font-family: var(--mono);
+}
+
+.feed-gap {
+	color: var(--faint);
+	font-style: italic;
+}
+
+/* ---- The popover and the banner ------------------------------------ */
+
+.popover {
+	top: 68px;
+	right: 12px;
+	width: 19rem;
+	z-index: 3;
+	padding: 12px 14px;
+	border-radius: 8px;
+	background: var(--layer-solid);
+	border: 1px solid var(--line);
+}
+
+.popover h2 {
+	font-size: 13px;
+	margin-bottom: 8px;
+}
+
+.popover label {
+	display: block;
+	margin: 4px 0;
+}
+
+.banner {
+	top: 72px;
+	left: 50%;
+	transform: translateX(-50%);
+	max-width: min(40rem, 90vw);
+	z-index: 4;
+	padding: 10px 14px;
+	border-radius: 6px;
+	background: rgba(90, 24, 24, 0.92);
+	color: #ffdcdc;
+}
+
+/* ---- Narrow windows ------------------------------------------------ */
+
+@media (max-width: 1100px) {
+	#identity-more,
+	.card-macro {
+		display: none;
+	}
+
+	.drawer {
+		width: 24rem;
+	}
+}
+
+@media (max-width: 800px) {
+	.spark,
+	.card-rates,
+	.mc-cycles,
+	.mc-busy {
+		display: none;
+	}
+
+	#topbar {
+		gap: 12px;
+	}
+
+	.drawer {
+		width: 100%;
+	}
+}
+
+@media (max-width: 640px) {
+	.identity-lines,
+	.caption,
+	.card-meter,
+	.card-name {
+		display: none;
+	}
+
+	#topbar {
+		padding-left: 12px;
+	}
+
+	#title {
+		font-size: 20px;
+	}
+
+	.mhz {
+		font-size: 28px;
+		line-height: 32px;
+	}
+
+	.card {
+		flex: none;
+		padding: 6px 10px;
+		border-right: 0;
+	}
+
+	.machine-figures {
+		display: none;
+	}
+
+	.machine-card {
+		justify-content: flex-end;
+	}
+}

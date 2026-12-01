@@ -1,0 +1,9 @@
+cm2-array-test 1
+machine processors 4096 memory-bits 64 sections 4 chip beta sprint version-2
+nop sprint-op=sop mb-dev=ta mb-rw=read mb-pc=post-add fb-dev=tb fb-rw=write fb-pc=post-add sb-we=1 sb-pc=post-add
+nop sprint-op=sop mb-dev=status mb-rw=read sb-we=1 addr=4
+nop sprint-op=rug rug-rw=read rug-reg=9 mb-enable=1
+nop sprint-op=lbl data=0xffff sprint-op.1=lbh data.1=1 sprint-op.2=lbh
+nop sprint-op=lbl data=0x1234 fp-instr=0xabcdef fp-ld-stat=1
+nop sprint-op=isop even-odd=1 offset-dev=tb offset-pc=post-clear mb-dev=sink mb-rw=write
+expect stop part-unmodeled

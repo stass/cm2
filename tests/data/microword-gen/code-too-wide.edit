@@ -1,0 +1,9 @@
+# A code of 2 in the 1-bit YBUS-SRC-SEL.
+# expect: 2 is above 1
+# research: 2 is above 1
+@@ old
+  code 1 BYPASS  ALU bypass buffer
+@@ new
+  code 1 BYPASS  ALU bypass buffer
+  code 2 EXTRA   a value the field cannot hold
+@@ end

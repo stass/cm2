@@ -1,0 +1,37 @@
+cm2-array-test 1
+# The framebuffer library's presence test on a machine with board 2 in
+# backplane 1, word by word, as io-presence.cm2t runs it without one.
+# The write routine's WRITE-REG of 0x0001 to register 0x30 reaches the
+# board, which stores it in its readback register; the second write,
+# under select 0, reaches no board. The read routine's first READ-REG at
+# 0x30 makes the board drive its readback register, 0x0001, and load it
+# with register 0x30's value, itself; the second drives 0x0001 again,
+# and RDATA takes it two words later. The library compares 0x0001 with
+# what it wrote and finds the board. The bus is driven, so no sample
+# records undriven-bus-ones.
+machine processors 8192 memory-bits 64 chip beta io framebuffer:1:2
+cite research survey 58, findings 5 and 7; research survey 67, finding 7 and its listing; design-framebuffer 6.13
+init pipeline section=0 rdata=0x1234 rdata-undriven=0
+# The write routine: 0x0001 to register 0x30 of board 2 in backplane 1.
+nop io-select=0x6
+nop io-select=0x6 addr=0x30
+raw opcode=0 instr=0x0001 io-cntl=2 io-select=0x6 addr=0x30
+expect inferences io-select-decode io-register-bus fb-power-up
+raw opcode=0 instr=0x0001 io-select=0x6 addr=0x30
+# The same four words with select 0 and 0xFFFF, which no board hears.
+nop
+nop addr=0x30
+raw opcode=0 instr=0xffff io-cntl=2 addr=0x30
+raw opcode=0 instr=0xffff addr=0x30
+# The read routine.
+nop io-select=0x6
+nop io-select=0x6
+nop io-select=0x6
+nop io-select=0x6 addr=0x30
+nop io-cntl=1 io-select=0x6 addr=0x30
+repeat 9 nop io-select=0x6 addr=0x30
+nop io-select=0x6 addr=0x30
+nop io-cntl=1 io-select=0x6 addr=0x30
+nop io-select=0x6 addr=0x30
+expect sense read=0x0001
+expect inferences io-select-decode io-register-bus fb-power-up fb-readback-copy read-data-timing

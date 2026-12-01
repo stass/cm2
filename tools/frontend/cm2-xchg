@@ -1,0 +1,203 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Write and read exchange disks, which move files between the host and a
+# SunOS guest: "cm2 run -x DISK" attaches one as the guest's sd1, the guest
+# extracts it with "tar xmf /dev/rsd1a" and writes results back with
+# "tar cf /dev/rsd1a FILE ...".
+#
+# usage: cm2-xchg pack [-B size] -o disk file ...
+#        cm2-xchg unpack disk outdir
+#
+#   pack     write a fresh exchange disk, which must not exist, holding
+#            the named files and directories, each under its own last
+#            path component; a directory goes in with everything below
+#            it, which must be regular files and directories.
+#            -B size  the disk's size in MiB (default: the smallest that
+#                     holds the archive)
+#            -o disk  the disk to write
+#   unpack   extract the archive on an exchange disk into outdir, which
+#            must not exist, with the strict reader: anything but plain
+#            files and directories with safe names is refused, and
+#            nothing is left in outdir's place on failure.
+#
+# Files go in with mode 0755 if the host file is executable by anyone and
+# 0644 otherwise, directories with 0755; files come out with mode 0600 and
+# directories with 0700. Exit status: 0 on success, 1 on failure.
+
+# Fail clearly under an old Ruby, such as macOS's /usr/bin/ruby 2.6. The
+# guard runs only if the old Ruby can parse this file, so the file uses no
+# syntax newer than Ruby 2.6; the library it loads needs 3.2.
+if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 2]).negative?
+  warn "cm2-xchg: needs Ruby 3.2 or later (this is #{RUBY_VERSION})"
+  exit 1
+end
+
+# The library comes from beside this script, found through its real path,
+# never from the current directory or a data directory.
+$LOAD_PATH.unshift(File.join(__dir__, "lib"))
+require "cm2fe/xchg"
+
+# Arguments that match no form of the usage.
+class UsageError < StandardError
+end
+
+USAGE = <<~TEXT
+  usage: cm2-xchg pack [-B size] -o disk file ...
+         cm2-xchg unpack disk outdir
+TEXT
+
+Xchg = Cm2fe::Xchg
+
+# The members pack writes, gathered from host files and directories. A
+# file is recorded by its path and size and copied only when the disk is
+# written, so the limits are checked before anything is read.
+class HostMembers
+  attr_reader :members
+
+  def initialize
+    @members = []
+    @file_bytes = 0
+  end
+
+  # Add host_path, and everything below it if it is a directory, stored
+  # under archive_path. Directories come before their contents, and the
+  # entries of a directory in sorted order. The recursion is bounded: a
+  # path deeper than the archive allows is refused before its directory
+  # is read.
+  def add(host_path, archive_path)
+    problem = Xchg.path_problem(archive_path)
+    raise Xchg::Error, "#{Cm2fe.shown_path(host_path)}: its archive name #{problem}" if problem
+    if @members.size == Xchg::MAX_ENTRIES
+      raise Xchg::Error, "more than #{Xchg::MAX_ENTRIES} files and directories"
+    end
+
+    stat = lstat(host_path)
+    if stat.directory?
+      @members << Xchg::Directory.new(path: archive_path, mode: 0o755)
+      children(host_path).each do |child|
+        add(File.join(host_path, child), "#{archive_path}/#{child}")
+      end
+    elsif stat.file?
+      add_file(host_path, archive_path, stat)
+    else
+      raise Xchg::Error, "#{Cm2fe.shown_path(host_path)}: not a regular file or a directory"
+    end
+  end
+
+  private
+
+  def add_file(host_path, archive_path, stat)
+    if stat.size > Xchg::MAX_FILE_BYTES
+      raise Xchg::Error, "#{Cm2fe.shown_path(host_path)}: #{stat.size} bytes; " \
+                         "at most #{Xchg::MAX_FILE_BYTES}"
+    end
+    @file_bytes += stat.size
+    if @file_bytes > Xchg::MAX_TOTAL_BYTES
+      raise Xchg::Error, "the files add up to more than " \
+                         "#{Xchg::MAX_TOTAL_BYTES} bytes"
+    end
+
+    mode = (stat.mode & 0o111).zero? ? 0o644 : 0o755
+    @members << Xchg::HostFile.new(path: archive_path, mode: mode,
+                                   host_path: host_path, size: stat.size)
+  end
+
+  # The host file system's answers, with a failure named by its path.
+  def lstat(host_path)
+    File.lstat(host_path)
+  rescue SystemCallError => e
+    raise Xchg::Error, "#{Cm2fe.shown_path(host_path)}: #{Xchg.strerror(e)}"
+  end
+
+  def children(host_path)
+    Dir.children(host_path).sort
+  rescue SystemCallError => e
+    raise Xchg::Error, "#{Cm2fe.shown_path(host_path)}: #{Xchg.strerror(e)}"
+  end
+end
+
+# A size in MiB: a decimal integer within the disk's limits.
+def disk_mib(text)
+  unless text.match?(/\A[0-9]{1,9}\z/)
+    raise Xchg::Error, "-B #{text.inspect}: not a decimal number"
+  end
+
+  value = Integer(text, 10)
+  return value if value.between?(Xchg::MIN_DISK_MIB, Xchg::MAX_DISK_MIB)
+
+  raise Xchg::Error, "-B #{text}: the size must be between " \
+                     "#{Xchg::MIN_DISK_MIB} and #{Xchg::MAX_DISK_MIB} MiB"
+end
+
+# Split argv into options and operands as getopt(3) does: options come
+# first, each letter of option_letters takes a value, attached ("-B4") or as
+# the next argument, and "--" ends the options. Returns the options as a
+# hash from letter to value, and the operands.
+def options_and_operands(argv, option_letters)
+  options = {}
+  operands = argv.dup
+  while operands.first&.match?(/\A-./)
+    argument = operands.shift
+    break if argument == "--"
+
+    letter = argument[1]
+    raise UsageError unless option_letters.include?(letter)
+
+    value = argument.length > 2 ? argument[2..] : operands.shift
+    raise UsageError if value.nil?
+
+    options[letter] = value
+  end
+  [options, operands]
+end
+
+def pack(argv)
+  options, files = options_and_operands(argv, %w[B o])
+  disk_path = options["o"]
+  raise UsageError if disk_path.nil? || files.empty?
+
+  size_mib = options.key?("B") ? disk_mib(options["B"]) : nil
+  # A convenience before the files are walked; creating the disk with
+  # O_EXCL is the check that counts.
+  if File.exist?(disk_path) || File.symlink?(disk_path)
+    raise Xchg::Error, "#{Cm2fe.shown_path(disk_path)}: already exists"
+  end
+
+  host_members = HostMembers.new
+  files.each { |host_path| host_members.add(host_path, File.basename(host_path)) }
+  Xchg.write_disk(disk_path, host_members.members, disk_mib: size_mib)
+end
+
+def unpack(argv)
+  raise UsageError unless argv.size == 2
+
+  disk_path, destination = argv
+  Xchg.unpack(disk_path, destination)
+end
+
+def main(argv)
+  command, *args = argv
+  case command
+  when "pack" then pack(args)
+  when "unpack" then unpack(args)
+  else raise UsageError
+  end
+  0
+rescue UsageError
+  $stderr.print USAGE
+  1
+rescue Xchg::Error => e
+  warn "cm2-xchg: #{e.message}"
+  1
+rescue Interrupt
+  warn "cm2-xchg: interrupted"
+  1
+rescue StandardError, NoMemoryError => e # a bug, reported in one line
+  first_line = e.message.lines.first&.chomp
+  warn "cm2-xchg: unexpected #{e.class}: #{first_line}"
+  1
+end
+
+exit main(ARGV)

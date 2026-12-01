@@ -1,0 +1,7 @@
+# IO-CNTL-SF conditional on DP-A, a number field.
+# expect: condition on DP-A, which is not an enum
+@@ old
+field IO-CNTL-SF 50 3 when=LIT-VERT:2,3
+@@ new
+field IO-CNTL-SF 50 3 when=DP-A:2,3
+@@ end

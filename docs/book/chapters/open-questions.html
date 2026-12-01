@@ -1,0 +1,1239 @@
+<p class="lede">The earlier chapters mark, as they go, what is not known.
+This chapter gathers the larger gaps in one place: which parts of the
+machine are still uncertain, how much is known around each one, and what
+kind of evidence might settle it. Most of them are details of hardware
+that no surviving drawing or program spells out.</p>
+
+<h2 id="the-list">The manual&rsquo;s list</h2>
+
+<p>The reference manual keeps a numbered list of open questions
+(<a data-manual="22"></a>): the gaps that matter for anyone who wants to
+rebuild the machine faithfully, each with its most promising lead. The
+numbers are fixed. When a question is answered, its row is removed and its
+number is not used again, so the list has gaps: the open questions
+are numbers 1, 3, 4, 6, 8, 9, 10 and 13 to 29. This chapter keeps those
+numbers, so that each section can be matched with the manual&rsquo;s row,
+and it goes exactly as far as the manual does: what is established, what
+is inferred, and what is still open.</p>
+
+<p>The questions fall into five groups. Seven concern the sequencer and
+its microword: three microword bits, the trap logic, the other PALs,
+bounds checks in steps that load no new address, how far the boards of 1991
+match the drawings of 1987, what a microword does to its own step, and
+how long each step lasts (questions 1, 13, 14, 21, 22, 23 and 24). Four
+concern the paths between the sequencers, the front ends and the
+peripherals, among them how several sequencers stay in step (6, 9, 10
+and 18). Six concern the processor chips and the boards that carry
+them: the chips as built, the router inside them, how one chip is picked
+out, what remains of the memory&rsquo;s address mapping, what LOADI
+puts in the C latch and how the front-panel lights are wired and laid
+out (3, 4, 15, 17, 19 and 27). Three concern the
+floating-point chips: the double-precision chip (8), what a machine
+without any reports (16) and where the check bits of SPRINT&rsquo;s
+writes come from (20). And four concern starting the machine and the
+software around it: how the sequencer is loaded and started, what a
+warm boot does, whether a program can rewrite the sequencer&rsquo;s
+configuration register after a skipped cold boot, and what the rest of
+Thinking Machines&rsquo; software takes from the file that describes a
+site&rsquo;s machines (25, 26, 28 and 29).</p>
+
+<h2 id="q1-microword-bits">Question 1: three bits of the microword</h2>
+
+<p>Every field of the 128-bit microword is known
+(<a data-chapter="microword"></a>), but three single bits are not fully
+explained.</p>
+
+<ul>
+<li><strong>Bit 124</strong> is one of the spare bits. One macro of the
+microcode tools sets it when it builds a literal for an ALU constant from
+64,000 to 65,534 <ref>ARC611 cm-optional/min-mic/f6102/macros.sbin4</ref>.
+Nothing found reads it: the microcode cannot see it on the board drawn
+in 1987, and the front end&rsquo;s programs that load and check the control store treat each
+microword as a whole (research survey &sect;30).</li>
+<li><strong>Bit 110</strong> is another spare. The 1991 assembler sets it
+on every microword whose cycle length it worked out for itself, and a
+later pass that shortens memory writes for the CM-200 changes only words
+that carry it <ref>ARC611 cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4</ref>.
+On the sequencer board drawn in 1987, bits 110 and 124 go only into the
+parity check of the control store, and the spare line that runs to the
+processor boards is driven from a fixed level
+<ref>SEQSCH sheets 27, 28, 35, 36</ref>.</li>
+<li><strong>Bit 89</strong> is a spare on that board <ref>SEQSCH sheet 27</ref>,
+but the 1991 assembler gives it a function: it takes some bits of the
+floating-point instruction from the sequencer&rsquo;s
+<a data-term="y-bus">Y-bus</a> <ref>rev-4-uwdefs, STATIC FPARG INSTR</ref>.
+It is a later change to the sequencer. The microcode includes a short
+routine that tests whether the change is present
+<ref>ARC61 tape 2, cm-optional paris/hardware/random/f6102/hodgepodge-uc.lisp</ref>,
+and the cold-boot loader runs it and treats a sequencer that has the change
+as a CM-200&rsquo;s <ref>ARC611 etc.sun4/coldboot-paris</ref>. In
+Thinking Machines&rsquo; design document for the sequencer, of March
+1987, bit 89 has yet another job: it lengthens the time that the clock
+sent to the processors stays high <ref>DEF5 pp. 8-10</ref>.</li>
+</ul>
+
+<p class="unknown">Whether later boards use bits 110 and 124, which on
+the 1987 board reach only the parity check. What bit 89
+does on the sequencers that have it, beyond the test that looks for
+it.</p>
+
+<p>The leads: drawings of a later or a CM-200 sequencer board, if any
+survive; two C libraries of the run-time system, whose functions that
+load the control store match the cold-boot program&rsquo;s by name but
+have not been read in full; and the microcode that would use bit 89, which the
+<a data-term="cmis">CMIS</a> sources switch on only in a configuration for
+a later sequencer <ref>ARC61 tape 2, cm-optional cmis/uc/f6101/assemble-ucode.lisp</ref>.</p>
+
+<h2 id="q13-traps">Question 13: the trap logic</h2>
+
+<p>Much of the trap logic is known (<a data-chapter="traps"></a>). The
+drawings show which signals enter it and what comes out
+<ref>SEQSCH sheet 22</ref>. Thinking Machines&rsquo; trap diagnostics fix
+the vectors: vector 0 for an error signalled on the line from the Nexus,
+3 for a trap the microcode forces, 4 to 7 for traps the front end
+requests. <span class="certainty inference">That line very likely carries the
+Nexus&rsquo;s composite error, which bit 31 of status register 1
+records, so that every recorded error can raise vector 0.</span> They also show how
+traps requested by the host and traps caused by parity errors are
+switched on and off, and that the full trap address is 18 bits long
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.
+<span class="certainty inference">That a forced trap cannot be switched
+off at all is a strong inference</span>: the diagnostics expect it to be
+taken in every setting they try, although their own description says
+otherwise (<a data-microcode="4.7"></a>).</p>
+
+<p>The March 1987 design document describes an earlier form of the
+logic. It lists the composite error first in priority, and it has an
+error trap or a forced trap switch traps off and stop the sequencer,
+while a front-end trap does neither <ref>DEF5 p. 18</ref>
+(<a href="traps.html#traps-1987">the plan of 1987</a>).</p>
+
+<p class="unknown">The equations programmed into the trap logic&rsquo;s
+PALs, and with them: which source wins when two arrive in the same cycle;
+whether vectors 1 and 2 are ever produced; whether the masks for array
+errors and I/O errors stop traps or only hide the errors; and whether
+every trap taken switches further traps off. Whether the boards of 1991
+keep the rules of 1987 is part of the question.</p>
+
+<p>For the last of these, <a data-chapter="traps"></a> gives the
+inference that fits the code at the vectors. The leads: the record of how
+each PAL was programmed, called a fuse map, or a later revision of the
+drawings; and diagnostics that force two errors at once and record which
+trap is taken.</p>
+
+<h2 id="q14-other-pals">Question 14: other behaviour set by PALs</h2>
+
+<p>The trap logic is not the only part of the sequencer whose exact
+behaviour lives in <a data-term="pal">PALs</a> whose logic the drawings
+do not show.</p>
+
+<ul>
+<li><strong>The ends of a shift.</strong> When the sequencer&rsquo;s ALU
+shifts a value, a PAL decides what enters at the empty end
+<ref>SEQSCH sheet 10</ref>. The register file cannot rotate.
+<span class="certainty inference">A shift toward bit 0 fills with
+0.</span> What fills a shift the other way, whether the Q register, the
+ALU&rsquo;s working register, rotates, and whether Q&rsquo;s end bit
+feeds the register file&rsquo;s shift are unknown. In the March 1987
+design neither the register file nor Q rotates <ref>DEF5 p. 20</ref>,
+which does not say what the 1991 boards do.</li>
+<li><strong>The input queue</strong>: exactly when the board fetches the
+next word from its input <a data-term="fifo">FIFO</a> ahead of time; that
+it does is shown by a 1991 test (research survey &sect;31).</li>
+<li><strong>The output queue</strong>: the logic of the PAL that turns
+the FIFO chips&rsquo; half-full and empty signals into the signals that
+leave the board, which very likely come back through the Nexus as
+conditions 6 and 7, and of the PAL that makes the output FIFO&rsquo;s
+write signal, which 1991 tests expect to keep a word written while the
+queue is full (research survey &sect;31;
+<a data-chapter="sequencer-board"></a>).</li>
+<li><strong>Bounds errors</strong>: whether the PAL that forms the
+processors&rsquo; operation code changes it when an address falls outside
+its window; and how the PAL that drives the bounds checkers&rsquo; carry
+inputs sets each limit, inside the window or outside it, for each kind of
+load. The 1991 documentation gives the rule only for a step that loads a
+new address (<a data-chapter="sequencer-board"></a>,
+<a data-manual="5.6"></a>).</li>
+<li><strong>The memory address</strong>: what the PALs that drive the
+memory address do with the fourth value of the sequencer&rsquo;s
+memory-size code, which the loader never writes (the SPRINT chip&rsquo;s
+own memory-size setting calls its fourth value reserved, but no source
+says that of the sequencer&rsquo;s); and the logic of the PALs that
+notice a change of
+<a data-term="page-fault">page</a> (<a data-manual="5.3"></a>,
+<a data-manual="5.4"></a>). For the three values in use, a 1991 test
+shows how the PALs rearrange the address bits
+(<a data-chapter="memory"></a>).</li>
+</ul>
+
+<p class="unknown">All five wait on the PAL equations. The microcode
+companion gives the details (<a data-microcode="2.3"></a>,
+<a data-microcode="2.6"></a>, <a data-microcode="2.8"></a>,
+<a data-microcode="2.10"></a> and <a data-microcode="3.4"></a>).</p>
+
+<p>The leads: PAL fuse maps; microcode that depends on how a shift is
+filled; and the verification program
+<a data-term="cmverify">cmverify</a> <ref>ARC611 etc.sun4/cmverify</ref>.</p>
+
+<h2 id="q21-bounds-nothing">Question 21: bounds checks in steps that load no new address</h2>
+
+<p>Each microinstruction says whether the sequencer should check an
+address against the two windows of memory a program may use
+(<a data-chapter="memory"></a>). The two checkers compare whatever the
+sequencer&rsquo;s ALU puts out, and on the drawings that one bit of the
+microinstruction alone decides whether a failed comparison is recorded
+<ref>SEQSCH sheets 22, 30</ref>. The microcode assembler asks for the
+check only in steps that load an address
+<ref>ARC611 cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4, ASM-PHASE-2</ref>.
+Two kinds of step ask for it without loading a new address:</p>
+
+<ul>
+<li>The words of the <a data-term="dispatch-table">dispatch table</a>,
+which the linker builds from two default words that ask for the check
+<ref>ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/cm-link.lisp</ref>.
+They load nothing, and their ALU puts out 0
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</li>
+<li>Steps of Thinking Machines&rsquo; memory-address test that load one
+of the window limits and ask for the check. After such a step raises the
+scratch window&rsquo;s upper limit, the test expects no error, although
+the step&rsquo;s own output lies above the old limit
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-maddr.sbin4</ref>
+(research survey &sect;38). The 1991 system&rsquo;s own steps that load
+a limit do not ask for the check.</li>
+</ul>
+
+<p class="unknown">Whether the checkers flag the dispatch words&rsquo; 0.
+If they do, every dispatch checks address 0 against the windows
+(<a data-microcode="3.10"></a>). And what a step that loads a limit and
+asks for the check compares against: the old limit, the new one, or
+nothing. Whether a bound error changes the operation sent to the
+processors is part of question 14.</p>
+
+<p>The cold boot, Thinking Machines&rsquo; Lisp start-up code and the
+timesharing daemon all start the user&rsquo;s window at address 0, so if
+the lower limit counts as inside in those steps too, the dispatch
+words&rsquo; check always passes and cannot be observed (research survey
+&sect;38). None of the memory-address test&rsquo;s own steps asks for
+the check while loading nothing.</p>
+
+<p>The leads: the equations of the PAL that records the bound errors
+<ref>SEQSCH sheet 22</ref> and of the PAL that sets how the checkers
+treat each limit <ref>SEQSCH sheet 30</ref>; and, for the steps that load
+a limit, a run of the memory-address test on a real board.</p>
+
+<h2 id="q22-later-boards">Question 22: the sequencer boards of 1991</h2>
+
+<p>What this book says about the sequencer board, at the level of its
+chips and wires, comes from one set of drawings, revision 4 of 1987
+(<a data-chapter="sequencer-board"></a>) <ref>SEQSCH</ref>. Thinking
+Machines&rsquo; later software shows that the board changed after that.
+Bit 89 of the microword, a spare on the drawings, has a function by 1991
+<ref>SEQSCH sheet 27; rev-4-uwdefs, STATIC FPARG INSTR</ref>. The 1991
+definitions give a later sequencer, &ldquo;REV 5&rdquo;, 64K words of
+scratch RAM instead of 16K
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp</ref>. A 1991
+test accepts either of two address bits on one wire of the memory
+address, <span class="certainty inference">by inference the boards before
+and after a change</span> (<a data-chapter="memory"></a>)
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-maddr.sbin4</ref>.
+And the microword documentation loads the time-sharing register from one
+bus where the drawing loads it from another
+<ref>rev-4-uwdefs, YBUS DEST SEL; SEQSCH sheet 4</ref>.
+<span class="certainty inference">The 1991 boards very likely loaded it
+as the documentation says</span>: in six places the microcode puts 0 on
+the documentation&rsquo;s bus while the drawing&rsquo;s carries a word
+from the input FIFO, and only the first gives the 0 that the
+microcode&rsquo;s comments call for <ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/common-ucode-uc.lisp; ARC611
+microcode-cm2/paris-ucode.cs</ref> (<a data-microcode="2.10"></a>).</p>
+
+<p>Where the later software has been checked against the drawings, it
+also agrees with them in places. Thinking Machines&rsquo; 1991 test of
+the sequencer&rsquo;s FIFOs expects the status bits that the drawings
+give the FIFOs, and expects a reset to empty both of them, as the
+drawings&rsquo; reset wiring does
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4; SEQSCH sheets 1, 3, 4</ref>
+(<a data-chapter="febi"></a>, <a data-manual="10.2"></a>).</p>
+
+<p class="unknown">Whether the boards that ran the 1991 software match
+the 1987 drawings in everything else. The 1987 set is the only drawing of
+the board among the sources, and the search for documents found no manual
+for the sequencer and no record of how its PALs were programmed.
+Questions 1 and 14 ask about particular parts.</p>
+
+<p>The leads: a later drawing of the board, a drawing of a CM-200
+sequencer, or a list of its engineering changes; and Thinking
+Machines&rsquo; sequencer tests on the second base tape
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/</ref>,
+whose expected results could show a board that differs from the
+drawings, as the memory-address test does.</p>
+
+<h2 id="q23-same-word">Question 23: what a microword does to its own step</h2>
+
+<p>A microword&rsquo;s <a data-term="nanoinstruction">nanoinstruction</a>
+leaves the board through registered PALs and acts on the processors in
+the following cycle (<a data-chapter="microword"></a>)
+<ref>SEQSCH sheets 20, 27, 31</ref>. The same word can also load the
+memory address, MADDR, and the chip-select register.
+<span class="certainty inference">The new address and the new chip select
+reach the processors together with the word&rsquo;s own
+nanoinstruction</span>: the drawings allow it, and the 1991 microcode
+counts on it, loading MADDR or the chip select in the very word that
+reads or writes (<a data-microcode="2.5"></a>)
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.</p>
+
+<p class="inference">Three more readings rest on similar evidence. The
+microword documentation gives the literal field several formats, and
+names the branch address only in one of them and the truth-table bits of
+the nanoinstruction in all but one <ref>rev-4-uwdefs, LIT</ref>. Yet the
+bus that carries a branch address, and with it the loop counter, takes
+its bits from the literal field in the other formats too, and the
+nanoinstruction takes its truth-table bits, microword bits 56 to 63, in
+the remaining format as well. The drawings and the documentation&rsquo;s
+equations give neither path an input for the format, and some 1991
+microwords depend on both <ref>SEQSCH sheet 22; rev-4-uwdefs, LIT</ref>
+(<a data-microcode="3.6"></a>). And in ROUTE cycles bit 15 of the
+nanoinstruction comes from a flip-flop that marks alternate cycles, under
+a condition the microword documentation calls only &ldquo;OP6&rdquo;
+<ref>rev-4-uwdefs, PMODE; BETA p. 7; SEQSCH sheet 31</ref>
+(<a data-microcode="3.11"></a>).</p>
+
+<p class="unknown">Whether a word&rsquo;s own change to that alternating
+flip-flop, or to the page mode, which decides whether a read counts as a
+change of DRAM page, applies to its own nanoinstruction or only to the
+next. No word of the 1991 microcode depends on the answer: the words that
+make these changes give the processors nothing to do
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<p>The leads: the program of the board&rsquo;s clock state machine, which
+sets when each registered PAL takes its new value
+<ref>SEQSCH sheet 20</ref>; the equations of the PALs that form the branch
+address and the nanoinstruction <ref>SEQSCH sheets 22, 31</ref>; and
+Thinking Machines&rsquo; test of the literal fields on the second base
+tape
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-literal-fields.sbin4</ref>.</p>
+
+<h2 id="q24-cycle-lengths">Question 24: how long each step lasts</h2>
+
+<p>Each microinstruction lasts a number of
+<a data-term="clock-tick">clock ticks</a>, four unless its
+<code>CLK-CNTL</code> field asks for more
+(<a data-chapter="timing"></a>). The microword documentation gives a
+table of lengths from 5 to 12 ticks and 14
+<ref>rev-4-uwdefs, CLK CNTL</ref>. The IMP manual gives 4 to 13 ticks,
+and 8 ticks for a write to memory, where the microcode assembler gives a
+write 7 <ref>IMP p. 19; ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>.
+It also says that a <a data-term="refresh">refresh</a> costs 4 or 8
+ticks, and that refreshes take 3.5 per cent of the machine&rsquo;s time
+<ref>IMP p. 19</ref>. On the board, a programmed part, the clock state
+machine, makes each cycle&rsquo;s clock from the <code>CLK-CNTL</code>
+code, and its program is not on the drawings
+<ref>SEQSCH sheet 20</ref>. The March 1987 design document has no
+<code>CLK-CNTL</code> field at all, only the one bit that lengthens the
+processors&rsquo; clock <ref>DEF5 pp. 8-10</ref>, so it cannot settle
+the counts.</p>
+
+<p class="unknown">How many ticks the board gives each code, and with
+it whether the code the assembler gives a write lasts 7 ticks or 8, since
+the clock state machine never sees the operation, so that a write very
+likely lasts what its code asks for <ref>SEQSCH sheet 20</ref>; how often refresh comes,
+and what each refresh costs; and how fast the
+<a data-term="performance-monitor">performance monitor</a> counts real
+time: once every 4 ticks by the microword documentation, every 500
+nanoseconds by the IMP manual <ref>rev-4-uwdefs, PERF MON; IMP pp. 19-20</ref>.
+<span class="certainty inference">The 500 nanoseconds is a slip for
+125</span>, the reference manual concludes (<a data-manual="9.1"></a>).</p>
+
+<p>Two recorded readings bear on the rate. A run of
+<a data-term="cmverify">cmverify</a> reports a clock speed of 7.00 MHz
+<ref>RN611 p. 31</ref>, which it finds by dividing its timer&rsquo;s
+count of real time by the seconds the front end measured over a
+two-second wait, rounded to half a megahertz
+<ref>ARC611 etc.sun4/cmverify, static analysis; ARC61 tape 2,
+cm-optional paris/hardware/common/f6101/timer-uc.lisp</ref>. The notes
+do not give that machine&rsquo;s clock. Whatever it was, the reading
+rules out a count every 500 nanoseconds, which would have printed
+2.00, and a count on every tick, which would have printed 28.00 or
+more; <span class="certainty inference">it fits one count every 4
+ticks if the machine ran at 7 MHz</span> (<a data-manual="18"></a>).
+The 1991 user&rsquo;s guide prints an unrounded CM speed of 7.04633 MHz
+from a routine not identified <ref>UG61 p. 104</ref>, which agrees if it
+was measured the same way.</p>
+
+<p>The leads: the programs of the board&rsquo;s two clock state machines
+<ref>SEQSCH sheets 15, 20</ref>; Thinking Machines&rsquo; test of the
+performance monitor on the second base tape
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-performance-monitor.sbin4</ref>.
+Its clock test runs 4,000 steps with each cycle-length code the table
+gives 4 to 11 ticks or 14, and expects about N &times; 1,000 counts of
+real time for the code the table gives N ticks. Our arithmetic: 4,000
+steps of N ticks at one count every 4 ticks make N &times; 1,000 counts.
+<span class="certainty inference">So the test expects one count every 4
+ticks, the documentation&rsquo;s rate, with the documentation&rsquo;s
+length for each of those nine codes</span>; it never states the unit it
+counts in. The same test accepts the real-time count only if each
+refresh adds two or three counts, so at that rate
+<span class="certainty inference">it expects a refresh to take 8 to 12
+ticks</span>, which fits the IMP manual&rsquo;s 8 and, once a run holds
+more than 16 refreshes, not its 4. The test states what Thinking
+Machines expected; it is not a
+measurement, so it narrows the question without settling it.</p>
+
+<h2 id="q6-nexus-febi">Question 6: the Nexus and the interface board</h2>
+
+<p>The registers of the interface board and of the Nexus are known from
+the driver, its headers and Thinking Machines&rsquo; diagnostics
+(<a data-chapter="febi"></a>). Some details never show in software,
+because the software uses the hardware without describing it.</p>
+
+<p class="unknown">The timing of the
+<a data-term="hbus">HBUS</a>, from the interface board to the Nexus, and of
+the GBUS, from the Nexus to each sequencer: when a transfer starts and how
+it is acknowledged. The unit of the interface board&rsquo;s time limit, and
+what its asynchronous mode changes <ref>ARC611 sys/cmreg.h</ref>. How the
+sequencers decide which of them answers a host&rsquo;s read when the host
+has not named one <ref>ARC61 tape 2, cm-optional hardware/nexus/f6100/nexus-code.sbin4</ref>:
+<span class="certainty inference">by inference, a read of the output FIFO
+returns the word of the sequencer whose section the label beside the
+word names</span> (<a data-chapter="febi"></a>), and which of them
+answers a read of one of their registers is not known. What a
+sequencer&rsquo;s GBUS carries while the cut-off bit of its write port is
+set.
+What bits 30 to 17 of the Nexus&rsquo;s register 3, and bits 15 to 9 of
+its register 2, are for; they can be written and read back, and nothing
+known uses them
+<ref>ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>.
+Whether a front end that breaks another&rsquo;s claim on the Nexus
+registers (<a data-chapter="febi"></a>) can make its own claim in the
+same write: one recovery path of the driver expects so, while the name
+of a routine in the Nexus test suggests the opposite, and nothing in
+that test checks it
+<ref>ARC611 sys/cm.c; ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>.
+Which errors cut the front end off from the Nexus when the board is set
+to switch the HBUS off on an error, and what switches it on again
+<ref>ARC61 tape 1, cm-required hardware/vmefebi/f6100/vmefebi-code.lisp</ref>.
+What a read of the third sequencer status register, UCSR2, returns on a
+CM-2, where the header marks it as a CM-1 register
+<ref>ARC611 sys/cmreg.h</ref>. Which accesses set the board&rsquo;s
+activity flag, HBUS dirty: the driver counts it as use of the input
+FIFO, and the reference manual infers that use of the FIFO register,
+not every transfer, sets it (<a data-manual="10.2"></a>)
+<ref>ARC611 sys/cm.c, sys/cmacct.h</ref>. And what the small
+memories of the Nexus and of each sequencer that keep their contents with
+the power off actually held <ref>ARC611 sys/nexus-code.h; SEQSCH sheet 6</ref>.</p>
+
+<p class="unknown">Five smaller points belong to the same question.
+Whether the board&rsquo;s record of a CM exception, like its records of
+the FIFO events, stays set while the exception lasts
+(<a data-chapter="febi"></a>). How many bits the front end reads when it
+acknowledges the board&rsquo;s interrupt: the register that holds the
+interrupt&rsquo;s identifying number keeps all 32 bits written to it,
+but the driver writes only an 8-bit number there
+<ref>ARC611 sys/cm.c, sys/cm.config.sun4, etc.sun4/vbutil</ref>. What
+writing a 1 to bit 31 of the Nexus&rsquo;s register 3 does when the
+Nexus&rsquo;s small memory is not enabled for writing: the Nexus test
+does that on every run, and
+<span class="certainty inference">by inference it does nothing</span>
+<ref>ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>.
+Which accesses set the board&rsquo;s access error: a write to the HBUS
+status register or to one of two status registers of the sequencer sets
+it, but the only test of it writes 16 bits rather than a whole word, so
+whether a whole-word write there, or a 16-bit access elsewhere, also
+sets it is not known
+<ref>ARC611 etc.sun4/vbutil</ref>. And what a read of the output FIFO
+does at the Nexus or the interface board when the FIFO is empty. The
+sequencer board answers every access to its FIFOs whatever they hold, so
+such a read does not wait at the sequencer
+<ref>SEQSCH sheets 7, 8</ref>, and the driver, having once waited for a
+word, reads all it asked for without checking again
+<ref>ARC611 sys/cm.c</ref>;
+<span class="certainty inference">the Nexus or the board very likely
+holds the read until a word arrives or the time limit runs out</span>
+(<a data-manual="12.1"></a>).</p>
+
+<p>The leads: a drawing of the VME interface board or of the Nexus; the
+equations of the sequencer&rsquo;s PALs, the QTR PAL&rsquo;s among them;
+and a copy of those memories read out of a real machine.</p>
+
+<h2 id="q9-global">Question 9: the global result path</h2>
+
+<p>How one bit from every processor reaches the sequencer is mostly known
+(<a data-chapter="scans"></a>). Each processor chip latches its global bit
+on a STORE and drives it on a pin of its own <ref>BETA pp. 8, 16, 28-29</ref>;
+the sequencer can save the bit, branch on it and shift it into a register
+<ref>rev-4-uwdefs, ENC FLD A; SEQSCH sheets 8, 16, 42</ref>; and the
+microcode samples it in the second microinstruction after the STORE
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/execute-nano-instr.lisp</ref>.
+The 1991 microcode has no unit that serves only scans: it builds them from
+hardware that also serves other work, the processors, the on-chip
+<a data-term="flipper">flipper</a> and the cube wires
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/cube-ops-uc.lisp</ref>.</p>
+
+<p class="unknown">How the chips&rsquo; global pins, which are also their
+I/O lines, are joined on the processor boards
+(<a data-manual="11.1"></a>). How the sequencer combines the two lines that
+bring the global bit to it over the backplane
+<ref>SEQSCH sheets 38, 40, 41</ref>. How the Nexus combines the bits of
+several sequencers, and whether dividing the machine into partitions
+changes that. And how many clock ticks the global line needs to settle:
+the Paris microcode stretches the microinstruction between the STORE and
+the sampling to 11 ticks <ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/execute-nano-instr.lisp</ref>, but one
+<a data-term="imp">IMP</a> routine stretches it to only 9
+<ref>ARC61 tape 2, cm-optional imps/f6102/mi-control.lisp</ref>.</p>
+
+<p>The leads: a drawing of the Nexus; a drawing of a processor board; and
+the equations of SHIFTC, a PAL on the sheet of the sequencer drawings that
+shows the global shift register <ref>SEQSCH sheet 16</ref>.</p>
+
+<h2 id="q10-io">Question 10: programming the I/O controller and the framebuffer</h2>
+
+<p>The I/O system is known from the Technical Summaries at the level a
+user saw it (<a data-chapter="io"></a>).
+<span class="certainty inference">A Thinking Machines patent describes a
+bus between I/O interfaces and mass storage that is very likely the
+<a data-term="cmio-bus">CMIO bus</a></span>, although it does not use the
+name <ref>P105, figs. 3-6B</ref>.</p>
+
+<p>The framebuffer is the better known half. Its 1991 library, microcode
+and test programs show the registers the software used, how it read and
+wrote them, how it laid pictures out for a transfer and how it changed
+the display between frames (<a data-chapter="io"></a>)
+<ref>ARC61 tape 2, cm-optional graphics/framebuffer/f6102/,
+paris/hardware/io/f6102/fb-ucode-new.lisp</ref> (research survey
+&sect;58). The test programs pin down the order in which blocks fill the
+board&rsquo;s memory, and the sequencer board&rsquo;s drawings show
+four wires that very likely carry the choice of bank; from these come
+likely answers for how the board steps through its memory, how a read
+runs one block ahead, and what an empty slot returns, each still an
+inference (<a data-chapter="io"></a>) <ref>ARC61 tape 2, cm-optional
+diagnostics/framebuffer/f6102/; SEQSCH sheets 33, 40-42</ref> (research
+survey &sect;67).</p>
+
+<p class="unknown">How the microcode drives the
+<a data-term="io-controller">I/O controller</a>: its commands, its
+registers and the order of a transfer. For the framebuffer: which
+instruction code drives which bank wire, and whether the processor
+boards or the backplane make the switch; what the sequencer&rsquo;s two
+ready wires A and B stand for, and when the board was ready for the
+next block; whether the first of a read&rsquo;s two requests copies the
+register; what some bits of its line tables mean; which chip made the
+video timing; and how the system software&rsquo;s C code sets up and
+allocates a framebuffer.</p>
+
+<p>The leads: that patent; the I/O microcode on the second base tape
+<ref>ARC61 tape 2, cm-optional paris/hardware/io/f6102/</ref>; the
+separately archived software for the VME I/O board; the logic of the
+sequencer board&rsquo;s I/O chips, which the drawings do not give; and a
+drawing of the framebuffer itself, which has not been found.</p>
+
+<h2 id="q18-ganged">Question 18: keeping several sequencers in step</h2>
+
+<p>When several <a data-term="sequencer-section">sequencer sections</a>
+are joined into one <a data-term="partition">partition</a>, their
+sequencers act as one <ref>TS87 p. 12</ref>.
+<span class="certainty inference">They run the same microcode in
+step</span>, the reference manual concludes from a note in the microword
+documentation (<a data-chapter="febi"></a>). Each sequencer still keeps
+data of its own, and the microcode sometimes branches on it. During the
+cold boot each sequencer looks for the lowest chip number in its own
+section. At each try it branches on what its own section returned, and
+either path it can take is one microinstruction long. The one that
+records nothing is there, by the routine&rsquo;s comments, to keep the
+sequencers in step, and both of the routine&rsquo;s conditional branches
+ask the sequencer to synchronize with the Nexus clock
+<ref>ARC61 tape 2, cm-optional paris/hardware/random/f6102/shuffle-and-transpose-uc.lisp; rev-4-uwdefs, SYNC CNTL</ref>.</p>
+
+<p>Thinking Machines planned for this. A wish list in the March 1987
+design document asks for a way to read processor memory into the
+sequencers, and says that the software would keep the data so read the
+same in every section, so that all the sequencers take the same path
+<ref>DEF5 p. 24</ref>.</p>
+
+<p class="unknown">What keeps the sequencers of a partition in step; what
+the synchronization with the Nexus clock does; what happens when their
+paths through the microcode differ in length; and whose output queues
+the Nexus&rsquo;s half-full and empty signals, conditions 6 and 7, cover
+(<a data-chapter="sequencer-board"></a>).</p>
+
+<p>The leads: a drawing of the Nexus; and the program of the sequencer
+board&rsquo;s clock state machine, which takes the synchronization control
+<ref>SEQSCH sheet 20</ref>.</p>
+
+<h2 id="q3-beta-chip">Question 3: the processor chip as built</h2>
+
+<p>The chip specification gives the opcode numbers, the use of the
+instruction bits in every kind of cycle, the order of the truth-table
+index, the fields that load the B latch from elsewhere and drive the cube
+wires, the READ cycle, the chip&rsquo;s <a data-term="rug">RUG</a>
+registers and the flipper <ref>BETA pp. 4-5, 7-10, 15-20</ref>. The
+definitions that the 1991 microcode was assembled with agree with it in
+the operation codes, the layout of every field, the flag numbers, the map
+of the RUG registers, the flipper&rsquo;s control bits, the
+error-correcting code, the codes for the cube wires and the pins
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/beta-chip-instructions.sbin4,
+beta-chip-rug-instructions.sbin4, chip-specification.sbin4</ref>. Two
+differences stand out. The 1991 table of named flipper settings gives
+seven of the names other settings (<a data-chapter="hypercube"></a>). And
+the sizes of the router&rsquo;s fields in the RUG follow the
+Beta kind&rsquo;s router, with 5 buffers, 4 injectors and 4 buffers that can
+combine, where the specification&rsquo;s comments give 7 buffers and 6
+injectors <ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp; BETA pp. 15-17</ref>
+(<a data-chapter="router"></a>).</p>
+
+<p class="unknown">Whether the chips that ran the 1991 microcode follow
+revision 139 of January 1987 in every detail. Among the details: what the
+chips do with the instruction bits that the specification says must be
+0, which 73 microwords of that microcode, as shipped with the 1992
+system software, set
+(<a data-chapter="app-nano"></a>); and which
+check bits of the error-correcting code are stored inverted, where the
+specification&rsquo;s table and its note disagree and the 1991 model of
+the code follows the table (<a data-chapter="memory"></a>).</p>
+
+<p>The leads: the handwritten notebook of the Beta chip&rsquo;s checkout,
+which survives as a scan (research survey &sect;14); and Thinking
+Machines&rsquo; chip diagnostics.</p>
+
+<h2 id="q4-router">Question 4: the router&rsquo;s inner workings</h2>
+
+<p>The CM-2 router is known in outline from the published papers and in
+detail from the 1991 software (<a data-chapter="router"></a>): the fields
+of the ROUTE nanoinstruction, the message format, the number of buffers,
+the order in which processors are given places in the injector,
+desperation routing, the combining functions and the ejector
+<ref>ARC61 tape 2, cm-optional paris/hardware/router/f6102/router-uc.lisp,
+defs/beta/f6101/router-utils.sbin4</ref>, and how the pass that carries
+replies back writes the router&rsquo;s registers, saved at each
+<a data-term="petit-cycle">petit cycle</a> of the forward pass, back in
+reverse order <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/backward.lisp</ref>
+(<a data-manual="7.2"></a>). Thinking Machines&rsquo;
+diagnostics and definitions add three facts: a 1 in a buffer
+row&rsquo;s empty bit marks the row as empty; what three of the address
+checker&rsquo;s actions latch; and how the match boxes are numbered
+<ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/heart-tester.lisp,
+diagnostics/router/component/f6101/snarfifier-tester.lisp,
+diagnostics/router/component/f6101/match-box-tester.lisp,
+defs/beta/f6101/constant.lisp</ref>.</p>
+
+<p class="inference">The heart itself is known by inference. Its rule
+for choosing a wire, the paths its bits take going forward and
+backward, and what the other values of the ROUTE nanoinstruction&rsquo;s
+<code>cycle</code> field do are readings that reproduce the 1991
+decision table and every value Thinking Machines&rsquo; heart diagnostic
+records for its tests <ref>ARC61 tape 2, cm-optional
+defs/beta/f6101/router-utils.sbin4,
+diagnostics/router/component/f6101/heart-tester.lisp</ref>. The rule is
+the 1989 paper&rsquo;s, with desperation routing allowed row by row
+(<a data-chapter="router#cm2-heart"></a>). From the 1991 microcode&rsquo;s
+schedule, the message&rsquo;s parity bit covers the bank, the processor
+and the data, but not the relative address <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>. The ejector most likely
+holds each delivered bit in three latches, which only ROUTE moves, so
+that a bit reaches its processor five ALU/route cycles after it leaves the heart,
+and the parity check most likely looks only at the second of the
+checker&rsquo;s two latches; both readings fit the 1991 and SPRINT
+sends and Thinking Machines&rsquo; diagnostics
+(<a data-chapter="router"></a>).</p>
+
+<p class="unknown">What the second compiled table beside the decision
+table describes; its columns are not named. What the
+<code>xor</code> field does: the 1991 schedule names a dimension in it
+at two steps of each round, and the heart diagnostic&rsquo;s step-by-step
+tests, which leave it at 15, record nothing that depends on it. At
+which of the ejector&rsquo;s three latches, or on the path from the last
+latch into the B latch, the delivery bits pick the rows that reach the
+processors, which no 1991 routine tells apart, since
+none changes those bits while a message it keeps is in the latches; and
+whether a backward ROUTE moves the latches. Whether the bits need time
+after a ROUTE before the processors can read them, as a comment in
+SPRINT&rsquo;s send suggests: it reports that a first read delivered
+only zeros unless other work came before it, and says its author did
+not know why <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/sprint-router.lisp</ref>. Whether the
+address checker&rsquo;s delivery command also marks a row empty, as
+its diagnostic&rsquo;s comment says (<a data-chapter="router"></a>).
+Whether a ROUTE changes the processors&rsquo; requests, which the chip
+specification allows <ref>BETA p. 15</ref>, though the grant diagnostic
+expects them unchanged after its ROUTE <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/grant-tester.lisp</ref>. How the heart takes replies
+in from the buffers going backward, copies one reply to every request
+that was combined, and hands it out, and which registers the chips use
+to give each reply to the processor that asked for it, none of which
+the diagnostic&rsquo;s tests reach. The backward router&rsquo;s
+diagnostic and the 1991 get give a lead on the first and third: each
+stores a reply bit in a buffer in the ROUTE that brings it out of the
+heart and reads it back in the next petit cycle in time to rejoin the
+replies taken from the processors, which works only if a ROUTE hands out
+the bit leaving the heart in that same ROUTE. Neither says so, so this
+is a reading <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/backward-router-tester.lisp,
+paris/hardware/router/f6102/backward.lisp</ref>. Whether the heart, going backward,
+has some columns keep their bits back after a ROUTE whose
+<code>cycle</code> field would make them do so going forward: the first
+backward ROUTE of a 1991 get follows such a ROUTE, but the get&rsquo;s
+replies come out the same either way <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>. Which commands clear and select the
+parity going backward: the diagnostic of the backward router and the
+1991 backward microcode use different ones, and no 1991 program tells
+them apart <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/backward-router-tester.lisp,
+paris/hardware/router/f6102/backward.lisp</ref>. Whether one bit of the
+field that carries the parity commands does anything to the router:
+SPRINT&rsquo;s send uses that bit for its own purpose, and the router
+most likely ignores it <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/sprint-router.lisp</ref>. And in what order
+three or more messages for the same address are combined.</p>
+
+<p>The leads: the compiled router tests and trace checkers on the second
+base tape, which hold no gate-level model of the router but may show
+which empty bits Thinking Machines paired with a round&rsquo;s requests,
+and among which one set of tests carries recorded traces of the
+router&rsquo;s registers that a model could be compared with
+<ref>ARC61 tape 2, cm-optional diagnostics/router/beta/f6102/</ref>;
+Thinking Machines&rsquo; diagnostics of the backward router, the
+ejector and the combining circuits, run against a model of the chip;
+the 1991 <code>send</code> and <code>get</code>, run against a model,
+for the copying of replies and the delivery command; the router patent
+that records the routing sequence <ref>P235</ref>; and
+the router tests of cmverify <ref>ARC611 etc.sun4/cmverify</ref>.</p>
+
+<h2 id="q15-chip-select">Question 15: picking out one chip</h2>
+
+<p>Before a READ or a LOADI, which act on chosen chips only, the microcode
+names a chip in the sequencer&rsquo;s chip-select register, adding a
+physical chip offset kept in <a data-term="scratch-ram">scratch RAM</a>
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp,
+paris/hardware/common/f6101/execute-nano-instr.lisp</ref>. The register
+has 13 bits by the sequencer&rsquo;s documentation and by the
+board&rsquo;s drawing of it, which holds bits 12 and 7 to 0 in an
+ordinary register and forms bits 11 to 8 in a
+<a data-term="pal">PAL</a>, the CHIPSEL PAL; the block diagram draws
+only 12 <ref>rev-4-uwdefs, DBUS SRC SEL; SEQSCH sheets 33, 43</ref>. The
+board decodes bits 8 to 5 into sixteen board selects, and sends the
+processor boards bits 4 to 0 as a chip address, bits 8 to 5 as a board
+address and bit 12 on a line named REG0
+<ref>SEQSCH sheets 33, 36</ref>. The 1991 software sets bit 12 to reach a
+board&rsquo;s own block of registers, the matrix RUG, instead of a chip
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-interface.lisp</ref>.
+Bits 11 to 8 enter the CHIPSEL PAL together with two bits named UC ID and
+the configuration of the boards, and a delayed copy of bits 11 to 8 enters
+another PAL, the QTR PAL; the drawings give neither PAL&rsquo;s equations
+<ref>SEQSCH sheets 33, 34</ref>. On the chip, one pin serves as its chip
+select in READ, LOADI and RUG cycles and as an LED output in STORE and
+ROUTE cycles <ref>BETA pp. 8-9, 16, 29</ref> (<a data-chapter="memory"></a>).</p>
+
+<p class="unknown">How the processor boards turn these lines into that pin
+on each chip, and into the matrix RUG. What bits 11 to 9 select through
+the two PALs. Whether some value selects every chip, or none. How the
+decoding differs between revisions of the boards. And which sequencer of
+a joined group hands the front end a framebuffer register&rsquo;s value
+on a machine whose sections hold 8,192 processors. Before such a read,
+the framebuffer&rsquo;s microcode puts the number of the board&rsquo;s
+pair of backplanes into bits 11 and 10 of the chip-select register, from
+0 for backplanes 1 and 2 up to 3 for 7 and 8, a step its comment calls a
+&ldquo;semi kludge&rdquo; <ref>ARC61 tape 2, cm-optional
+paris/hardware/io/f6102/io-microcode.lisp, old-ucmacros.lisp</ref>
+(research survey &sect;58). If the label that picks the answering
+sequencer (<a data-chapter="febi"></a>) comes from bits 10 and 9 in
+such a section, it names section 0 or 2 wherever the board is, and a
+joined group may hand back the word of a section that holds no board.
+The QTR PAL also takes a signal named IORD
+(<span class="certainty inference">by its name, an I/O read</span>),
+which hints that it labels an I/O read in some other way
+<ref>SEQSCH sheet 34</ref>.</p>
+
+<p>The leads: a drawing of a processor board; the equations of the CHIPSEL
+PAL and the QTR PAL, the first of which also takes a signal named CM DRW
+(<span class="certainty inference">by its name, a direct read or write of
+processor memory by the sequencer</span>); and
+the microcode that loads the register, among it routines for reading
+slices of memory whose change notes say they were adapted to the
+boundaries of a second revision of the board
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>,
+and the 1991 code and definitions for the matrix RUG
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-interface.lisp, defs/beta/f6101/matrix-board-specification.sbin4</ref>;
+and, for the framebuffer&rsquo;s read, a record of the display menu that
+Thinking Machines&rsquo; software shows a joined group of 8,192-processor
+sections with a framebuffer outside backplane 1.</p>
+
+<h2 id="q17-small-memory">Question 17: what remains of the memory&rsquo;s address mapping</h2>
+
+<p>Every processor&rsquo;s memory is addressed with 20 bits, enough for a
+million bits (<a data-chapter="memory"></a>), but machines were also
+built with 65,536 or 262,144 bits per processor, from
+<a data-term="dram">DRAM</a> chips with fewer addresses
+<ref>CMIS p. 7; PARIS60 pp. 700-701</ref>. The cold boot measures which
+kind a machine has. While the sequencer is still set for a million bits,
+it writes three different values at three addresses and reads back the
+first; the value it finds tells it the size
+<ref>ARC611 etc.sun4/coldboot-paris</ref>
+(<a data-chapter="cold-boot"></a>).</p>
+
+<p>Most of the answer is known. Two test programs of 1991 show how
+the sequencer rearranges the address bits for each setting of its
+memory-size code, and how the <a data-term="sprint-chip">SPRINT</a> chip
+forms rows and columns (<a data-chapter="memory"></a>)
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-maddr.sbin4, diagnostics/sprint/f6100/indirect-address-tests.sbin4</ref>.</p>
+
+<p class="inference">From those tests, a memory set for its own size
+reads and writes each of its addresses at a bit of its own, and ignores
+the address bits above its size. With the setting for a million bits,
+which the cold boot uses at first, a memory of 262,144 bits per
+processor ignores address bits 19 and 9, and one of 65,536 bits ignores
+bits 19, 18, 9 and 8. That explains the measurement. The first two
+addresses differ only in bit 19, which the memory of 262,144 bits
+ignores, so they land on the same bit; the third differs from them in
+bit 18, which that memory uses, so it stays apart. A memory that simply
+ignored the bits above its size could not answer this way, since the
+three addresses differ only in their top two bits. The same reading
+gives the right answer for the other two sizes, and for boards of the
+two larger sizes in one machine (<a data-manual="16.4"></a>).</p>
+
+<p class="inference">Before the measurement, some of the low addresses
+the cold boot uses land on the same bit in the smaller memories: with
+65,536 bits per processor, addresses 256 and 512 land on the bit of
+address 0 (<a data-manual="16.4"></a>).</p>
+
+<p class="unknown">Still open: how a processor board actually wires the
+20 address wires to the memory chips, which is inferred from the tests;
+which sequencers carry address bit 9 and which bit 18 on wire 18 under
+the setting for 262,144 bits, since the test accepts either; whether a
+change in an address bit above the installed size counts as a new
+<a data-term="page-fault">page</a>; whether any step of the cold boot
+before the measurement relies on two of those low addresses staying
+apart; and how the memory chips for the error-checking bits are
+organized, where a seminar slide draws three of them in a node and a
+1991 test program names two (<a data-chapter="memory"></a>).</p>
+
+<p>The leads: a drawing of a processor board; the equations of the PALs
+that drive the memory address and notice a change of page (question 14);
+and a later revision of the sequencer drawings or a list of its
+engineering changes.</p>
+
+<h2 id="q19-loadi">Question 19: what LOADI puts in the C latch</h2>
+
+<p>A <a data-term="loadi">LOADI</a> cycle puts a bit sent by the sequencer
+into each processor&rsquo;s A latch. The chip specification has it load
+the <a data-term="c-latch">C latch</a> from memory
+<ref>BETA pp. 8, 12</ref>, and so does Thinking Machines&rsquo; 1991
+microcode: a routine that writes into one processor does a LOADI at the
+address of a <a data-term="slice">slice</a> of zeros and then a STORE
+elsewhere, counting on the processors that sit out to write those zeros
+back <ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>.
+The CMIS manual&rsquo;s text instead puts the constant in the C latch as
+well, although its own drawing takes it to the A latch alone
+<ref>CMIS pp. 8, 12, 19</ref>. This book, like the reference manual,
+follows the specification (<a data-chapter="bit-serial-arithmetic"></a>).</p>
+
+<p>A second routine leans the same way. The low-level instruction that
+writes one 32-bit slice does a LOADI and a STORE with one chip picked by
+the <a data-term="chip-select">chip select</a>, first for one half of the
+slice and then for the other
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>,
+and the CMIS manual says it writes that slice and nothing else
+<ref>CMIS p. 21</ref>. One of the shipped IMP libraries holds an IMP that
+runs it <ref>ARC611 microcode-cm2/fpu-utility-imps.ilb</ref>.
+<span class="certainty inference">The other chips keep their memory only
+if their LOADI loaded the C latch from memory</span>. That is again
+evidence from how Thinking Machines wrote its software, not a measurement
+of the chips.</p>
+
+<p class="unknown">Which of the two the chips actually do. Both texts are
+Thinking Machines&rsquo; own. Of the files searched, the run-time libraries, programs and microcode files of the 6.1.1
+patch tape and the optional software on the second base tape, none names the
+single-processor routine except where it is defined (research survey
+&sect;30), and it is not recorded whether anything runs the slice write
+in normal use. A program that ran either would show that the product
+depended on the specification&rsquo;s version.</p>
+
+<p>The leads: a front-end program that runs the single-processor
+routine. Neither that routine nor the related routine that selects one
+processor by its context flag has a dispatch code, so the front end
+cannot call them directly; the symbol file marks both as callable inline
+from an <a data-term="imp">IMP</a> <ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.
+None of the files searched names either of the two except where they
+are defined: not the shipped IMP libraries
+<ref>ARC611 microcode-cm2/</ref>, not the run-time libraries, which hold
+the names only in a long list of routine addresses
+<ref>ARC611 lib.sun4/libcmrts-1.1-CM2-6104.a</ref>, and not the
+system&rsquo;s programs (research survey &sect;30). Two places remain to
+be searched for a caller: the Lisp systems saved on the second base tape
+(<a data-chapter="archaeology"></a>), which hold both names among the
+routine addresses they take from the symbol file, so that finding a
+caller there needs more than a search for the name; and the run-time
+libraries of the first base tape, which have not been unpacked
+<ref>ARC61 tape 2, bands.sun4; ARC61 tape 1</ref>. A program that runs
+the library IMP for the slice write would serve as well; in Thinking
+Machines&rsquo; Lisp software that IMP is driven by an exported function,
+<code>U-WRITE-SLICE</code>, whose callers have not been searched for
+<ref>ARC61 tape 2, cm-optional imps/f6102/memory-accessors.lisp</ref>. Other leads are two
+handwritten notebooks, on checking out the Beta chip and on
+testing the chips, which survive as scans; and the chip tests on the
+second base tape
+<ref>ARC61 tape 2, cm-optional diagnostics/chip/f6102/</ref>.</p>
+
+<h2 id="q27-lights">Question 27: the front-panel lights</h2>
+
+<p>Much of how the lights work is known (<a data-chapter="memory"></a>).
+Each processor chip drives one pin from the global bit it latches on a
+STORE <ref>BETA pp. 8-9, 16, 29</ref>; each sequencer sends the processor
+boards one signal that tells them to latch the lights
+<ref>DEF5 p. 12; SEQSCH sheets 36, 41</ref>; and Thinking Machines&rsquo;
+1991 software decides what they show, among other things a display of
+memory, one bit address at a time, that the sequencer runs while it waits
+for work <ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/blinking.lisp</ref>
+(<a data-chapter="dispatch"></a>). Photographs and descriptions of the
+machine give the layout. The cube is made of eight smaller cubes, each
+holding 16 processor boards <ref>TR88 p. 7; THIEL94 p. 15</ref>; each
+face of a smaller cube shows two panels of lights, 8 columns by 32 rows
+<ref>CMSPEC91 p. 1; HUDSON</ref>; and in a surviving machine each processor
+board carries a vertical strip of lights along its front edge, one column
+of a panel <ref>HUDSONPH 32907926133</ref>. A strip holds more lights
+than its board has chips: in its top 11 places it has two lights
+instead of one <ref>HUDSONPH 32878843504, 33337079670</ref>
+(<a data-manual="11.4"></a>).</p>
+
+<p class="unknown">The order of a board&rsquo;s 32 chips along its strip.
+Which boards fill which smaller cube, and whether the faces seen from
+the back are mirror images of those at the front. How several sequencer
+sections joined into one partition number their chips, and so which
+light shows which chip in a machine of more than one section. The
+processor board&rsquo;s latch, the clock edge it uses, any inversion and
+the parts that drive the lights, and with them whether a latch signal
+captures the value of its own STORE, as
+<span class="certainty inference">by inference it does</span>. What the
+11 further lights at the top of each strip show, and whether they are
+the boards&rsquo; error lights that the cold boot clears. And where on
+the sequencer board the latch signal starts.</p>
+
+<p>The leads: a drawing of a processor board, which would tie each
+chip&rsquo;s place on the board to the letters along the strip and show
+the latch and the parts that drive the lights; a drawing of the
+backplane or the cabinet; a field-service manual; and a photograph or a
+film of a machine idling just after a cold boot. The cold boot writes
+each processor&rsquo;s address into its memory, and the idle display
+shows memory one bit address at a time.
+<span class="certainty inference">So such a machine would show first
+four steps with every light dark, from the four bits that number the
+processors on a chip, where every chip holds a 1, and then one step for
+each bit of the chip number, lighting the chips whose bit is 0</span>
+(<a data-manual="11.4"></a>). A photograph of a machine with a faulty
+board would show what the extra lights are for.</p>
+
+<h2 id="q8-wtl3164">Question 8: the WTL3164 in detail</h2>
+
+<p>Weitek&rsquo;s data sheet for the CM-2&rsquo;s double-precision chip,
+the <a data-term="wtl3164">WTL3164</a>, describes its instruction word,
+the timing of its pipelines, the meaning of every status bit and most of
+its behaviour in the corner cases of the
+<a data-term="ieee-754">IEEE 754</a> standard
+<ref>WTL3164 pp. 6-7, 50-56, 64-83, 157-161</ref>
+(<a data-chapter="weitek"></a>). Thinking Machines&rsquo; floating-point
+design note gives the CM-2&rsquo;s schedules for it, cycle by cycle
+<ref>FPALG pp. 5-73</ref>, and its ways of handling exceptions
+<ref>FPALG pp. 75-91</ref>.</p>
+
+<p class="unknown">A few details remain. Paris says that an overflow on a
+machine with the chip leaves the standard&rsquo;s &ldquo;biased&rdquo;
+result <ref>PARIS60 p. 707</ref>, which the data sheet does not
+describe. Whether an operation on a NaN records the chip&rsquo;s NaN
+exception alone or also its invalid-operation exception is not settled.
+The chip has a faster mode, which turns a result too small to normalize
+into zero, and an IEEE mode, which keeps such a result in a wrapped form;
+not known are the sign of the faster mode&rsquo;s zero, what the IEEE
+mode delivers when a switch asks for the result to be rounded, the value
+of a conversion to integer that does not fit, what the enable of the
+inexact exception changes in the results where the data sheet marks it,
+and why one of the microcode&rsquo;s waits after a division breaks the
+rule the others follow; nor whether the boards cancel the chip&rsquo;s
+instruction in every cycle without a dynamic part.</p>
+
+<p>The leads: Paris&rsquo;s overflow handling and trap handlers on the
+second base tape; a cycle-by-cycle reading of the 1991 WTL3164 microcode
+against the data sheet&rsquo;s timing; and the logic of a processor
+board.</p>
+
+<h2 id="q16-no-fpu">Question 16: a machine without floating-point chips</h2>
+
+<p>The cold boot finds out which floating-point chip each node has with
+two different tests: one sends two numbers through the bypass registers
+and back, the other compares the chips&rsquo; mode registers with the
+settings a <a data-term="wtl3164">WTL3164</a> should hold. A machine
+that fails only the second test is reported as having WTL3132s, one that
+fails only the first as having WTL3164s, one that passes both as
+&ldquo;none&rdquo;, and one that fails both as &ldquo;mixed&rdquo;
+(<a href="weitek.html#finding-the-fpu">the Weitek chapter</a>)
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The answer &ldquo;none&rdquo;
+is not the same as &ldquo;no chips&rdquo;: it is what two passed tests
+give.</p>
+
+<p class="unknown">What a node without a floating-point chip returns to
+the two tests, and so which answer such a machine gets.
+&ldquo;None&rdquo; needs the node to return the WTL3164&rsquo;s settings
+exactly, <span class="certainty inference">which seems unlikely, so that
+answer may never be given</span>; if the numbers come back intact through
+the bypass registers, the machine is reported as having WTL3132s, and
+otherwise as &ldquo;mixed&rdquo; (<a data-manual="6.3"></a>).</p>
+
+<p>The leads: drawings of the SPRINT chip and of a processor board, and
+diagnostics that test a board without a floating-point chip.</p>
+
+<h2 id="q20-sprint-check-bits">Question 20: the check bits of SPRINT&rsquo;s writes</h2>
+
+<p>Memory keeps six <a data-term="check-bit">check bits</a> with each
+processor chip&rsquo;s 16 data bits (<a data-chapter="memory"></a>)
+<ref>BETA pp. 21-22</ref>. In the 1991 microcode, 2,084 microwords write
+memory while the processor chips do nothing, in a NOP cycle, and every one
+of them gives the <a data-term="sprint-chip">SPRINT</a> chip an operation
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<p>SPRINT has six check-bit pins for each half of its memory bus
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>,
+and Thinking Machines&rsquo; 1987 user&rsquo;s manual for the chip joins
+each half&rsquo;s pins to the check-bit pins of the processor chip that
+shares that half <ref>VAS87 p. 3</ref>. SPRINT checks the words it takes
+from memory: it corrects a word with one wrong bit and reports a word
+with two
+<ref>VAS87 p. 10; ARC61 tape 2, cm-optional diagnostics/sprint/f6100/ecc-tests.sbin4</ref>,
+and Thinking Machines&rsquo; program for finding errors decodes its
+<a data-term="syndrome">syndromes</a> with the table it uses for the
+processor chips
+<ref>ARC61 tape 2, cm-optional hardware/error/f6101/find-cm-error.lisp</ref>.
+The microcode relies on SPRINT and the processor chips using one code.
+In some steps the processor chips read, with error correction on, a word
+that SPRINT puts on the memory bus in that step, and they read the
+results SPRINT stores in the same way
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional cmis/uc/f6101/mi-news.lisp</ref>.</p>
+
+<p class="inference">SPRINT puts on its check-bit pins the processor
+chips&rsquo; check bits for the data it writes, so that every word it
+stores carries the chips&rsquo; code. No source says so in words
+(<a data-manual="5.5"></a>).</p>
+
+<p class="unknown">Whether SPRINT, the processor board or the processor
+chips put those bits on the pins.</p>
+
+<p>The leads: a drawing of a processor board, and the SPRINT chip
+specification, which the CMIS manual cites but which has not been
+found.</p>
+
+<h2 id="q25-starting">Question 25: loading and starting the sequencer</h2>
+
+<p>The cold-boot loader writes each microword to the sequencer as four
+32-bit parts through one register of the interface board, and reads it
+back the same way. It starts the sequencer with a reset followed by RUN,
+then switches on the interrupt that says the input
+<a data-term="fifo">FIFO</a> has room, and gives up after 60 seconds
+(<a data-chapter="cold-boot"></a>)
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="inference">Four steps of this are inferences. The board fills
+the four parts of a microword in the order they are written. A reset
+followed by RUN starts the sequencer at address 0 with an empty stack, a
+strong inference from the drawings and the name of the loader&rsquo;s
+routine <ref>SEQSCH sheet 27; IDT410 p. 6</ref>. The loader waits for
+that interrupt. And writing a 1 to a latched condition in the interface
+board&rsquo;s control register clears it, as every program that clears
+one assumes <ref>ARC611 sys/cm.c</ref> (<a data-chapter="febi"></a>).</p>
+
+<p>The March 1987 design document states the order of the four parts for
+its own, narrower microword of 112 bits <ref>DEF5 p. 19</ref>, which
+supports the first but does not settle it for the board of 1991.</p>
+
+<p class="unknown">Whether each of these holds on the real hardware. The
+logic that would settle the start, a PAL that can replace the
+sequencer&rsquo;s instruction, is drawn without its equations
+<ref>SEQSCH sheet 22</ref>.</p>
+
+<p>The leads: the drawings of the path from the interface board into the
+control store, which have not been read for the order of the four parts
+<ref>SEQSCH sheets 7, 23-25</ref>; the equations of that PAL; a closer
+reading of the loader&rsquo;s code after RUN; and a drawing of the VME
+interface board.</p>
+
+<h2 id="q26-warm-boot">Question 26: what a warm boot does</h2>
+
+<p>Every program run begins with a <a data-term="warm-boot">warm boot</a>
+(<a data-chapter="cold-boot"></a>). The sources describe it only in
+general terms. It resets the sequencer and leaves the processors&rsquo;
+memory alone <ref>TS87 p. 30</ref>, and it does everything a cold boot
+does except clear memory and reload the microcode <ref>UG61 p. 71</ref>.
+The Paris manual adds that it clears the error indicators and the two
+FIFOs of the interface board, checks memory for errors without changing
+it and sets some system areas of memory up again; it also says the warm
+boot &ldquo;possibly&rdquo; loads fresh microcode, which the user&rsquo;s
+guide says it does not <ref>PARIS60 p. 669</ref>. In C and Fortran
+programs, Paris&rsquo;s first call does the warm boot
+<ref>PARIS60 p. 286</ref>.</p>
+
+<p class="unknown">Which commands a warm boot sends the sequencer, in what
+order, and what exactly it sets up again.</p>
+
+<p>The leads: the Lisp version of the warm boot on the second base tape
+<ref>ARC61 tape 2, cm-optional boot/beta/f6101/lisp-hardware-interface.lisp, paris/vp/f6001/boot.lisp</ref>,
+and the C version in the Paris library <ref>ARC611 lib.sun4/</ref>, read
+as code.</p>
+
+<h2 id="q28-register-2">Question 28: the sequencer&rsquo;s configuration register after a skipped cold boot</h2>
+
+<p>The sequencer&rsquo;s configuration register, register 2 of
+<a data-chapter="febi"></a>, holds among other things the memory size.
+The loader rewrites it at every reset of a
+<a data-term="cold-boot">cold boot</a>, from its own setting of the
+memory size, never from the configuration file
+(<a data-chapter="cold-boot"></a>). Outside a cold boot, the run-time
+library writes the register through one routine only, and only four
+other routines call that one: three named for finding, repairing and
+analysing errors of the machine, and one named for reading the
+sequencer&rsquo;s state. A program&rsquo;s
+<a data-term="warm-boot">warm boot</a> does not write the register
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="unknown">Whether those four routines ever run in a normal
+program. A program started after <code>cmattach -n</code> with exclusive
+access holds, by the inference of <a data-chapter="driver"></a>, the
+configured memory size rather than the measured one; if the routines run
+in such a program, they would write that size into the register.</p>
+
+<p>The lead: the callers of the four routines in the run-time library,
+read as code <ref>ARC611 etc.sun4/coldboot-paris, lib.sun4/</ref>.</p>
+
+<h2 id="q29-configuration">Question 29: what else reads the configuration file</h2>
+
+<p>Each site describes its machines in a configuration file: for each
+machine its sequencers and their sizes, the front end cabled to each port
+of the Nexus, and its floating-point chips, memory, clock and I/O devices
+<ref>IG61 pp. 6-8, 14-15</ref> (<a data-chapter="driver"></a>). How the
+C programs of the 1992 system read the file is known from the programs
+themselves <ref>ARC611 etc.sun4/cm-update-config, etc.sun4/coldboot-paris, bin.sun4/cmattach</ref>
+(<a data-manual="16.6"></a>). Some entries none of them reads, among
+them the lists of DataVaults and of VME I/O systems on each I/O
+controller&rsquo;s bus, which the sample file says the diagnostics use
+<ref>ARC61 tape 1, cm-required configuration/sample-configuration.lisp</ref>.</p>
+
+<p>Thinking Machines&rsquo; installation guide sends the reader to the
+<em>CM System Administrator&rsquo;s Guide</em> for the file, and its
+user&rsquo;s guide sends there anyone who configures or manages a
+machine <ref>IG61 p. 15; UG61 p. 15</ref>, but no public copy of
+that guide is known; this project&rsquo;s research survey records the
+search for it (its section 37). The release notes of 1992 correct two of
+its statements and give their pages: the clock setting on page 13 and
+the default for attaching automatically on page 74
+<ref>RN611 pp. 12-13</ref>.</p>
+
+<p class="unknown">What Thinking Machines&rsquo; Lisp software and its
+diagnostics take from the file, among them the entries the C programs
+never read. Whether anything uses three kinds of value the file stores:
+a clock delay, the sequencer&rsquo;s version and the settings of the I/O
+devices. What the administrator&rsquo;s guide says of each entry. And
+what a small program that prints one entry of a second file, the one
+that says where a front end&rsquo;s CM software is installed, does
+besides printing it.</p>
+
+<p>The leads: a paper copy of the administrator&rsquo;s guide; Thinking
+Machines&rsquo; Lisp code that reads and edits the configuration file,
+on the second base tape <ref>ARC61 tape 2, cm-optional
+utilities/f6102/cm-configuration.lisp,
+diagnostics/manufacturing/f6102/edit-cm-configuration.lisp</ref>, and
+the diagnostics that read the I/O entries; the timesharing daemon
+<ref>ARC611 etc.sun4/ts-daemon</ref> and that small program, which is on
+the first base tape <ref>ARC61 tape 1, runtime file, bin.sun4/cm-config-lookup</ref>,
+both read as code; and a search of the first base tape&rsquo;s other
+programs for the entries&rsquo; names.</p>
+
+<h2 id="what-would-settle">What would settle them</h2>
+
+<p>Many of the questions share their leads. A few kinds of evidence would
+close most of them:</p>
+
+<table>
+<caption>Leads and the questions each could settle</caption>
+<thead>
+<tr><th>Evidence</th><th>Questions</th></tr>
+</thead>
+<tbody>
+<tr><td>the fuse maps of the sequencer board&rsquo;s PALs</td><td>6, 9, 13, 14, 15, 17, 21, 23, 25</td></tr>
+<tr><td>the programs of the sequencer board&rsquo;s two clock state machines</td><td>18, 23, 24</td></tr>
+<tr><td>drawings of other boards: a CM-200 sequencer, the Nexus, the VME interface board, a processor board</td><td>1, 6, 9, 15, 16, 17, 18, 20, 22, 25, 27</td></tr>
+<tr><td>the compiled router tests, trace checkers and tables, the chip diagnostics, and the microcode and definitions that use the chip-select register and the matrix RUG, all on the second base tape</td><td>3, 4, 15, 19</td></tr>
+<tr><td>Thinking Machines&rsquo; router diagnostics and the 1991 <code>send</code> and <code>get</code>, run against a model of the chip with parity errors enabled</td><td>4</td></tr>
+<tr><td>the sequencer and SPRINT diagnostics, the SPRINT definitions, the Lisp warm boot and the Lisp code for the configuration file, all on the second base tape</td><td>20, 21, 22, 23, 24, 26, 29</td></tr>
+<tr><td>the handwritten notebooks on checking out and testing the chips</td><td>3, 19</td></tr>
+<tr><td>the CM runtime&rsquo;s C code and programs, the verification program cmverify among them, read as code</td><td>1, 4, 14, 19, 24, 26, 28, 29</td></tr>
+<tr><td>a closer reading of the sequencer drawings and the cold-boot loader already in hand</td><td>21, 25</td></tr>
+<tr><td>Paris&rsquo;s overflow handling and the 1991 WTL3164 microcode, read against the WTL3164 data sheet</td><td>8</td></tr>
+<tr><td>the board and memory diagnostics on the second base tape</td><td>16</td></tr>
+<tr><td>a later revision of the sequencer drawings, or a list of its engineering changes</td><td>17, 22</td></tr>
+<tr><td>the I/O microcode and the VME I/O board&rsquo;s software</td><td>10</td></tr>
+<tr><td>the contents of a real machine&rsquo;s non-volatile memories</td><td>6</td></tr>
+<tr><td>a drawing of the backplane or the cabinet, a field-service manual, and photographs of a machine idling after a cold boot or with a faulty board</td><td>27</td></tr>
+<tr><td>a copy of the CM System Administrator&rsquo;s Guide</td><td>29</td></tr>
+</tbody>
+</table>
+
+<p>The table only summarizes the leads above; the reference manual&rsquo;s
+list remains the record (<a data-manual="22"></a>).</p>
+
+<h2 id="smaller-gaps">Smaller gaps</h2>
+
+<p>Not every unknown is on the manual&rsquo;s list. Each chapter marks its
+own where they arise: how geometries other than the plain two-dimensional
+one assign their axes to dimensions of the cube (<a data-chapter="news"></a>),
+whether the name SPRINT stands for anything (<a data-chapter="sprint"></a>),
+what the third floating-point chip that the cold-boot loader knows by name
+was (<a data-chapter="weitek"></a>), and when the company was founded and
+how many machines it built (<a data-chapter="big-idea"></a>). The
+microcode companion adds two of its own (<a data-microcode="8.5"></a>):
+what the Nexus does with the lines that carry each sequencer&rsquo;s
+time-sharing signals to it; and, for three pairs of actions that no
+recovered microword asks for together, which action wins when one word
+does: loading the scratch-memory counter and stepping it, loading the
+shift register and shifting it, and loading the
+<a data-term="performance-monitor">performance monitor</a> and clearing
+it. With them go what enters the shift register at its top end, where
+the counter lands after a step past either end of its range, whether
+an overflow of the performance monitor is recorded anywhere, and whether
+clearing the performance monitor ends a mode in which it keeps counting
+(<a data-chapter="sequencer-board"></a>, <a data-chapter="timing"></a>).</p>
+
+<section class="in-short">
+<ul>
+<li>The reference manual keeps a numbered list of open questions; the
+numbers are fixed, and those open are 1, 3, 4, 6, 8, 9, 10 and 13 to
+29.</li>
+<li>Most of them are hardware details that no surviving drawing or program
+shows: the logic of the sequencer&rsquo;s PALs, the timing of the buses
+to the Nexus, parts of the router that no diagnostic reaches, the way
+the processor boards pick out a chip.</li>
+<li>Others concern time and start-up: how long each step lasts, how
+several sequencers stay in step, how the sequencer is loaded and started,
+what a warm boot does, whether a program can rewrite the
+sequencer&rsquo;s configuration register after a skipped cold boot, and
+what else reads the file that describes a site&rsquo;s machines.</li>
+<li>Three microword bits, 89, 110 and 124, are not fully explained, and
+a few details of the WTL3164 are open even with its data sheet.</li>
+<li>The 1991 chip definitions agree with the 1987 specification in nearly
+everything compared, but whether the processor chips that ran the 1991
+software match it in every detail is not known.</li>
+<li>PAL fuse maps, drawings of other boards and files on the second
+base tape would settle most of the list.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The questions, their status and their leads are those of the reference
+manual&rsquo;s list of open questions, <a data-manual="22"></a>, and of the
+microcode companion&rsquo;s, <a data-microcode="8.5"></a>. The facts around
+each are cited to the documents and recovered files they come from: the
+sequencer drawings of 1987, the Beta chip specification, the CMIS, IMP
+and Paris manuals, the user&rsquo;s guide and the installation guide,
+photographs and descriptions of the cabinet, the driver and programs of
+the 1992 software, and the microcode sources, assembler, definitions and
+diagnostics on the 1991 software tapes. The search for missing documents,
+the PAL fuse maps and the system administrator&rsquo;s guide among them,
+is recorded in this project&rsquo;s research survey, as is the comparison
+of the WTL3164 data sheet with the other sources.</p>
+</section>

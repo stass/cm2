@@ -1,0 +1,10 @@
+# A source whose ID is decimal digits alone, which a cite would read as a
+# bare location after its first reference.
+# expect: source 29: an ID of digits reads as a location
+# research: source 29: an ID of digits reads as a location
+@@ old
+source S-CLC
+@@ new
+source 29 a source named by digits
+source S-CLC
+@@ end

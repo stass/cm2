@@ -1,0 +1,18 @@
+# A table without a reads=registers field: microword_reads() names no
+# register and needs no register table, and with no writes=registers
+# field microword_written_register() is not generated.
+# accept
+# holds: void microword_reads(const microword_t *w, microword_reads_t *reads) { bzero(reads, sizeof(*reads));
+# lacks: register_bits
+# lacks: reads->registers
+# lacks: microword_written_register
+@@ old
+field DP-A 11 6 reads=registers
+@@ new
+field DP-A 11 6
+@@ end
+@@ old
+field DP-B 17 6 reads=registers writes=registers
+@@ new
+field DP-B 17 6
+@@ end

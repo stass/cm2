@@ -1,0 +1,8 @@
+# A cite whose reference has a colon and no location after it.
+# expect: bad citation S-UWDEFS:
+# research: bad citation S-UWDEFS:
+@@ old
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7
+@@ new
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:
+@@ end

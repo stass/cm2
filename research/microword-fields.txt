@@ -1,0 +1,786 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# CM-2 sequencer microword: field table
+#
+# Machine: CM-2 with the rev-4 microcontroller, as described by the CMOST
+# 6.1 microcode assembler. Both control-store layouts of paris-ucode.cs (the
+# primary one for machines without a WTL3164, the alternate one for
+# WTL3164 machines) use this one format: the assembler keeps a single
+# field-definition file, and the two layouts are two address maps over one
+# pool of assembled microwords [S-CS, S-WRITER].
+#
+# research/ucdecode.rb reads this file to check it against the images, and
+# tools/gen/microword-gen reads it to generate cm2's decoder, field
+# metadata and bundle types. Facts are stated in our own words;
+# mnemonics are the assembler's identifiers. The assembler also defines
+# WORD0-WORD3, the four 32-bit words, and DP-I, bits 0-9 taken together;
+# they add no bits and no meanings, so the table leaves them out
+# [S-UWDEFS; research survey 18.4].
+#
+# Bit numbering. A microword is 128 bits in four 32-bit words. Bit b is bit
+# (b mod 32) of word (b div 32). In the image's pool each microword is eight
+# little-endian 16-bit halfwords, and word w is halfword 2w (bits 15:0) and
+# halfword 2w+1 (bits 31:16) [S-ASM, S-WRITER]. The loader sends words 0-3
+# to UCCSD in that order (manual 10.3).
+#
+# Directives (one per line; "#" starts a comment):
+#
+#   source ID TEXT        a citation used below as [ID]
+#   field NAME BIT WIDTH [when=FIELD:v,v...] [show=always] [reads=registers]
+#         [writes=registers]
+#                         a field; "when" names the overlay selector values
+#                         under which the field is present, that is, under
+#                         which the hardware gives its bits this meaning.
+#                         That is usually the overlay the assembler
+#                         documents; a field the hardware takes under every
+#                         selector value has no "when", and its "means"
+#                         says where the assembler documents it.
+#                         "show=always" lists the field in a word's
+#                         description even when its value is 0.
+#                         "reads=registers" says that the field's value
+#                         addresses the sequencer's register file, which
+#                         the word reads; such a field is present in every
+#                         word and at most 6 bits wide. "writes=registers"
+#                         says that the field's value is the register the
+#                         word's ALU writes; at most one field has it, and
+#                         that field also reads registers. The lines up to
+#                         the next "field" describe it:
+#     kind K              enum (only the listed codes are defined), number
+#                         (every value is meaningful), spare, or parity
+#     means TEXT          what the field does
+#     cite ID...          where the position and encoding come from
+#     code V NAME [key=value...] [TEXT]
+#                         a defined code: the assembler's mnemonic, then
+#                         attributes, each at most once, then its meaning.
+#                         The attributes are flow=, cond= and ticks= (see
+#                         the end of this header), reads=status (the code
+#                         tests the ALU status the word before latched) and
+#                         uses=pm (the code reads, loads, clears or counts
+#                         the performance monitor)
+#   zero BITS when=FIELD:v,v... cite=ID
+#                         bits that must be 0 under that condition: bits
+#                         the documentation reserves, or bits to which it
+#                         gives no meaning there (a comment above such a
+#                         rule says why); a word that sets one is undefined
+#   requires FIELD:v,v... => FIELD:v,v... cite=ID
+#                         a documented constraint between fields
+#
+#                         Each finding comes from one rule: two zero rules
+#                         for the same bits share no selector value, and
+#                         two requires rules for the same two fields share
+#                         no premise value. The reader refuses a table
+#                         with a rule that repeats an earlier one's finding
+#   member PART NAME WIDTH SOURCE [view=READ,...] [bits=BIT,...] cite=ID TEXT
+#                         one value of a section's entry in the cycle
+#                         bundle, which the generator makes a member of
+#                         the bundle's records, in the order of the lines.
+#                         PART is cycle (a cycle field, from which the
+#                         array decodes the cycle), select (the record's
+#                         selection input), recorder (a mark only the
+#                         inference recorders read) or timing (read only
+#                         by the cost model). NAME is the C member name
+#                         (lowercase letters, digits and "_") and WIDTH
+#                         1-32 bits. SOURCE is field=FIELD (the field's
+#                         decoded value; WIDTH is the field's), view (the
+#                         value the sequencer's datapath computes) or
+#                         formed=FIELD,... (computed by a hand-written hook
+#                         from these fields and the datapath, and nothing
+#                         else). view= lists, for a formed member only,
+#                         the members of the datapath view its hook reads:
+#                         READ is MEMBER, read in every word, or
+#                         MEMBER@FIELD+FIELD..., read only in a word in
+#                         which one of those fields, each of the member's
+#                         formed= list, is nonzero. bits= names the
+#                         member's bits from bit 0 up; TEXT is its meaning.
+#                         Every member's sense makes 0 its idle value.
+#                         ucdecode.rb checks the line's syntax, citation
+#                         and field names and otherwise ignores it
+#   root ADDRESS[-ADDRESS] cite=ID
+#                         control-store addresses where execution can begin
+#                         without a branch: reset and the trap vectors
+#   dispatch-entry ADDRESS[-ADDRESS] cite=ID
+#                         further addresses from which the decoder checks the
+#                         path to a branch through the dispatch register
+#   param NAME VALUE cite=ID
+#                         a parameter of the cycle-length rule
+#   refresh-inhibit cm=v,v... sprint=v,v... cite=ID
+#                         opcodes after which refresh must not follow
+#   cycle-rule cite=ID    the source of the cycle rows that follow
+#   cycle CM SPRINT [cond...] -> RESULT
+#                         one row of the cycle-length rule; see below
+#
+# Every field and every directive after "source" cites a source, and the
+# reader refuses a table where one does not. A cite is a comma-separated
+# list of references, each ID or ID:LOCATION (an offset or a name within
+# the source), or a bare LOCATION (0x and hexadecimal digits, or decimal
+# digits) in the source of the reference before it; every ID must be
+# declared by a "source" line. After the first reference, an item that
+# reads as a bare LOCATION is one, so the 29 of SEQSCH:sheet12,29 is a
+# location in SEQSCH, not a source ID.
+#
+# Attributes used by the decoder: SEQ-I codes carry flow=CLASS (see SEQ-I);
+# BR-CNTL code 0 carries cond=false; CLK-CNTL codes carry ticks=N; the
+# DP-DESTINATION codes that put the A-port register on Y carry y=a.
+#
+# Read sets. reads=registers, reads=status and uses=pm say what a word
+# reads beyond its own bits, which the sequencer's idle skipping needs to
+# prove that a loop repeats, and a formed member's view= list says which
+# values of the datapath view its hook reads. tools/gen/microword-gen
+# generates microword_reads() from them, so a field, a code or a hook is
+# covered the moment the table defines it.
+
+source S-UWDEFS  ARC611 cm-optional/uc-assembler/beta/f6101/rev-4-uwdefs-ram.sbin4: the field definitions. Each field is one load-time call of DEFUC-FIELD-1 with the name, first bit, width, default, documentation and value list; cited by the file offset of that form, as printed by research/lfasl.rb fields
+source S-CLC     ARC611 cm-optional/uc-assembler/beta/f6101/compute-length-of-cycle.sbin4: the assembler's cycle-length rule; parameters from its DEFPARAMETER-1 calls (research/lfasl.rb calls), the rule from static reading of the SPARC code of COMPUTE-LENGTH-OF-CYCLE (form at 0x426)
+source S-LINK    CMSS61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/cm-link.lisp: the linker writes each resolved address into word 1 bits 15:0 and corrects parity at word 2 bit 24
+source S-COMMENT CMSS61 tape 2, cm-optional macrocode/cm2/paris/f6104/comment.lisp: generated file recording the boot-constant literal at word 1, bits 31:0, and the parity bit at word 2, bit 24
+source S-ASM     CMSS61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/minimum-assembler.lisp: a field is addressed by word, bit and size within eight 16-bit halfwords per microword
+source S-WRITER  CMSS61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/write-microcode.lisp: the .cs file is the primary map, the alternate map and the halfword pool, written without transformation
+source S-CS      CMSS61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/cs.lisp: one compiled-bits array with primary and alternate address maps
+source S-COLD    ARC611 etc.sun4/coldboot-paris (static analysis): _CMI_set_default_dispatch_cycle rewrites word 1 of the microword at address 13 to 14-18 (dispatch-cycle numbers 0, 1, 3, 5, 6) and toggles word 2 bit 24 when its parity check (_bad_parity) says the new word needs it; __CMI_start_ucc_from_0 resets the sequencer and sets RUN; __CMI_ucc_trap accepts trap numbers 4-7 only and writes them to UCSR0 bits 12:10 with RUN
+source S-DISP    CMSS61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp and common-macros.lisp: source of the dispatch routine at address 0, the dispatch cycles and the dispatch table
+source S-UCODE   CMSS61 tape 2, cm-optional microcode sources paris/hardware/io/f6102/cmioc-ucode-very-new.lisp, paris/hardware/random/f6102/beta-query-uc.lisp and diagnostics/ucode/beta/f6101/basic-ucode.lisp: one-instruction loops that branch to themselves on BR-CNTL 6, under its names OF-FULL and NOT-OFIR, and then write the output FIFO
+source S-IMAGE   check against ARC611 microcode-cm2/paris-ucode.cs by research/ucdecode.rb (research survey 13); counts of field values in that image are research survey 15 and 21
+source SEQSCH    TMC, CM-2 sequencer board schematics, rev 4, 44 sheets, June-July 1987, archive.org item thinkingmachines00unse_0 (research survey 14): cited by sheet, the page number in each title block; net names as printed
+source IDT402    IDT, IDT49C402/A/B 16-bit CMOS microprocessor slice, DSC-9011/2, June 1990, in the 1990 IDT Logic Data Book (research survey 14): cited by the page of the 20-page extract, which is the book's PDF page minus 140
+source BETA      B. Kahle, D. Hillis, G. Robertson, G. L. Steele Jr., chip specification for the Connection Machine chip, version Beta, chip-specification.lisp.139, listing of 19 Jan 1987, archive.org item 06Kahle001103 (research survey 14): cited by PDF page
+source S-CMASM   ARC611 cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4, built 1991-07-17, its SPARC code read as data (research survey 16): ASM-PHASE-2, which finishes each microinstruction, and the post-link timing passes; cited by file offset
+source S-MINMIC  ARC611 cm-optional/min-mic/f6102/macros.sbin4, its SPARC code read as data (research survey 16): the inline expander of ALU-SIMP; cited by file offset
+source S-UCCDEFS CMSS61 tape 2, cm-optional hardware/beta/f5300/ucc-defs.sbin4, source of February 1989 (research survey 16): sequencer register fields and a microword field list
+source S-ECO     CMSS61 tape 2, cm-optional paris/hardware/random/f6102/hodgepodge-uc.lisp and hodgepodge.lisp: the routine TEST-MICRO-FOR-STATIC-MSH-ECO and its host caller (research survey 16)
+source S-TRAPS   CMSS61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4 and diagnostics/ucode/beta/f6101/basic-ucode.lisp: the sequencer trap diagnostics, which label vector 3 the microcode trap and expect FORCE-TRAP to leave the sequencer at 0xFFF3 (research survey 16)
+source S-BITR    CMSS61 tape 2, cm-optional paris/hardware/random/f6102/bit-reversal-ucode.lisp and cmis/uc/f6101/mi-fft.lisp: the source of the two microwords that use ALU destination code 1 (research survey 16)
+source S-SHUF    CMSS61 tape 2, cm-optional paris/hardware/random/f6102/shuffle-and-transpose-uc.lisp: microinstructions that name a LIT-VERT value without the next address together with a next-address label (research survey 13)
+source S-FLIP    CMSS61 tape 2, cm-optional paris/hardware/random/f6102/transpose.lisp: the flip routines, whose LOADI microinstructions name the whole 16-bit instruction as a constant and leave LIT-VERT at its default, 0 (research survey 21)
+source S-BAND    CMSS61 tape 2 file 1, the lisp-paris Lisp image, run under QEMU (research survey 17.1, 18.1): the assembled Paris microcode modules it holds, each with its words and linker fixups, read inside the running image (research survey 18.4)
+source S-FIFOTEST CMSS61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4, its SPARC code read as data, and the diagnostic microcode it loads, diagnostics/ucode/beta/f6101/diagnostic-ucode.lisp (research survey 31): TMC's 1991 output-FIFO branch tests, which push 513 words with no host read and expect the branch on the name OFIR, code 6 with INVT-BR set by the assembler's NOT- naming rule, taken on the first 257 pushes only, and the branch on OF-EMPTY on the first push only
+
+# ---------------------------------------------------------------------
+# Entry points
+#
+# Execution starts at address 0 when the host resets the sequencer and
+# sets RUN; the loader's routine for that is named for starting from 0
+# [S-COLD]. The source places eight trap vectors at 0xFFF0-0xFFF7 [S-DISP].
+# Vectors 0-3 come from the hardware: 0 hardware trap, 1 and 2 reserved, 3
+# microcode trap. Vectors 4-7 are front-end traps, which the host requests
+# through the trap field of UCSR0 [S-COLD]: 4 an idle loop, 5 dispatch, 6 a
+# FIFO loop-back, 7 dump registers. 0xFFF8-0xFFFF, the end of the control
+# store, re-enable traps and jump to 0 [S-DISP]. Addresses 14-19 each jump
+# to one variant of the dispatch cycle and address 13 jumps to one of them;
+# the host can rewrite address 13 to select 14-18 [S-DISP, S-COLD].
+
+root 0 cite=S-DISP
+root 65520-65535 cite=S-DISP
+dispatch-entry 14-19 cite=S-DISP,S-COLD
+
+# ---------------------------------------------------------------------
+# Word 0: the ALU and the buses
+
+field DP-SOURCE 0 3
+  kind enum
+  means 2901 source operand pair (R, S) of the ALU
+  cite S-UWDEFS:0x423b
+  code 0 AQ  R=A port, S=Q
+  code 1 AB  R=A port, S=B port
+  code 2 ZQ  R=0, S=Q
+  code 3 ZB  R=0, S=B port
+  code 4 ZA  R=0, S=A port
+  code 5 DA  R=D bus, S=A port
+  code 6 DQ  R=D bus, S=Q
+  code 7 DZ  R=D bus, S=0
+
+field DP-ALU 3 3
+  kind enum
+  means 2901 function of R and S
+  cite S-UWDEFS:0x4732
+  code 0 ADD    R plus S (plus carry in)
+  code 1 SUBR   S minus R
+  code 2 SUBS   R minus S
+  code 3 OR     R or S
+  code 4 AND    R and S
+  code 5 NOTRS  (not R) and S
+  code 6 EXOR   R xor S
+  code 7 EXNOR  R xnor S
+
+field DP-DESTINATION 6 4
+  kind enum
+  means ALU destination and shift: codes 8-15 are the eight 2901 destinations, codes 0-7 are IDT49C402A extensions that load the register file or Q from the D bus
+  cite S-UWDEFS:0x4a3f IDT402:p8 S-BITR
+  code 0  DFF    register B from D, Q from F, Y=F
+  code 1  DFA    y=a register B from D, Q from F, Y=A [IDT402]. The assembler's documentation gives Y=F, the same as code 0 [S-UWDEFS], and is wrong: the code is used in 2 words of the 6.1.04 image, and each needs the A-port register on Y, because the same word loads Y into the processor chips' A latch through ARG-INSTR [S-BITR]
+  code 2  FDF    register B from F, Q from D, Y=F
+  code 3  FDA    y=a register B from F, Q from D, Y=A
+  code 4  XQDF   Q shifted down, Y=F
+  code 5  DXF    register B from D, Y=F
+  code 6  XQUF   Q shifted up, Y=F
+  code 7  XDF    Q from D, Y=F
+  code 8  QREG   Q from F, Y=F
+  code 9  NOP    no load, Y=F
+  code 10 RAMA   y=a register B from F, Y=A
+  code 11 RAMF   register B from F, Y=F
+  code 12 RAMQD  register B and Q shifted down, Y=F
+  code 13 RAMD   register B shifted down, Y=F
+  code 14 RAMQU  register B and Q shifted up, Y=F
+  code 15 RAMU   register B shifted up, Y=F
+
+field DP-CN 10 1
+  kind number
+  means ALU carry in
+  cite S-UWDEFS:0x5f35
+
+field DP-A 11 6 reads=registers
+  kind number
+  means register-file address read on the A port (one of 64)
+  cite S-UWDEFS:0x5fe9
+
+field DP-B 17 6 reads=registers writes=registers
+  kind number
+  means register-file address read on the B port; also the register written
+  cite S-UWDEFS:0x60c4
+
+field YBUS-SRC-SEL 23 1
+  kind enum
+  means Y bus from the ALU output or from the ALU bypass buffer
+  cite S-UWDEFS:0x720d
+  code 0 ALU     ALU output
+  code 1 BYPASS  ALU bypass buffer
+
+field DBUS-SRC-SEL 24 4
+  kind enum
+  means source of the D bus, the ALU's external input
+  cite S-UWDEFS:0x61e8
+  code 0  IFIFO-SWAP        input FIFO word with its 16-bit halves exchanged
+  code 1  IFIFO             input FIFO word
+  code 2  IFIFO-UPPER       input FIFO bits 31:20 as a 12-bit value in bits 11:0
+  code 3  MADDR-REGISTER    MADDR
+  code 4  CHIP-SEL          chip select, I/O select, board and status bits (CLK CNTL, REF CNTL and SYNC CNTL of the cycle in bits 31:26)
+  code 5  RDATA-SWAP        read-data register, halves exchanged
+  code 6  RDATA             read-data register
+  code 7  SCRATCH-RAM-ADDR  scratch-RAM address counter
+  code 8  SCRATCH-RAM-SWAP  scratch-RAM data, halves exchanged
+  code 9  SCRATCH-RAM       scratch-RAM data
+  code 10 SR                shift register
+  code 11 LIT               the literal, 32, 20 or 16 bits by LIT-VERT
+  code 12 OP                op and FP register
+  code 13 DIAGNOSTICS       diagnostics register (write enables, cube controls, page and refresh state, counter modes)
+  code 14 PM-LOW            uses=pm  performance monitor bits 31:0
+  code 15 PM-HI             uses=pm  performance monitor bits 39:32
+
+field YBUS-DEST-SEL 28 4
+  kind enum
+  means destination of the Y bus
+  cite S-UWDEFS:0x7379 S-DISP SEQSCH:sheet4
+  code 0  NOP        none
+  code 1  OFIFO-LO   output FIFO bits 15:0; pushes if the high half is already loaded
+  code 2  OFIFO-HI   output FIFO bits 31:16; pushes if the low half is already loaded
+  code 3  OFIFO      output FIFO whole word; pushes
+  code 4  CHIP-SEL   chip select register
+  code 5  DISPATCH   dispatch (branch) register
+  code 6  COUNTER    scratch-RAM address counter
+  code 7  IO-SEL     I/O select register
+  code 8  SR         shift register
+  code 9  TIME-SHARE time-sharing register, 3 bits: bits 1:0 are the state the host reads in UCSR0 bits 28:27, and bit 2 selects the host request bit that condition 14 tests, UCSR0 bit 29 (0) or bit 30 (1) [S-DISP]. On the board the register loads from D bus bits 2:0, not from the Y bus [SEQSCH:sheet4]
+  code 14 PM-LOW     uses=pm  performance monitor bits 31:0
+  code 15 PM-HI      uses=pm  performance monitor bits 39:32
+
+# ---------------------------------------------------------------------
+# Word 1: the literal and its overlays
+
+field LIT 32 32
+  kind number
+  means 32-bit literal; how it is divided depends on LIT-VERT
+  cite S-UWDEFS:0xad7 S-COMMENT S-LINK
+
+field ALU-SF 56 8
+  kind number
+  means nanoinstruction INSTR<11:4>, normally a truth table (XORed with Y bus bits 11:4 when ARG-INSTR is set), whatever LIT-VERT selects. The assembler documents the field under LIT-VERT 1-6 (the descriptions of the LIT-VERT codes; the field's own text says 1-5), and its equation for INSTR<11:4> has no LIT-VERT term [S-UWDEFS]. Inference: the bits reach INSTR in format 0 too. LOADI words of the image in format 0 load 16-bit immediates whose bits 11:4 come from these bits alone [S-IMAGE]; the source of some of them names the whole instruction as a constant and leaves LIT-VERT at 0 [S-FLIP]
+  cite S-UWDEFS:0x1e56,0xad7 S-IMAGE S-FLIP
+
+field INSTR-5 57 1
+  kind number
+  means nanoinstruction INSTR<5> (bit 1 of ALU-SF)
+  cite S-UWDEFS:0x1f12
+
+field INSTR-10 62 1
+  kind number
+  means nanoinstruction INSTR<10> (bit 6 of ALU-SF); an input of the cycle-length rule
+  cite S-UWDEFS:0x1fa9
+
+field CUBE-CNTL-SF 53 3 when=LIT-VERT:1,2,3,4
+  kind enum
+  means hypercube send and latch controls (even and odd wires). In the formats without the field, 0 and 5, the controls are NOP [S-UWDEFS]
+  cite S-UWDEFS:0x2042,0xad7
+  code 0 NOP                   none
+  code 1 SENDREVEN             send on even
+  code 2 SENDREVEN-LATCHRODD   send on even, latch odd
+  code 3 SENDRODD-LATCHREVEN   send on odd, latch even
+  code 4 SENDRODD              send on odd
+  code 5 SENDREVEN-LATCHREVEN  send on even, latch even
+  code 6 SENDRODD-LATCHRODD    send on odd, latch odd
+  code 7 LATCHRBOTH            latch both
+
+field IO-CNTL-SF 50 3 when=LIT-VERT:2,3
+  kind enum
+  means I/O board control. In the formats without the field, 0, 1, 4 and 5, the controls are NOP [S-UWDEFS]
+  cite S-UWDEFS:0x2422,0xad7
+  code 0 NOP            none
+  code 1 READ-REG       read an I/O board register
+  code 2 WRITE-REG      write an I/O board register
+  code 3 READ-BLOCK-A   read block A
+  code 4 WRITE-BLOCK-A  write block A
+  code 5 READ-BLOCK-B   read block B
+  code 6 WRITE-BLOCK-B  write block B
+
+field LIT-20-SF 32 20 when=LIT-VERT:1
+  kind number
+  means 20-bit literal (zero-extended onto the D bus)
+  cite S-UWDEFS:0x27b0
+
+field LIT-16-SF 32 16 when=LIT-VERT:2
+  kind number
+  means 16-bit literal (zero-extended onto the D bus)
+  cite S-UWDEFS:0x286c
+
+field NA-SF 32 18
+  kind number
+  means next address, LIT<17:0>, driven on the branch-address bus through the NA/TA buffer whenever BR-BUS-SRC-SEL selects that buffer, whatever LIT-VERT selects. The assembler documents the field under LIT-VERT 3, the one format in which no other field shares these bits [S-UWDEFS]. Inference: the bus takes the bits in every format. The PALs that drive BR BUS<17:4> take LIT<17:4> but not LIT-VERT [SEQSCH]; branch words of the image in formats 0 and 1 jump within their own routines [S-IMAGE], as their source asks [S-SHUF]; and TMC's linker resolves branch labels into bits 32-49 of such words [S-BAND]
+  cite S-UWDEFS:0x2928 S-LINK S-COLD SEQSCH:sheet22 S-IMAGE S-SHUF S-BAND
+
+field COUNT-SF 32 16
+  kind number
+  means iteration count, LIT<15:0>, which the sequencer chip loads into its counter from the branch-address bus (PUSH, LDCT), whatever LIT-VERT selects. The assembler documents the field under LIT-VERT 3 [S-UWDEFS]. Inference, as for NA-SF: the counter loads from the same bus, and LDCT words of the image load it from the literal in formats 0 and 1 [S-IMAGE]
+  cite S-UWDEFS:0x29de S-IMAGE
+
+field FP-S-SF 32 20 when=LIT-VERT:4
+  kind number
+  means floating-point static field, latched on the processor boards (LD STAT)
+  cite S-UWDEFS:0x2a9a
+
+field FP-D-SF 32 24 when=LIT-VERT:5
+  kind number
+  means floating-point dynamic field, the per-cycle FPU instruction
+  cite S-UWDEFS:0x2b4f
+
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7
+zero 48-49 when=LIT-VERT:2 cite=S-UWDEFS:0xad7
+
+# Format 6, FP-NULL, gives no documented meaning to bits 50-55. The
+# documentation says the cube and I/O controls default to NOP wherever the
+# literal does not specify them, naming the formats in which these bits
+# belong to other fields (0 and 5 for the cube controls; 0, 1, 4 and 5 for
+# the I/O controls); its diagram of the literal leaves FP-NULL out
+# [S-UWDEFS]. Rather than infer what the controls do in format 6, the
+# table makes the bits reserved there, so a format-6 word that sets one is
+# undefined and a defined one carries NOP in both controls. No word of
+# either image uses format 6 [S-IMAGE].
+zero 50-55 when=LIT-VERT:6 cite=S-UWDEFS:0xad7,0x2042,0x2422,S-IMAGE
+
+# ---------------------------------------------------------------------
+# Word 2: overlay selector, memory address, nanoinstruction, branch
+# condition, parity
+
+field LIT-VERT 64 3 show=always
+  kind enum
+  means selects how LIT is divided; any value but 5 asserts STALL (no valid dynamic FP instruction), and 4 asserts LD STAT
+  cite S-UWDEFS:0x2c05
+  code 0 LIT-32      32-bit literal
+  code 1 LIT-20      ALU, cube control, 20-bit literal
+  code 2 LIT-16      ALU, cube control, I/O control, 16-bit literal
+  code 3 NA          ALU, cube control, I/O control, next address or iteration count
+  code 4 FP-STATIC   ALU, cube control, FP static field
+  code 5 FP-DYNAMIC  ALU, FP dynamic field
+  code 6 FP-NULL     ALU, no FP field
+
+field LD-MADDR 67 3
+  kind enum
+  means loads MADDR or one of the four bound registers. MADDR takes the ALU output (net XMADDR, the Y outputs of the two IDT49C402A slices), not the Y bus: the Y-bus multiplexer chooses between that output and the ALU's D input, so a word that puts the bypass on the Y bus still loads MADDR with the ALU result [SEQSCH]. The bound registers are the limit registers of two Am29337 bounds checkers whose data inputs are XMADDR<19:4>, so they too take the ALU output [SEQSCH]
+  cite S-UWDEFS:0x7d15 SEQSCH:sheet10 SEQSCH:sheet12 SEQSCH:sheet29 SEQSCH:sheet30
+  code 0 NOP                  none
+  code 1 LOWER-BOUND          lower bound, VP/user window
+  code 2 UPPER-BOUND          upper bound, VP/user window
+  code 3 MADDR                MADDR
+  code 4 LOWER-BOUND-SCRATCH  lower bound, scratch window
+  code 5 UPPER-BOUND-SCRATCH  upper bound, scratch window
+
+field BREAKPOINT 70 1
+  kind number
+  means hold the microcontroller until the host sets "continue" (UCSR0 bit 5)
+  cite S-UWDEFS:0xabee
+
+field SRAM-W 71 1
+  kind enum
+  means scratch-RAM read or write
+  cite S-UWDEFS:0x8e35
+  code 0 READ   read (or nothing)
+  code 1 WRITE  write
+
+field FLAG 72 4
+  kind number
+  means nanoinstruction INSTR<3:0> (flag selection), XORed with Y bus bits 3:0 when ARG-INSTR is set
+  cite S-UWDEFS:0x8900
+
+field INSTR-0 72 1
+  kind number
+  means nanoinstruction INSTR<0> (bit 0 of FLAG); an input of the cycle-length rule
+  cite S-UWDEFS:0x87d7
+
+field INSTR-2 74 1
+  kind number
+  means nanoinstruction INSTR<2> (bit 2 of FLAG); an input of the cycle-length rule
+  cite S-UWDEFS:0x8871
+
+field PMODE 76 4
+  kind number
+  means nanoinstruction INSTR<15:12>; INSTR<15> comes from the odd flip-flop instead when the documentation's "OP6" condition holds (read as CM opcode 6, ROUTE, an inference: opcode 6 is ROUTE and ROUTE's bit 15 is its ODD field [BETA], and the PAL that forms these bits has a ROUTEOP output [SEQSCH])
+  cite S-UWDEFS:0x8ae7 BETA:p7 SEQSCH:sheet31
+
+field WE-CNTL 80 2
+  kind enum
+  means memory write enables WE HI and WE LO
+  cite S-UWDEFS:0x8faf
+  code 0 NOP        neither
+  code 1 HI-LO      both
+  code 2 LO-ON-ODD  WE HI on even cycles, WE LO on odd cycles (odd flip-flop)
+
+field OP 82 6
+  kind number
+  means CM processor-chip opcode (bits 2:0) and SPRINT opcode (bits 5:3)
+  cite S-UWDEFS:0x91a3
+
+field CM-OP-SF 82 3
+  kind enum
+  means opcode for the processor chips
+  cite S-UWDEFS:0x9368
+  code 0 NOP    no operation
+  code 1 LOADA  LOADA
+  code 2 LOADB  LOADB
+  code 3 STORE  STORE
+  code 4 READ   READ
+  code 5 LOADI  LOADI (also named WRITE)
+  code 6 ROUTE  ROUTE
+  code 7 RUG    RUG (also named DEBUG)
+
+field SPRINT-OP-SF 85 3
+  kind enum
+  means opcode for the SPRINT chips
+  cite S-UWDEFS:0x94ae
+  code 0 NOP   no operation
+  code 1 SOP   SOP
+  code 2 LBL   LBL
+  code 3 LBH   LBH
+  code 4 RUG   RUG
+  code 5 ISOP  ISOP
+
+field ODD-PARITY 88 1
+  kind parity
+  means makes the parity of the whole 128-bit microword odd
+  cite S-UWDEFS:0x95f4 S-LINK S-COMMENT S-COLD
+
+field STATIC-FPARG-INSTR 89 1
+  kind number
+  means take FP static bits 8:0 from the top of the Y bus [S-UWDEFS]. The function is a sequencer ECO made after the board was drawn: the July 1987 board latches the bit as the spare WCS SP<0> [SEQSCH], and the 1989 field list still calls bit 89 a spare [S-UCCDEFS]. The microcode tests at run time whether the ECO is present: the routine TEST-MICRO-FOR-STATIC-MSH-ECO holds the bit's only 2 words in the 6.1.04 image and leaves zero in the output FIFO when the ECO is installed, the opposite of what its documentation string says [S-ECO]
+  cite S-UWDEFS:0xba1a SEQSCH:sheet27 S-UCCDEFS S-ECO
+
+field FPARG-INSTR 90 1
+  kind number
+  means XOR the FP field (LIT<23:0>) with Y bus bits 23:0 before driving FP INSTR
+  cite S-UWDEFS:0xa9f7
+
+field INVT-BR 91 1
+  kind number
+  means invert the selected branch condition
+  cite S-UWDEFS:0x3ccf
+
+field BR-CNTL 92 4 show=always
+  kind enum
+  means branch condition presented to the sequencer. Codes 8-10, 12 and 13 test the ALU status of the previous microword, which a register loaded on every microcode clock holds [SEQSCH]
+  cite S-UWDEFS:0x3615 S-UCODE S-DISP S-FIFOTEST SEQSCH:sheet2 SEQSCH:sheet21 SEQSCH:sheet38
+  code 0  NOP           cond=false  constant false: with INVT-BR clear, never; with INVT-BR set, always
+  code 1  SAVED-GLOBAL  latched global-result bit
+  code 2  SR31          shift register bit 31
+  code 3  SR0           shift register bit 0
+  code 4  IO-READY      I/O ready
+  code 5  IFOR          input FIFO has data (also named NOT-IF-EMPTY)
+  code 6  NOT-OFIR      output FIFO half full as the Nexus reports it: the board inverts its NEXUS OFIR input into NEX OFHF, U124 registers that as OFIR, and OFIR is the multiplexer's input 6, so the condition is true while the Nexus reports half full [SEQSCH]; TMC's 1991 branch test, in its diagnostic set-up, makes it true from 257 words in the output FIFO, the chips' own half-full count [S-FIFOTEST]; how the Nexus combines several sequencers' lines is not drawn; the other names, OF-FULL, OF-HF and OF-HALF-FULL, and the wait loops of S-UCODE have the same sense; the documentation's table labels it OFIR, the name of the net at input 6
+  code 7  OF-EMPTY      output FIFO empty as the Nexus reports it: the board inverts its NEXUS OF EMPTY input, U124 registers it as OF EMPTY, the multiplexer's input 7 [SEQSCH]; TMC's 1991 branch test makes it true only with no word in the output FIFO [S-FIFOTEST] (also named NOT-OFOR)
+  code 8  ADDR-ZERO     reads=status  ALU result zero
+  code 9  ADDR-CO       reads=status  ALU carry out
+  code 10 ADDR-NEG      reads=status  ALU result bit 31
+  code 11 IFOR-AND-NOT-IO-READY  input FIFO has data and I/O not ready
+  code 12 RAM31         reads=status  ALU shifter end bit 31
+  code 13 RAM0          reads=status  ALU shifter end bit 0
+  code 14 TS-HOST-TO-MICRO  time-sharing request from the host: UCSR0 bit 29 or bit 30, as bit 2 of the time-sharing register selects [S-DISP]
+
+requires DBUS-SRC-SEL:11 => LIT-VERT:0,1,2 cite=S-UWDEFS:0x61e8
+
+# ---------------------------------------------------------------------
+# Word 3: sequencer instruction, encoded fields, timing
+
+# flow classes: zero (go to 0), call (if taken push pc+1 and go to the
+# branch address), jump (always the branch address), branch (branch address
+# if taken, else pc+1), push (push pc+1; the branch bus loads the counter
+# if taken), call-or-r (push pc+1; branch address if taken, else the
+# counter register), jump-or-r (branch address if taken, else the counter
+# register), repeat-stack (top of stack while the counter is not 0, else
+# pop and pc+1), repeat-d (branch address while the counter is not 0, else
+# pc+1), return (if taken pop and return, else pc+1), load-count (load the
+# counter, pc+1), loop (if taken pop and pc+1, else top of stack), next
+# (pc+1), twb (pc+1, the branch address or top of stack by counter and
+# condition). This is the Am2910 instruction set, which the IDT49C410A
+# implements with 16-bit paths and a 33-entry stack.
+field SEQ-I 96 4 show=always
+  kind enum
+  means IDT49C410A (Am2910-compatible) instruction; also steers the logic for the two high micro-PC bits
+  cite S-UWDEFS:0x4f9
+  code 0  JZ    flow=zero          go to address 0 and clear the stack
+  code 1  CJS   flow=call          conditional subroutine call
+  code 2  JMAP  flow=jump          jump to the branch-address bus (the assembler's unconditional JUMP)
+  code 3  CJP   flow=branch        conditional jump
+  code 4  PUSH  flow=push          push pc+1; load the counter if the condition holds
+  code 5  JSRP  flow=call-or-r     conditional call to the branch address or the counter register
+  code 6  CJV   flow=branch        conditional jump to the vector (the branch-address bus here, an inference)
+  code 7  JRP   flow=jump-or-r     conditional jump to the branch address or the counter register
+  code 8  RFCT  flow=repeat-stack  repeat from the top of the stack until the counter reaches 0
+  code 9  RPCT  flow=repeat-d      repeat at the branch address until the counter reaches 0
+  code 10 CRTN  flow=return        conditional return
+  code 11 CJPP  flow=branch        conditional jump and pop
+  code 12 LDCT  flow=load-count    load the counter and continue
+  code 13 LOOP  flow=loop          test end of loop
+  code 14 CONT  flow=next          continue
+  code 15 TWB   flow=twb           three-way branch
+
+field BR-BUS-SRC-SEL 100 1
+  kind enum
+  means source of the branch-address bus; a trap forces the NA/TA buffer
+  cite S-UWDEFS:0x3ed7
+  code 0 NA-TA     next-address / trap-address buffer
+  code 1 DISPATCH  dispatch register
+
+field ENC-FLD-A 101 4
+  kind enum
+  means encoded control field A
+  cite S-UWDEFS:0x9ed3 S-TRAPS
+  code 0  NOP                      none
+  code 1  POP-IFIFO                pop the input FIFO
+  code 2  LATCH-LED                latch the front-panel lights
+  code 3  SAVE-GLOBAL              latch the global-result bit
+  code 4  TRAP-ENABLE              enable traps
+  code 5  TRAP-DISABLE             disable traps
+  code 6  PAGE-MODE-NORMAL         page mode normal
+  code 7  PAGE-MODE-FAULT-ALWAYS   page mode: always fault
+  code 8  PAGE-MODE-FAULT-NEVER    page mode: never fault
+  code 9  INC-COUNTER              increment the scratch-RAM address counter
+  code 10 DEC-COUNTER              decrement the scratch-RAM address counter
+  code 11 RESET-ODD                reset the odd flip-flop
+  code 12 TOGGLE-ODD               toggle the odd flip-flop
+  code 13 FORCE-TRAP               force a microcontroller trap, vector 3 [S-TRAPS]
+  code 14 CM-PARITY-ERROR          force a CM instruction parity error
+  code 15 CLEAR-PERFORMANCE-MONITOR uses=pm  clear the performance monitor
+
+field ENC-FLD-B 105 3
+  kind enum
+  means encoded control field B
+  cite S-UWDEFS:0xa450
+  code 0 NOP                  none
+  code 1 SHIFT                shift the shift register
+  code 2 MATRIX-PARITY-ERROR  force a parity error on the matrix-board buffers
+  code 3 GLOBAL-OUT-CM        global output from the processors
+  code 4 GLOBAL-OUT-SR        global output from the shift register
+  code 5 CM-RW                direct read/write of CM memory as scratch memory
+  code 6 OFIFO-PARITY-ERROR   force an output-FIFO parity error
+  code 7 IFIFO-PARITY-ERROR   force a scratch-RAM and input-FIFO parity error
+
+field BOUND-CHK 108 1
+  kind enum
+  means MADDR bounds checking. The assembler sets NO-BOUNDS in every word with LD-MADDR 0, whatever its source says; a word that loads MADDR or a bound register keeps the default, CHECK-BOUNDS, unless its source asks for no check [S-CMASM]. On the board two Am29337 bounds checkers compare the address being loaded into MADDR, bits 19:4 of the ALU output, with their limits, and the error register gates their errors with BNDCHK L [SEQSCH]
+  cite S-UWDEFS:0x9d21 S-CMASM:0x2a5f SEQSCH:sheet22 SEQSCH:sheet27 SEQSCH:sheet30
+  code 0 CHECK-BOUNDS  check the address loaded into MADDR, bits 19:4, against the bound registers (the field's default value)
+  code 1 NO-BOUNDS     no check. In the 6.1.04 image it is set in every word outside addresses 50-1299 with LD-MADDR 0, in the 4 that load a bound register (their source asks for it), and in 253 of the 19489 that load MADDR: 34 load an I/O register number into MADDR, 86 are LOADA or LOADB words with a don't-care address (an inference: the memory-operand macros ask for it), and the remaining 133 are, by inference, words whose source asks for no check. The dispatch table at 50-1299 is built by the linker from templates that hold code 0 [S-CMASM, S-IMAGE]
+
+field ARG-INSTR 109 1
+  kind number
+  means XOR FLAG, ALU-SF and PMODE with the Y bus to form the nanoinstruction. The field's one-line summary says OR; the equations given with FLAG, with the ALU part of LIT and with PMODE say XOR [S-UWDEFS]
+  cite S-UWDEFS:0x8677,0x8900,0xad7,0x8ae7
+
+field WCS-SP-1 110 1
+  kind spare
+  means a spare of the board, used by the assembler as a marker. On the July 1987 board the bit reaches only the control-store parity tree [SEQSCH]. The 1991 assembler sets it in every word whose CLK-CNTL it computed from the cycle-length rule, and the CM-200 post-link pass that shortens writes from 7 to 6 ticks changes only words that carry it [S-CMASM]; diagnostic microcode also sets it by hand. No hardware function is known
+  cite S-UWDEFS:0xbaee S-CMASM:0x2a5f SEQSCH:sheet27 SEQSCH:sheet28
+
+field WCS-SP-2 111 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbb7c
+
+field CLK-CNTL 112 4
+  kind enum
+  means cycle length in high-speed clock ticks. The board registers the field a second time before the clock logic, so the length applies to the sequencer cycle after this word's, the cycle in which this word's CM operation runs [SEQSCH]
+  cite S-UWDEFS:0x96ab SEQSCH:sheet20 SEQSCH:sheet27
+  code 0  4-TICK   ticks=4   4 ticks (the assembler's default)
+  code 4  6-TICK   ticks=6   6 ticks
+  code 5  5-TICK   ticks=5   5 ticks
+  code 7  7-TICK   ticks=7   7 ticks
+  code 8  8-TICK   ticks=8   8 ticks
+  code 10 12-TICK  ticks=12  12 ticks
+  code 12 10-TICK  ticks=10  10 ticks
+  code 13 9-TICK   ticks=9   9 ticks
+  code 14 14-TICK  ticks=14  14 ticks
+  code 15 11-TICK  ticks=11  11 ticks (also named GLOBAL-TICK)
+
+field REF-CNTL 116 1
+  kind enum
+  means whether a memory refresh may follow this cycle
+  cite S-UWDEFS:0xb502
+  code 0 REFRESH-ALLOWED     refresh may follow
+  code 1 NO-REFRESH-ALLOWED  no refresh after this cycle
+
+field SYNC-CNTL 117 1
+  kind enum
+  means force synchronization with the Nexus clock
+  cite S-UWDEFS:0xb78f
+  code 0 DO-NOT-FORCE-SYNC  no
+  code 1 FORCE-SYNC         yes
+
+field WCS-SP-3 118 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbc0a
+
+field WCS-SP-4 119 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbc98
+
+field PERF-MON 120 3
+  kind enum
+  means performance-monitor mode
+  cite S-UWDEFS:0xadfe
+  code 0 NIL                       none (the default)
+  code 1 STICKY-COUNT-REAL-TIME    uses=pm  count real time (sticky)
+  code 2 INCREMENT-COUNTER         uses=pm  count this microcycle
+  code 3 STICKY-INCREMENT-COUNTER  uses=pm  count microcycles (sticky)
+  code 4 COUNT-PAGE-FAULTS         uses=pm  count a page fault
+  code 5 STICKY-COUNT-PAGE-FAULTS  uses=pm  count page faults (sticky)
+  code 6 STICKY-COUNT-REFRESH      uses=pm  count refreshes (sticky)
+  code 7 CLEAR-STICKY-MODE         uses=pm  leave the sticky mode
+
+field WCS-SP-5 123 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbd26
+
+field WCS-SP-6 124 1
+  kind spare
+  means a spare of the board, set by one macro. On the July 1987 board the bit reaches only the control-store parity tree [SEQSCH]. The min-mic expander of ALU-SIMP sets it, with a 20-bit literal, on an ALU constant from 64000 to 65534, the range of scratch-memory addresses below 65535 (64000 is the base of the system's scratch area). In the 6.1.04 image that is 25 words, all with the constant 0xFF00. What reads the bit is unknown [S-MINMIC]
+  cite S-UWDEFS:0xbdb4 S-MINMIC:0x5c90 SEQSCH:sheet27 SEQSCH:sheet28
+
+field WCS-SP-7 125 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbe42
+
+field WCS-SP-8 126 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbed0
+
+field WCS-SP-9 127 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbf5e
+
+# ---------------------------------------------------------------------
+# The cycle bundle: what each sequencer drives toward the array side and
+# the cost model for one word, per section. MADDR, chip select, the odd
+# flip-flop and NEW PAGE come from the sequencer's datapath, which
+# computes them for its own next state; INSTR, the FPU instruction and
+# the strobes are formed from the word's fields and its Y bus; the marks
+# say which values rest on a contested reading of the word and which
+# readings the sequencer's execution of it rests on.
+
+member cycle maddr 20 view cite=SEQSCH:sheet29,S-UWDEFS:0x7d15 the twenty MADDR lines in effect for this bundle's access, after the issuing word's own load, the address placed on them as the memory-size code selects
+member cycle fp_instr 24 formed=LIT-VERT,LIT,FPARG-INSTR view=ybus@FPARG-INSTR cite=SEQSCH:sheet32,S-UWDEFS:0xa9f7,0x2c05 the FPU instruction bus in formats 4 and 5: LIT<23:0>, XORed with the Y bus under FPARG-INSTR; 0 in other formats
+member cycle instr 16 formed=FLAG,ALU-SF,PMODE,ARG-INSTR,CM-OP-SF view=ybus@ARG-INSTR,odd@CM-OP-SF cite=SEQSCH:sheet31,S-UWDEFS:0x8677 INSTR<15:0> after the ARG-INSTR merge, bit 15 from the odd flip-flop in ROUTE
+member cycle cm_op 3 field=CM-OP-SF cite=SEQSCH:sheet32,S-UWDEFS:0x9368 the CM opcode
+member cycle we_cntl 2 field=WE-CNTL cite=SEQSCH:sheet29 the write-enable control
+member cycle enc_a 4 field=ENC-FLD-A cite=S-UWDEFS:0x9ed3 encoded control field A
+member cycle enc_b 3 field=ENC-FLD-B cite=S-UWDEFS:0xa450 encoded control field B
+member cycle cube_cntl 3 field=CUBE-CNTL-SF cite=SEQSCH:sheet29,S-UWDEFS:0xad7 the cube send and latch controls, NOP where the format has no cube field
+member cycle io_cntl 3 field=IO-CNTL-SF cite=S-UWDEFS:0x2422,0xad7 the I/O board controls, NOP where the format has no I/O field
+member cycle io_select 10 view cite=SEQSCH:sheet33 the I/O select register's bits 9:0 in effect for this bundle, after the issuing word's own load: the backplane mask in bits 9:2, bit k + 1 for backplane k, and the I/O board number in bits 1:0; read by the I/O system alone
+member cycle sprint_op 3 field=SPRINT-OP-SF cite=SEQSCH:sheet32,S-UWDEFS:0x94ae the SPRINT opcode
+member cycle odd 1 view cite=SEQSCH:sheet29,SEQSCH:sheet31 the odd flip-flop as it stands during the issuing word
+member cycle fp_ld_stat 1 formed=LIT-VERT cite=S-UWDEFS:0x2c05 LD STAT: the static FP field is valid
+member cycle fp_dynamic 1 formed=LIT-VERT cite=S-UWDEFS:0x2c05 STALL negated: the dynamic FP instruction is valid
+member select chip_select 13 view cite=SEQSCH:sheet36 the chip-select register in effect for this bundle, after the issuing word's own load; read by selected_chip() alone
+member recorder provenance 5 formed=LIT-VERT,ALU-SF view=loads bits=MADDR,CHIP-SELECT,ODD,ALU-BYTE,IO-SELECT cite=SEQSCH:sheet29,SEQSCH:sheet31,SEQSCH:sheet33,S-UWDEFS:0x8677,0x2c05 the values that may rest on a contested reading of the issuing word: MADDR, chip select, the odd flip-flop and the I/O select the word loads, and INSTR<11:4> taken from a nonzero ALU byte in LIT-32 or FP-NULL; not a hardware value: read by the inference recorders alone
+member recorder inferred 3 formed=LIT-VERT,PMODE,ARG-INSTR,CM-OP-SF,SPRINT-OP-SF,STATIC-FPARG-INSTR view=ybus@ARG-INSTR,odd@CM-OP-SF,bound_error@CM-OP-SF+SPRINT-OP-SF bits=INSTR-ROUTE-ODD,STATIC-FPARG-ABSENT,OPCODE-IGNORES-BOUND-ERROR cite=SEQSCH:sheet31,SEQSCH:sheet32,S-UWDEFS:0x8677,0x2c05,0xba1a the inferences whose use the issuing word itself implies, as formation finds them from the word's fields and the view, one bit each, named as the inference registry names them; not a hardware value: read by the inference recorders alone
+member recorder seq_marks 32 view bits=SEQ-START-AT-ZERO,SEQ-BRANCH-TIMING,SEQ-ALU-SHIFT-ENDS,SEQ-ALU-LOGIC-CARRY,SEQ-IFIFO-MODEL,SEQ-OFIFO-MODEL,SEQ-FIFO-LINES,SEQ-TRAP-MODEL,SEQ-COMPOSITE-ERROR,SEQ-BOUNDS-MODEL,SEQ-MADDR-LINE-18,SEQ-NEW-PAGE-ROWS,SEQ-TIME-SHARE-FROM-Y,SEQ-DBUS-LAYOUTS,SEQ-SCRATCH-MODEL,SEQ-GLOBAL-PATH,SEQ-STACK-MODEL,SEQ-BREAKPOINT-HOLD,SEQ-CM-ERROR-HALVES,SEQ-RDATA-PARITY,SEQ-PM-MODEL,SEQ-SPARE-BITS,PAGE-MODE-SAME-WORD,NEXT-ADDRESS-EVERY-FORMAT,COUNT-EVERY-FORMAT,NEXUS-SIGNAL-PATH,NEXUS-ERROR-COMBINE,HALTED-SECTION-UNCLOCKED,SEQ-DIAGNOSTIC-MODE,IO-READY-ALWAYS cite=SEQSCH the readings the sequencer's execution of the issuing word rests on, one bit each, named as the inference registry names them (design-sequencer.md 6.13); not a hardware value: read by the inference recorders alone
+member timing clk_cntl 4 field=CLK-CNTL cite=SEQSCH:sheet20,SEQSCH:sheet27 CLK-CNTL: the length of the cycle in which the array executes this bundle
+member timing ref_cntl 1 field=REF-CNTL cite=S-UWDEFS:0xb502 REF-CNTL: no refresh may follow
+member timing sync_cntl 1 field=SYNC-CNTL cite=S-UWDEFS:0xb78f SYNC-CNTL: synchronize with the Nexus clock
+member timing new_page 1 view cite=SEQSCH:sheet29,S-UWDEFS:0x9ed3 NEW PAGE: the issuing word's MADDR load opens a row, from the row lines and the page mode in effect (design-sequencer.md 6.7)
+
+# ---------------------------------------------------------------------
+# The assembler's cycle-length rule (compute-length-of-cycle)
+#
+# Inputs: the CM opcode (OP bits 2:0) and SPRINT opcode (OP bits 5:3), and
+# the field values i0 = INSTR-0, i2 = INSTR-2, i10 = INSTR-10 and
+# ai = ARG-INSTR. The write-enable field is passed in but ignored. Rows are
+# tried in order and the first match applies. A RESULT is a CLK-CNTL code,
+# a param, max(PARAM,PARAM) (all four params are 7, so these are code 7),
+# or none: the rule gives no length for that combination. The function's
+# third result says whether refresh is inhibited; refresh-inhibit records
+# that rule. An explicit CLK-CNTL in the source replaces the computed code,
+# shorter or longer (the CMIOC loops store with 4 and 6 ticks).
+
+param FAST-CM-STORE 7 cite=S-CLC:0x1e8
+param FAST-SPRINT-STORE 7 cite=S-CLC:0x24e
+param FAST-CM-RUG 7 cite=S-CLC:0x2a9
+param FAST-SPRINT-RUG 7 cite=S-CLC:0x2fe
+refresh-inhibit cm=3,4,6 sprint=4,5 cite=S-CLC:0x357,0x3bd
+cycle-rule cite=S-CLC:0x426
+
+# NOP, LOADA, LOADB, LOADI
+cycle 0,1,2,5 0,2,3,6,7 -> 0
+cycle 0,1,2,5 1 ai=1 -> FAST-SPRINT-STORE
+cycle 0,1,2,5 1 i10=1 -> FAST-SPRINT-STORE
+cycle 0,1,2,5 1 -> 0
+cycle 0,1,2,5 4 -> FAST-SPRINT-RUG
+cycle 0,1,2,5 5 -> 8
+# STORE
+cycle 3 0,2,3 -> FAST-CM-STORE
+cycle 3 1 i10=1 -> none
+cycle 3 1 -> max(FAST-CM-STORE,FAST-SPRINT-STORE)
+cycle 3 4 i0=1 -> none
+cycle 3 4 -> max(FAST-CM-STORE,FAST-SPRINT-RUG)
+cycle 3 5 i10=1 -> none
+cycle 3 5 -> 8
+cycle 3 6,7 -> 8
+# READ: 14 ticks, without a SPRINT operation
+cycle 4 0 -> 14
+cycle 4 1,2,3,4,5,6,7 -> none
+# ROUTE: 9 ticks (code 13) with SPRINT NOP, LBL or LBH
+cycle 6 0,2,3 -> 13
+cycle 6 1,4,5,6,7 -> none
+# RUG. Below, "i0=0" and "i2=1" rows are the two halves of the
+# function's test (INSTR-0 = 0 or INSTR-2 = 1).
+cycle 7 0,2,3 ai=0 i0=0 -> 0
+cycle 7 0,2,3 ai=0 i2=1 -> 0
+cycle 7 0,2,3 -> FAST-CM-RUG
+cycle 7 1 i10=1 i0=0 -> max(FAST-CM-RUG,FAST-SPRINT-STORE)
+cycle 7 1 i10=1 i2=1 -> max(FAST-CM-RUG,FAST-SPRINT-STORE)
+cycle 7 1 i10=1 -> none
+cycle 7 1 ai=0 i0=0 -> 0
+cycle 7 1 ai=0 i2=1 -> 0
+cycle 7 1 ai=0 -> max(FAST-CM-RUG,FAST-SPRINT-STORE)
+cycle 7 1 i0=0 -> max(FAST-CM-RUG,FAST-SPRINT-STORE)
+cycle 7 1 i2=1 -> max(FAST-CM-RUG,FAST-SPRINT-STORE)
+cycle 7 1 -> none
+cycle 7 4 i0=0 -> max(FAST-CM-RUG,FAST-SPRINT-RUG)
+cycle 7 4 i2=1 -> max(FAST-CM-RUG,FAST-SPRINT-RUG)
+cycle 7 4 -> none
+cycle 7 5 i10=1 i0=1 i2=0 -> none
+cycle 7 5 -> 8
+cycle 7 6,7 ai=0 i0=0 -> 0
+cycle 7 6,7 ai=0 i2=1 -> 0
+cycle 7 6,7 -> 8

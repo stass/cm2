@@ -1,0 +1,563 @@
+<p class="lede">Few people programmed the CM-2 in Paris. Most wrote in one of three
+languages that Thinking Machines built on familiar ones:
+<span data-forward>*Lisp on Common Lisp, C* on C, and CM Fortran on
+Fortran</span>. This chapter shows what a
+program looked like in each, and how the compilers turned it into work for
+the machine: first through Paris and the one-bit processors, later by
+treating each node&rsquo;s floating-point unit as the processor, and, for
+one common kind of calculation, by a compiler that planned the
+floating-point unit&rsquo;s every register access.</p>
+
+<h2 id="serial-code-parallel-data">Serial code, parallel data</h2>
+
+<p>A data parallel program reads much like an ordinary one. It is still a
+single list of instructions with ordinary loops and decisions; what is new
+is that some of its operations act on many data items at once
+<ref>TS90 p. 31</ref>. The 1990 Technical Summary puts the idea in one
+example: the statement <code>A = B + C</code> adds two numbers when
+<code>A</code>, <code>B</code> and <code>C</code> are numbers, and thousands
+of pairs when they are arrays, with every element in the memory of a
+different processor. A compiler looks at the declarations to decide which
+it is, just as it already looks at them to choose between an integer and a
+floating-point addition <ref>TS90 p. 32</ref>. When there are more elements
+than processors, virtual processors keep the picture intact
+<ref>TS90 p. 32</ref>.</p>
+
+<p>The languages share a few habits, which the Technical Summary lists
+<ref>TS90 pp. 32-33</ref>:</p>
+
+<ul>
+<li><strong>Large, uniform data.</strong> Arrays and similar structures,
+whose elements can all be worked on at once, are spread one element per
+processor. Choosing them well is, in the summary&rsquo;s view, the most
+important part of writing a data parallel program.</li>
+<li><strong>Scalar data stays on the front end.</strong> A value that is
+not parallel, such as a constant or a loop counter, lives in the front
+end&rsquo;s memory. When it meets parallel data, as in adding a constant to
+every element of an array, it is sent to all processors at once.</li>
+<li><strong>Combining goes the other way.</strong> An operation that turns
+parallel data into one value, such as the sum of an array, is a reduction,
+done in a few steps by organising the processors as a tree
+(<a data-chapter="scans"></a>).</li>
+<li><strong>Conditions select processors.</strong> An &ldquo;if&rdquo; on
+parallel data does not branch. It tests the condition in every element and
+then lets only the processors where it held take part, the job the
+context flag does in the hardware (<a data-chapter="one-bit-processor"></a>).</li>
+</ul>
+
+<p>The languages of 1990 each add parallel data to a familiar serial
+language <ref>TS90 pp. 25, 31</ref>:</p>
+
+<ul>
+<li><dfn data-term="star-lisp" data-gloss="Thinking Machines' data parallel extension of Common Lisp, adding a parallel data type and parallel versions of the usual Lisp operations.">*Lisp</dfn>
+(said &ldquo;star Lisp&rdquo;) extends Common Lisp;</li>
+<li><dfn data-term="c-star" data-gloss="Thinking Machines' data parallel extension of ANSI C, adding parallel data laid out in named grids and statements that choose which positions of a grid take part.">C*</dfn>
+(said &ldquo;see star&rdquo;) extends C;</li>
+<li><dfn data-term="cm-fortran" data-gloss="Thinking Machines' Fortran for the Connection Machine: Fortran 77 with the array features of Fortran 90 and a few additions, in which operations on whole arrays run in parallel on the CM.">CM Fortran</dfn>
+is Fortran 77 with the array features of Fortran 90.</li>
+</ul>
+
+<p>CM Fortran and C* were the usual choices for numerical work; *Lisp was mostly used for
+artificial intelligence and other work on symbols, though it handled
+numbers well too <ref>TS90 p. 31</ref>. Each is a superset of its serial
+parent, and a program in any of them can also call Paris directly and use the libraries of
+<a data-chapter="libraries"></a> <ref>TS90 p. 25</ref>. To show the
+differences, this chapter writes the same small job in each language:
+a grid of temperatures and a step that raises the cool ones, followed by
+a look at the result.
+The three examples are our own. <span class="synthetic">Synthetic
+example</span></p>
+
+<h2 id="star-lisp">*Lisp and parallel variables</h2>
+
+<p>*Lisp is Common Lisp with additions for the Connection Machine. Every Common
+Lisp program is also a *Lisp program, and ordinary Lisp code, running on
+the front end, mixes freely with operations that run on the CM. Calling a
+*Lisp operation makes every active processor carry it out at once. The
+Common Lisp compiler, extended to recognise the new operations, compiles
+it, so the usual editors and debuggers still work <ref>TS90 p. 49</ref>.</p>
+
+<p>The addition at the heart of *Lisp is one new kind of data. Ordinary
+Lisp data lives in the front end&rsquo;s memory. A
+<dfn data-term="parallel-variable" data-gloss="A variable with a separate value in every processor, stored in the CM's memory; *Lisp calls it a pvar, and in C* it has a shape as well as a type.">parallel variable</dfn>,
+called a pvar in *Lisp, is a single variable with a value of its own in
+every processor of the CM, stored in the CM&rsquo;s memory. An operation on
+a pvar happens in all active processors at once, each on its own value
+<ref>TS90 p. 50</ref>. There are pvars of eight basic kinds: booleans,
+integers, floating-point and complex numbers, characters, arrays,
+structures, and references to data on the front end
+<ref>TS90 p. 50</ref>.</p>
+
+<p>*Lisp names its parallel operations after the Common Lisp ones, with
+two exclamation marks added at the end or a star added in front: the
+marks are meant to look like the mathematical sign for
+&ldquo;parallel&rdquo;. So <code>+!!</code> adds two pvars, and the Lisp
+<code>if</code> becomes <code>if!!</code> and <code>*if</code>
+<ref>TS90 p. 53</ref>. The function <code>!!</code> on its own turns an
+ordinary value into a pvar holding that value everywhere, and
+<code>*defvar</code> creates a pvar that lasts until the program removes it
+<ref>TS90 p. 50</ref>. Processors are chosen with <code>*when</code>: its
+test decides which processors carry out the body, not whether the body
+runs <ref>TS90 p. 54</ref>. Our temperature job in *Lisp:</p>
+
+<pre>(*defvar heat 0.0)                  ; one value in every processor
+(*when (&lt;!! heat (!! 10.0))         ; only where heat is below 10
+  (*set heat (+!! heat (!! 1.5))))  ; raise it by 1.5
+(pref heat 10)                      ; the value in processor 10</pre>
+
+<p>The pvars live in a set of virtual processors with a grid shape of its
+own, a geometry of up to 31 axes; *Lisp calls the combination of a
+geometry and its pvars a VP set, and starts every session with a default
+one, so a small program need not mention it <ref>TS90 p. 51</ref>. Each
+processor has a send address and a position in the grid, and *Lisp can
+read or write the value of a pvar in one chosen processor
+<ref>TS90 p. 52</ref>. For communication it has a pair of operations for
+each network: <code>news!!</code> fetches a value from the processor a
+fixed distance away across the grid, and <code>*news</code> sends one;
+<code>pref!!</code> fetches from any processor through the router, and
+<code>*pset</code> sends, with a choice of how values that collide at the
+same processor are combined <ref>TS90 p. 55</ref>. <code>scan!!</code>
+computes running totals and their relatives <ref>TS90 p. 56</ref>.</p>
+
+<p>*Lisp stays close to the machine. The User&rsquo;s Guide says that most
+of it corresponds directly to Paris instructions, so its speed is easy to
+predict, and that a programmer can compile *Lisp code and read the Paris
+calls the compiler made <ref>UG61 pp. 82, 158</ref>. The 1987 Technical
+Summary also lists CM-Lisp, a higher-level Lisp dialect for the machine
+<ref>TS87 p. 8</ref>; the 1990 edition no longer mentions it
+<ref>TS90 p. 31</ref>.</p>
+
+<h2 id="c-star">C* and shapes</h2>
+
+<p>C* is ANSI C with a small set of additions <ref>TS90 p. 43</ref>. Its central
+idea is a layout for parallel data: a grid with a given number of axes and
+a given number of positions along each, every position standing for one
+processor or virtual processor. C* calls such a layout a shape, and
+declares it by writing the sizes in square brackets in front of the name
+<ref>TS90 p. 43</ref>. Because &ldquo;shape&rdquo; is also an everyday
+word, this book calls it a
+<dfn data-term="shape" data-gloss="In C*, a named grid of positions, each standing for one processor or virtual processor, with a given number of axes and length along each; parallel variables are declared to have a shape.">C* shape</dfn>.
+A C* shape may be fixed when the program is compiled or chosen while it
+runs <ref>TS90 pp. 43-44</ref>.</p>
+
+<p>A parallel variable in C* has an ordinary C type and a C* shape, written
+after a colon: <code>int:grid</code> is an integer with a value in every
+position of <code>grid</code>. There are parallel arrays and structures
+too, and pointers to C* shapes and parallel variables
+<ref>TS90 p. 44</ref>. The ordinary C operators work on parallel variables:
+<code>p3 = p2 + p1</code> adds in every position at once, and a scalar
+mixed in is first copied to every position <ref>TS90 p. 45</ref>.</p>
+
+<p>Two new statements choose where operations happen. <code>with</code>
+makes a C* shape current, and parallel operations work on the current one.
+<code>where</code> narrows the positions that take part, the active ones,
+to those where a condition holds; C* calls this setting the context.
+Ordinary serial code always runs, whatever the context
+<ref>TS90 p. 45</ref>. A <code>where</code> can be nested in another, an
+<code>else</code> after it switches to the positions it left out, and
+<code>everywhere</code> makes every position active again; the context
+never changes the flow of control, so the usual <code>if</code> and
+<code>while</code> still steer the program <ref>TS90 p. 46</ref>. A unary
+<code>+=</code> in front of a parallel variable adds up its values in all
+active positions and gives an ordinary number <ref>TS90 p. 48</ref>. Our
+job in C*:</p>
+
+<pre>shape [128][128]grid;          /* a 128 x 128 grid of positions */
+float:grid heat;               /* one temperature per position  */
+float total;                   /* an ordinary C variable        */
+
+with (grid) {
+    heat = 0.0;                /* 0.0 is copied to every position */
+    where (heat &lt; 10.0)
+        heat = heat + 1.5;     /* only the cool positions */
+    total = (+= heat);         /* sum over the whole grid */
+}</pre>
+
+<p>C* adds a few smaller things: a one-bit type, <code>bool</code>, which
+saves memory because the CM can allocate memory a bit at a time; the
+operators <code>&lt;?</code> and <code>&gt;?</code> for the smaller and
+larger of two values; and functions with the same name for scalar and
+parallel arguments, the compiler picking the right one
+<ref>TS90 p. 46</ref>.</p>
+
+<p>Communication is written with a left index, square brackets placed in
+front of a parallel variable. The function <code>pcoord</code> gives each
+position its own coordinate along an axis, and inside a left index a
+period stands for it, so <code>[. + 1][.]dest = heat;</code> sends every
+value one position along axis 0. That is grid communication
+<ref>TS90 p. 47</ref>. If the index is itself a parallel variable, any
+pattern is possible: with the index on the right of the assignment
+(<code>dest = [index]heat;</code>) each position fetches a value, a
+&ldquo;get&rdquo;, and with it on the left each position sends one, a
+&ldquo;send&rdquo;. Sends are about twice as fast as gets
+<ref>TS90 p. 48</ref>. A library adds scans, spreads and ranking
+<ref>TS90 p. 48</ref>.</p>
+
+<p>The C* of 1990 is not the language the 1987 Technical Summary
+describes. That earlier C* organised processors by &ldquo;domains&rdquo;,
+structure types that describe what a processor&rsquo;s memory holds, and
+marked data as scalar or parallel with two new keywords
+<ref>TS87 pp. 40-41</ref>. This chapter follows the 1990 description.</p>
+
+<h2 id="cm-fortran">CM Fortran and whole arrays</h2>
+
+<p>CM Fortran needed almost no new syntax. It is Fortran 77 with the array features of
+the then-draft Fortran 90 standard, plus a few additions such as the
+<code>FORALL</code> statement <ref>TS90 p. 35</ref>. Fortran 90 lets a
+program name a whole array as one object: <code>A = A + 1</code> adds one
+to every element, where Fortran 77 needs a <code>DO</code> loop over the
+elements <ref>TS90 p. 35</ref>.</p>
+
+<p>That distinction decides where an array lives. An array that the
+program only ever uses element by element stays on the front end; an array
+used as a whole object is stored in CM memory, one element per processor,
+and worked on in parallel. In the summary&rsquo;s words, the front end
+runs the Fortran 77 part of a program and the CM runs the Fortran 90 array
+part <ref>TS90 p. 36</ref>. The compiler makes this choice from the way an
+array is used, and the programmer can override it with directives written
+as comments <ref>TS90 p. 32</ref>.</p>
+
+<p>Parts of arrays are named with triplet subscripts, written like the
+control of a <code>DO</code> loop: <code>B(1:2,:)</code> is the first two
+rows of <code>B</code> <ref>TS90 p. 36</ref>. Operations on whole arrays
+and on such sections run element by element; a <code>WHERE</code>
+statement makes an assignment apply only where a mask is true;
+<code>FORALL</code> assigns by position, as in building a matrix from its
+indices <ref>TS90 pp. 37-38</ref>. The intrinsic functions do the rest:
+<code>CSHIFT</code> shifts an array circularly along one axis,
+<code>EOSHIFT</code> shifts it with ends falling off
+<ref>TS90 p. 39</ref>, <code>SUM</code> and <code>MAXVAL</code> reduce an
+array to one value <ref>TS90 p. 40</ref>, and a vector of indices used as
+a subscript picks elements in any order <ref>TS90 p. 39</ref>. Our job in
+CM Fortran, with one more line that sets each element to the average of
+its four neighbours:</p>
+
+<pre>      REAL, ARRAY(128,128) :: HEAT, NEXT
+      HEAT = 0.0
+      WHERE (HEAT .LT. 10.0) HEAT = HEAT + 1.5
+      NEXT = 0.25 * ( CSHIFT(HEAT,1,-1) + CSHIFT(HEAT,1,1)
+     &amp;              + CSHIFT(HEAT,2,-1) + CSHIFT(HEAT,2,1) )
+      TOTAL = SUM(HEAT)</pre>
+
+<p>The <code>NEXT</code> line computes each new value from a fixed pattern
+of neighbours. Such a pattern is called a stencil, and solving equations
+on a grid needs stencil computations over and over. The Technical Summary
+says that CM Fortran programs could call library routines written for
+the common patterns, each moving the neighbours&rsquo; values and doing
+the arithmetic together. Its example is the routine for the pattern of a
+point and its four neighbours in two dimensions, which does four
+additions and five multiplications for each point and beats the same
+work coded by hand <ref>TS90 p. 39</ref>. The last section of this
+chapter describes a compiler that made such lines fast without a
+library.</p>
+
+<h2 id="through-paris">The first compilers: everything through Paris</h2>
+
+<p>How did a line of C* or CM Fortran become work for the machine? In 1987
+Thinking Machines described Paris as the target language of its compilers
+<ref>TS87 p. 8</ref>, and in 1991 the User&rsquo;s Guide still said that
+the compilers for all its languages but one generate direct calls to Paris
+<ref>UG61 p. 82</ref>. The exception was a newer compiler for CM Fortran,
+described in the next section. The rest of a program, its serial part,
+became ordinary machine code for the front end <ref>TS90 p. 25</ref>. The
+C* compiler, for instance, worked together with the front end&rsquo;s
+ordinary C compiler <ref>UG61 p. 84</ref>.</p>
+
+<p>A compiler of this kind keeps parallel values in Paris fields, which hold
+their numbers fieldwise <ref>TGF p. 3; P818 col. 11</ref>, and turns a statement
+into a short series of Paris calls. Each call then travels the path of
+<a data-chapter="big-idea"></a>, from the library through the FEBI to the
+sequencer and down to the processors.</p>
+
+<p class="unknown">Which Paris calls the real compilers made for a given
+statement is not recorded in the sources this book uses; the User&rsquo;s
+Guide only says that a *Lisp programmer could look at them
+<ref>UG61 p. 158</ref>. <a data-chapter="example"></a> follows one
+statement down through calls of our own choosing.</p>
+
+<p>For arithmetic on fractions this route has a cost, which a patent on
+the later compiler sets out <ref>P818 cols. 2, 11-12</ref>:</p>
+
+<ul>
+<li><strong>Every operation goes from memory to memory.</strong> A Paris
+floating-point operation moves its operands from memory through a
+transposer into the floating-point unit, and its result all the way back
+to memory, before the next operation begins. No value can stay in the
+floating-point unit&rsquo;s registers from one Paris call to the next. The
+patent traces this to the CM-1, which had no such registers, and puts the
+resulting limit at about 1.5 to 2.5 billion floating-point operations a
+second on a full CM-2.</li>
+<li><strong>Work comes in batches of 32.</strong> The transposer turns 32
+numbers sideways at a time (<a data-chapter="sprint"></a>), so Paris works
+on groups of 32 values, and an array needs at least one element per
+one-bit processor, 64K on a full machine, before every floating-point unit
+has work at all.</li>
+<li><strong>The loop is hidden.</strong> The loop over each
+processor&rsquo;s elements runs inside the Paris routine, where the
+compiler cannot see it, so two neighbouring statements can never share one
+pass over the data.</li>
+</ul>
+
+<p>Adding three arrays into a fourth shows the waste: Paris operations
+take at most two inputs, so the compiler must create a whole temporary
+array in memory for the partial sum <ref>P818 col. 13</ref>. And because
+every operation streams its operands through memory, double precision,
+whose numbers take two memory cycles each, ran about twice as slowly as
+single precision <ref>P818 col. 12</ref>.</p>
+
+<h2 id="slicewise-model">Each node as one processor: the slicewise compiler</h2>
+
+<p>The answer was to stop treating the CM-2 as 64K one-bit processors. The
+User&rsquo;s Guide of 1991 describes a slicewise version of the CM Fortran
+compiler, tuned for machines with the 64-bit floating-point unit
+<ref>UG61 p. 82</ref>, and the patent describes its design
+<ref>P818 cols. 4, 6-8</ref>. In that view each node, its floating-point
+unit with the memory of its 32 processors, is a single processor. A full
+machine then has 2,048 processors, each with 4 megabytes of memory instead
+of 128 kilobytes, and every number is stored slicewise, one whole 32-bit
+number per slice (<a data-chapter="sprint"></a>), so it reaches the
+floating-point unit in one memory cycle with nothing to transpose. The
+one-bit processors are not used at all <ref>P818 cols. 7-8, 11</ref>.</p>
+
+<p>The designers argued that this wasted little. Not counting memory, a
+node&rsquo;s chips have about 145,000 gates, of which 40 per cent are in the
+floating-point unit and 5 per cent in the one-bit processors; giving up
+the 5 per cent let the 40 per cent work far harder <ref>P818 col. 8</ref>.
+The floating-point unit, they noted, is also a complete arithmetic unit for
+integers and logic, which is why the patent calls it a data processor
+<ref>P818 col. 7</ref>.</p>
+
+<p>To the compiler, each of the 2,048 processors is a small vector
+processor: it has seven vector registers of four numbers each, made from
+the floating-point unit&rsquo;s 32 registers, and four scalar registers
+<ref>P818 col. 8; TGF p. 3</ref>. The sequencer drives all of them at
+once, with registers that point into memory and step through it by fixed
+strides, a loop counter, and memory for the compiled program
+<ref>P818 cols. 8-9</ref>. The vector length of four is a compromise. Every
+floating-point instruction takes two cycles to deliver, one for the
+operation and one for the registers, the static and dynamic instruction
+parts of <a data-chapter="weitek"></a>; a vector instruction sends the
+operation once and the register part once per element, so it delivers
+nearly one instruction per cycle. Longer vectors would waste less on
+delivery but leave fewer registers <ref>P818 col. 8; TGF p. 4</ref>. The
+patent gives 14 billion operations a second as the best this design can
+reach and 28 billion as the hardware&rsquo;s peak
+<ref>P818 col. 8</ref>; the authors of a 1991 paper on another compiler report that
+programs routinely ran at about 4 billion <ref>TGF p. 3</ref>.</p>
+
+<p>The gain comes from the registers (<a data-fig="fieldwise-vs-slicewise"></a>).
+The patent&rsquo;s example is two statements, <code>A = B + C</code>
+followed by <code>B = B * D</code>. Compiled for the slicewise machine, the
+loop loads <code>B</code> once, adds <code>C</code> to it as
+<code>C</code> arrives, stores <code>A</code>, then multiplies the
+<code>B</code> still in its register by <code>D</code> and stores the
+result. Through Paris, each statement is a separate call that loads its
+own operands, so <code>B</code> is loaded twice <ref>P818 col. 12</ref>.
+Overall the new compiler made the benchmark programs two to three times
+faster <ref>P818 col. 6</ref>.</p>
+
+<figure data-fig="fieldwise-vs-slicewise" data-svg="fieldwise-vs-slicewise.svg"
+ data-alt="Two rows of steps for the same two statements, A = B + C and then B = B times D. Top row, through Paris and fieldwise data: load B, load C, add, store A, then load B again, load D, multiply, store B; eight steps, every value passing through a transposer in groups of 32. Bottom row, slicewise: load B, load C while adding, store A, load D while multiplying by the B still in a register, store B; five steps, values going straight between memory and the floating-point registers in groups of four.">
+<figcaption>The same two statements compiled through Paris (top) and for
+the slicewise machine (bottom). Through Paris every operation starts and
+ends in memory; the slicewise code keeps <code>B</code> in a register
+between the two statements and overlaps loads with arithmetic
+<ref>P818 col. 12</ref>.</figcaption>
+</figure>
+
+<p>The compiler does not produce Paris calls. It splits each routine into
+code for the front end, in SPARC or VAX machine language, and code for the
+nodes in a new language
+<ref>P818 cols. 4, 17</ref>. That language is
+<dfn data-term="peac" data-gloss="Processing Element Assembly Code: the load-and-store vector assembly language that the slicewise CM Fortran compiler produces for the nodes; it is translated into calls to CMIS microcode.">PEAC</dfn>,
+Processing Element Assembly Code: a simple language of loads, stores and
+arithmetic, with vector instructions, one way of addressing memory and
+about fifty operations <ref>P818 col. 9</ref>. One PEAC line can pair a
+calculation with a load or store, to be overlapped as the hardware
+allows <ref>P818 col. 9</ref>. The designers worked backwards to it: they
+first wrote the best microcode they could by hand for a set of benchmark
+programs, then defined an assembly language that could be translated into
+microcode almost as good, and only then wrote the compiler
+<ref>P818 col. 4</ref>.</p>
+
+<p>The PEAC assembler is a table-driven translator that turns PEAC into
+calls to CMIS. It hides awkward details, such as the fact that an
+operation code set for the floating-point unit takes effect only some
+cycles later <ref>P818 col. 24</ref>. A run-time library does what the
+compiler leaves out: it lays out arrays, does all communication between
+nodes and starts the compiled blocks. Because the layout is chosen when
+the program runs, the same compiled program runs on a machine of any size
+<ref>P818 cols. 5, 10, 24</ref>. The first time a compiled block is called,
+the library loads the CMIS code the assembler made for it into the
+sequencer&rsquo;s memory and runs it; when that memory is full, it
+may overwrite the code of the block used longest ago
+<ref>P818 col. 24</ref>.</p>
+
+<p class="inference">The code loaded into the sequencer is probably an IMP
+made of CMIS calls, held in scratch RAM. The patent speaks only of
+&ldquo;CMIS microcode&rdquo; in &ldquo;sequencer memory&rdquo;
+<ref>P818 col. 24</ref>, without saying which of the sequencer&rsquo;s
+memories it means. But CMIS is a set of macroinstructions built on the
+IMP mechanism <ref>CMIS pp. 1, 7</ref>. In the microcode of the 1992
+system software no CMIS routine has a <a data-term="dispatch-code">dispatch code</a>, so the front
+end can reach one only as a step of an IMP that it has loaded and runs
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>
+(<a data-manual="14.1"></a>). And the 1992 release notes say that the
+Fortran run-time system downloads and runs IMPs by the same means as
+Paris, in describing a test of the scratch RAM, which they call IMP
+memory <ref>RN611 p. 30</ref>.</p>
+
+<p>One more detail shows the different view of the machine. A
+<code>WHERE</code> statement is not compiled into context flags at all.
+The compiler computes the new values everywhere and merges old and new
+with logical operations under the mask, because on the CM-2 running every
+element is faster than switching elements off <ref>P818 col. 20</ref>.</p>
+
+<h2 id="convolution">Stencils at ten gigaflops</h2>
+
+<p>The <code>NEXT</code> line of our CM Fortran example is a stencil
+computation, and such computations fill programs that solve equations on
+grids <ref>TGF pp. 1-2</ref>. A 1991 paper by Bromley, Heller, McNerney and
+Steele describes a compiler made only for them
+<ref>TGF p. 1</ref>, which this book calls the
+<dfn data-term="convolution-compiler" data-gloss="A specialised part of the CM Fortran compiler, described in 1991, that recognises stencil assignments and runs them under fixed hand-written microcode with register patterns chosen by the compiler, reaching more than ten billion floating-point operations a second.">convolution compiler</dfn>,
+after the paper&rsquo;s title. It accepts one form of statement: an array
+assigned a sum of terms, each term a coefficient array times a shifted
+copy of one data array, the shifts written with <code>CSHIFT</code> or
+<code>EOSHIFT</code> <ref>TGF p. 2</ref>
+(<a data-fig="tgf-stencil"></a>).</p>
+
+<figure data-fig="tgf-stencil" data-crop="TGF" data-page="2"
+ data-box="0.20 0.33 0.36 0.432" data-dpi="300"
+ data-alt="A small square grid from the paper. Several squares are marked with a dot, each a position being computed; around each dot the squares above, below, left and right of it are shaded as the values it uses. For a dot in the corner, the shaded neighbours that fall off the grid appear on the opposite edges.">
+<figcaption>A five-point stencil computed at several positions at once, as
+the convolution compiler&rsquo;s authors drew it: each dot is a result,
+the shaded squares around it are the values it uses, and near the edges
+the pattern wraps round because the shifts are circular
+<ref>TGF p. 2</ref>.</figcaption>
+</figure>
+
+<p>The work is divided four ways <ref>TGF pp. 1, 5</ref>:</p>
+
+<ul>
+<li>a <strong>run-time library</strong> allocates temporary memory, does
+the communication and runs the outer loops;</li>
+<li>a <strong>new communication routine</strong> arranges the nodes, not
+the processors, in a two-dimensional grid and lets every node exchange
+data with all four neighbours at once <ref>TGF p. 3</ref>;</li>
+<li><strong>hand-written microcode</strong> runs the inner loops that keep
+the floating-point units busy;</li>
+<li>the <strong>compiler</strong> chooses the microcode routine and plans
+the use of the floating-point registers.</li>
+</ul>
+
+<p>Each node holds a rectangular block of every array. Before the
+arithmetic, the nodes swap the rows and columns along the edges of their
+blocks that the stencil reaches into, and afterwards each node has all it
+needs <ref>TGF pp. 5-7</ref>. The arithmetic then uses the WTL3164 in one
+way only: chained multiply-adds, one started every cycle, two
+floating-point operations per cycle (<a data-chapter="weitek"></a>)
+<ref>TGF p. 4</ref>. That needs care. One operand of each multiplication
+must come from memory, so the data values are kept in the registers and
+the coefficients stream in from memory. Cycles that only load or store
+still perform a multiply-add, so the compiler arranges for them to
+multiply zero by zero and store the result in a register kept for zero;
+the same register starts every sum <ref>TGF pp. 4, 8</ref>.</p>
+
+<p>The microcode is fixed, but the stencil is not. The microcode issues
+one static instruction part, for multiply-add, and then hundreds or
+thousands of memory addresses computed from its arguments. The register
+numbers of each step, the dynamic instruction parts, are not in the
+microcode: the compiler works them out, and at run time they are loaded
+into the sequencer&rsquo;s scratch memory and fed to the floating-point
+units cycle by cycle. A handful of microcode routines therefore serves
+any stencil <ref>TGF p. 4</ref>.</p>
+
+<p>The compiler&rsquo;s main job is to load each value as few times as
+possible. Computing results for <var>w</var> neighbouring positions at
+once, it loads the union of their stencils, which the paper calls a
+multistencil. For the five-point stencil and <var>w</var>&nbsp;=&nbsp;8,
+eight results need 26 values, not 40, and eight of the 26 are used two
+or three times from the registers (<a data-fig="stencil"></a>)
+<ref>TGF pp. 7-8</ref>. Moving on to the next line of results, only the
+new leading edge of the multistencil is loaded, into registers that the
+compiler manages as a ring for each column; the register pattern repeats
+after a number of lines, and that unrolled pattern is what sits in scratch
+memory <ref>TGF pp. 9-10</ref>.</p>
+
+<figure data-fig="stencil" data-svg="stencil.svg"
+ data-alt="Left: a five-point stencil on a small grid. The centre square, marked as the result, and its four neighbours above, below, left and right are shaded; each neighbour is labelled with the coefficient that multiplies it. Right: eight copies of the stencil placed side by side for eight neighbouring results, forming a multistencil of 26 squares: a row of ten squares with eight above and eight below. Each square is labelled with how many of the eight results use it: the six middle squares of the long row 3 each, the two squares inside its ends 2 each, the two end squares and all squares above and below 1 each.">
+<figcaption>A five-point stencil (left) and the multistencil for eight
+neighbouring results (right). Eight results need 26 values instead of 40;
+the numbers say how many of the eight results use each value
+<ref>TGF pp. 1, 7-8</ref>.</figcaption>
+</figure>
+
+<p>The results were measured. The team that won the 1989 Gordon Bell
+Prize for raw speed reached 5.6 billion floating-point operations a second
+on a seismic model, with its inner loops coded by hand; in 1990 the same
+program, with the hand-coded routine replaced by Fortran compiled this
+way, ran at 14.182 billion <ref>TGF p. 1</ref>. Most measurements were
+made on 16-node test machines and scaled up to 2,048 nodes, which the
+authors call reliable because the machine is completely synchronous;
+the clock ran at 7&nbsp;MHz, and the numbers were single precision
+<ref>TGF p. 11</ref>. The paper describes two working versions. The first, written
+entirely in Lisp, took stencils defined in Lisp; the second read
+Fortran, but needed each stencil statement in a subroutine of its own.
+A third, built into the CM Fortran compiler, was under construction
+<ref>TGF p. 10</ref>.</p>
+
+<h2 id="simulators">Programs without the machine</h2>
+
+<p>Programs did not have to be written at the machine. The whole process of programming takes place on the front
+end; a program needs the CM only to run and to be debugged
+<ref>UG61 p. 83</ref>. The 1987 Technical Summary mentions simulators that
+let users debug programs, at least in part, without occupying the hardware
+<ref>TS87 p. 29</ref>.</p>
+
+<p>The *Lisp simulator survived into the 1991 software. It runs entirely on
+the front end and imitates a CM to which the program has sole access;
+code developed with it moves to the real machine with few changes, though
+it must be compiled again <ref>UG61 pp. 83, 158</ref>. Simulators for
+Paris itself fared worse: in 1989 the Paris simulator worked only in an
+older compatibility mode, so there was no working C/Paris simulator for
+Sun front ends, and C* did not work with the simulator at all
+<ref>PRN51 pp. 16, 19</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>CM-2 programs were written in *Lisp, C* and CM Fortran: Common Lisp, C
+and Fortran with parallel data added. Serial code and scalar data stay on
+the front end; parallel data lives in CM memory, one element per
+processor.</li>
+<li>*Lisp has parallel variables, pvars, and operations named with
+&ldquo;!!&rdquo;. C* declares C* shapes and parallel variables of a shape,
+and selects positions with <code>where</code>. CM Fortran uses the whole
+arrays of Fortran 90.</li>
+<li>The first compilers turned parallel statements into Paris calls on
+fieldwise data. Every Paris floating-point operation goes from memory to
+memory through a transposer, which limited speed.</li>
+<li>The slicewise CM Fortran compiler treats each node&rsquo;s
+floating-point unit as one of 2,048 vector processors, stores numbers
+slicewise, keeps values in registers, and produces PEAC, which is
+translated into CMIS code loaded into the sequencer at run time.</li>
+<li>The convolution compiler handles stencil statements with fixed
+hand-written microcode and compiler-chosen register patterns, and reached
+over 14 billion operations a second on a real program.</li>
+<li>Programs could be tested without the machine in a *Lisp simulator that
+runs on the front end.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The languages are described as the 1990 Technical Summary presents them
+in its chapters 3 to 6, with the 1987 Technical Summary for the earlier
+C* and CM-Lisp and the 1991 User&rsquo;s Guide for how the compilers and
+the simulator were used. The slicewise compiler comes from US patent
+5,274,818, cited by column, whose inventors built it; the convolution
+compiler from the 1991 paper by Bromley, Heller, McNerney and Steele. The
+state of the simulators in 1989 comes from the Paris 5.1 release notes.
+The reference manual summarises the languages
+(<a data-manual="20"></a>) and the slicewise model
+(<a data-manual="6.5"></a>).</p>
+</section>

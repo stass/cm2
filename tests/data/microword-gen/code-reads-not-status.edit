@@ -1,0 +1,8 @@
+# A code's reads= attribute other than status.
+# expect: code ADDR-ZERO: reads=registers: the only value is status
+# research: code ADDR-ZERO: reads=registers: the only value is status
+@@ old
+  code 8  ADDR-ZERO     reads=status
+@@ new
+  code 8  ADDR-ZERO     reads=registers
+@@ end

@@ -1,0 +1,5 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta sprint version-2
+init counter cycle=5
+init pipeline section=0 clocked=5
+init sprint control.settled section=0 value=5

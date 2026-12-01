@@ -1,0 +1,8 @@
+# A view= list on a field= member, which has no hook to read the view.
+# expect: member cm_op: view= is for a formed member only
+# research: member cm_op: view= is for a formed member only
+@@ old
+member cycle cm_op 3 field=CM-OP-SF cite=
+@@ new
+member cycle cm_op 3 field=CM-OP-SF view=ybus cite=
+@@ end

@@ -1,0 +1,5 @@
+# LeakSanitizer suppressions for fuzz-run only. libFuzzer's RSS-limit
+# thread (a std::thread it never joins) is still allocated when the process
+# exits on macOS. It is libFuzzer's memory, not cm2's; leaks in the code
+# under test are still reported, per input and at exit.
+leak:fuzzer::StartRssThread

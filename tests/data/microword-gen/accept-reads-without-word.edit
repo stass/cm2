@@ -1,0 +1,116 @@
+# A table whose read sets do not depend on the word: no reads=registers
+# or writes=registers field, no reads=status or uses=pm code, and every
+# view read ungated.
+# microword_reads() then never reads w, which it must mark unused.
+# accept
+# holds: microword_reads(const microword_t *w CM2_UNUSED, microword_reads_t *reads)
+@@ old
+field DP-A 11 6 reads=registers
+@@ new
+field DP-A 11 6
+@@ end
+@@ old
+field DP-B 17 6 reads=registers writes=registers
+@@ new
+field DP-B 17 6
+@@ end
+@@ old
+  code 14 PM-LOW            uses=pm  performance monitor bits 31:0
+@@ new
+  code 14 PM-LOW            performance monitor bits 31:0
+@@ end
+@@ old
+  code 15 PM-HI             uses=pm  performance monitor bits 39:32
+@@ new
+  code 15 PM-HI             performance monitor bits 39:32
+@@ end
+@@ old
+  code 14 PM-LOW     uses=pm  performance monitor bits 31:0
+@@ new
+  code 14 PM-LOW     performance monitor bits 31:0
+@@ end
+@@ old
+  code 15 PM-HI      uses=pm  performance monitor bits 39:32
+@@ new
+  code 15 PM-HI      performance monitor bits 39:32
+@@ end
+@@ old
+  code 8  ADDR-ZERO     reads=status  ALU result zero
+@@ new
+  code 8  ADDR-ZERO     ALU result zero
+@@ end
+@@ old
+  code 9  ADDR-CO       reads=status  ALU carry out
+@@ new
+  code 9  ADDR-CO       ALU carry out
+@@ end
+@@ old
+  code 10 ADDR-NEG      reads=status  ALU result bit 31
+@@ new
+  code 10 ADDR-NEG      ALU result bit 31
+@@ end
+@@ old
+  code 12 RAM31         reads=status  ALU shifter end bit 31
+@@ new
+  code 12 RAM31         ALU shifter end bit 31
+@@ end
+@@ old
+  code 13 RAM0          reads=status  ALU shifter end bit 0
+@@ new
+  code 13 RAM0          ALU shifter end bit 0
+@@ end
+@@ old
+  code 15 CLEAR-PERFORMANCE-MONITOR uses=pm  clear the performance monitor
+@@ new
+  code 15 CLEAR-PERFORMANCE-MONITOR clear the performance monitor
+@@ end
+@@ old
+  code 1 STICKY-COUNT-REAL-TIME    uses=pm  count real time (sticky)
+@@ new
+  code 1 STICKY-COUNT-REAL-TIME    count real time (sticky)
+@@ end
+@@ old
+  code 2 INCREMENT-COUNTER         uses=pm  count this microcycle
+@@ new
+  code 2 INCREMENT-COUNTER         count this microcycle
+@@ end
+@@ old
+  code 3 STICKY-INCREMENT-COUNTER  uses=pm  count microcycles (sticky)
+@@ new
+  code 3 STICKY-INCREMENT-COUNTER  count microcycles (sticky)
+@@ end
+@@ old
+  code 4 COUNT-PAGE-FAULTS         uses=pm  count a page fault
+@@ new
+  code 4 COUNT-PAGE-FAULTS         count a page fault
+@@ end
+@@ old
+  code 5 STICKY-COUNT-PAGE-FAULTS  uses=pm  count page faults (sticky)
+@@ new
+  code 5 STICKY-COUNT-PAGE-FAULTS  count page faults (sticky)
+@@ end
+@@ old
+  code 6 STICKY-COUNT-REFRESH      uses=pm  count refreshes (sticky)
+@@ new
+  code 6 STICKY-COUNT-REFRESH      count refreshes (sticky)
+@@ end
+@@ old
+  code 7 CLEAR-STICKY-MODE         uses=pm  leave the sticky mode
+@@ new
+  code 7 CLEAR-STICKY-MODE         leave the sticky mode
+@@ end
+@@ old
+view=ybus@FPARG-INSTR cite=
+@@ new
+view=ybus cite=
+@@ end
+@@ old
+CM-OP-SF view=ybus@ARG-INSTR,odd@CM-OP-SF cite=
+@@ new
+CM-OP-SF view=ybus,odd cite=
+@@ end
+@@ old
+view=ybus@ARG-INSTR,odd@CM-OP-SF,bound_error@CM-OP-SF+SPRINT-OP-SF bits=
+@@ new
+view=ybus,odd,bound_error bits=
+@@ end

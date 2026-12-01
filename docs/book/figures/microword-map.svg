@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 440" width="780" height="440" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The 128 bits of a CM-2 microword, field by field</title>
+  <!-- word 0: microword bits 31 to 0 -->
+  <text x="10" y="70" font-weight="bold" font-size="13">word 0</text>
+  <g font-family="Menlo, Consolas, monospace" font-size="8" fill="#4a5260" text-anchor="middle">
+    <text x="71" y="42">31</text>
+    <text x="93" y="42">30</text>
+    <text x="115" y="42">29</text>
+    <text x="137" y="42">28</text>
+    <text x="159" y="42">27</text>
+    <text x="181" y="42">26</text>
+    <text x="203" y="42">25</text>
+    <text x="225" y="42">24</text>
+    <text x="247" y="42">23</text>
+    <text x="269" y="42">22</text>
+    <text x="291" y="42">21</text>
+    <text x="313" y="42">20</text>
+    <text x="335" y="42">19</text>
+    <text x="357" y="42">18</text>
+    <text x="379" y="42">17</text>
+    <text x="401" y="42">16</text>
+    <text x="423" y="42">15</text>
+    <text x="445" y="42">14</text>
+    <text x="467" y="42">13</text>
+    <text x="489" y="42">12</text>
+    <text x="511" y="42">11</text>
+    <text x="533" y="42">10</text>
+    <text x="555" y="42">9</text>
+    <text x="577" y="42">8</text>
+    <text x="599" y="42">7</text>
+    <text x="621" y="42">6</text>
+    <text x="643" y="42">5</text>
+    <text x="665" y="42">4</text>
+    <text x="687" y="42">3</text>
+    <text x="709" y="42">2</text>
+    <text x="731" y="42">1</text>
+    <text x="753" y="42">0</text>
+  </g>
+  <rect x="60" y="48" width="88" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="104.0" y="69" text-anchor="middle" font-size="11">YBUS-DEST</text>
+  <rect x="148" y="48" width="88" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="192.0" y="69" text-anchor="middle" font-size="11">DBUS-SRC</text>
+  <rect x="236" y="48" width="22" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="247.0" y="69" text-anchor="middle" font-size="10">YS</text>
+  <rect x="258" y="48" width="132" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="324.0" y="69" text-anchor="middle" font-size="11">DP-B</text>
+  <rect x="390" y="48" width="132" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="456.0" y="69" text-anchor="middle" font-size="11">DP-A</text>
+  <rect x="522" y="48" width="22" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="533.0" y="69" text-anchor="middle" font-size="10">CN</text>
+  <rect x="544" y="48" width="88" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="588.0" y="69" text-anchor="middle" font-size="11">DP-DEST</text>
+  <rect x="632" y="48" width="66" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="665.0" y="69" text-anchor="middle" font-size="11">DP-ALU</text>
+  <rect x="698" y="48" width="66" height="34" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="731.0" y="69" text-anchor="middle" font-size="11">DP-SRC</text>
+  <!-- word 1: microword bits 63 to 32 -->
+  <text x="10" y="152" font-weight="bold" font-size="13">word 1</text>
+  <g font-family="Menlo, Consolas, monospace" font-size="8" fill="#4a5260" text-anchor="middle">
+    <text x="71" y="124">63</text>
+    <text x="93" y="124">62</text>
+    <text x="115" y="124">61</text>
+    <text x="137" y="124">60</text>
+    <text x="159" y="124">59</text>
+    <text x="181" y="124">58</text>
+    <text x="203" y="124">57</text>
+    <text x="225" y="124">56</text>
+    <text x="247" y="124">55</text>
+    <text x="269" y="124">54</text>
+    <text x="291" y="124">53</text>
+    <text x="313" y="124">52</text>
+    <text x="335" y="124">51</text>
+    <text x="357" y="124">50</text>
+    <text x="379" y="124">49</text>
+    <text x="401" y="124">48</text>
+    <text x="423" y="124">47</text>
+    <text x="445" y="124">46</text>
+    <text x="467" y="124">45</text>
+    <text x="489" y="124">44</text>
+    <text x="511" y="124">43</text>
+    <text x="533" y="124">42</text>
+    <text x="555" y="124">41</text>
+    <text x="577" y="124">40</text>
+    <text x="599" y="124">39</text>
+    <text x="621" y="124">38</text>
+    <text x="643" y="124">37</text>
+    <text x="665" y="124">36</text>
+    <text x="687" y="124">35</text>
+    <text x="709" y="124">34</text>
+    <text x="731" y="124">33</text>
+    <text x="753" y="124">32</text>
+  </g>
+  <rect x="60" y="130" width="704" height="34" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="412.0" y="151" text-anchor="middle" font-size="12">LIT: the 32-bit literal field, divided as LIT-VERT says</text>
+  <!-- word 2: microword bits 95 to 64 -->
+  <text x="10" y="234" font-weight="bold" font-size="13">word 2</text>
+  <g font-family="Menlo, Consolas, monospace" font-size="8" fill="#4a5260" text-anchor="middle">
+    <text x="71" y="206">95</text>
+    <text x="93" y="206">94</text>
+    <text x="115" y="206">93</text>
+    <text x="137" y="206">92</text>
+    <text x="159" y="206">91</text>
+    <text x="181" y="206">90</text>
+    <text x="203" y="206">89</text>
+    <text x="225" y="206">88</text>
+    <text x="247" y="206">87</text>
+    <text x="269" y="206">86</text>
+    <text x="291" y="206">85</text>
+    <text x="313" y="206">84</text>
+    <text x="335" y="206">83</text>
+    <text x="357" y="206">82</text>
+    <text x="379" y="206">81</text>
+    <text x="401" y="206">80</text>
+    <text x="423" y="206">79</text>
+    <text x="445" y="206">78</text>
+    <text x="467" y="206">77</text>
+    <text x="489" y="206">76</text>
+    <text x="511" y="206">75</text>
+    <text x="533" y="206">74</text>
+    <text x="555" y="206">73</text>
+    <text x="577" y="206">72</text>
+    <text x="599" y="206">71</text>
+    <text x="621" y="206">70</text>
+    <text x="643" y="206">69</text>
+    <text x="665" y="206">68</text>
+    <text x="687" y="206">67</text>
+    <text x="709" y="206">66</text>
+    <text x="731" y="206">65</text>
+    <text x="753" y="206">64</text>
+  </g>
+  <rect x="60" y="212" width="88" height="34" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.2"/>
+  <text x="104.0" y="233" text-anchor="middle" font-size="11">BR-CNTL</text>
+  <rect x="148" y="212" width="22" height="34" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.2"/>
+  <text x="159.0" y="233" text-anchor="middle" font-size="10">IB</text>
+  <rect x="170" y="212" width="22" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="181.0" y="233" text-anchor="middle" font-size="10">FA</text>
+  <rect x="192" y="212" width="22" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="203.0" y="233" text-anchor="middle" font-size="10">SF</text>
+  <rect x="214" y="212" width="22" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="225.0" y="233" text-anchor="middle" font-size="10">P</text>
+  <rect x="236" y="212" width="66" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="269.0" y="233" text-anchor="middle" font-size="11">SPRINT</text>
+  <rect x="302" y="212" width="66" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="335.0" y="233" text-anchor="middle" font-size="11">CM-OP</text>
+  <rect x="368" y="212" width="44" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="390.0" y="233" text-anchor="middle" font-size="10">WE</text>
+  <rect x="412" y="212" width="88" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="456.0" y="233" text-anchor="middle" font-size="11">PMODE</text>
+  <rect x="500" y="212" width="88" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="544.0" y="233" text-anchor="middle" font-size="11">FLAG</text>
+  <rect x="588" y="212" width="22" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="599.0" y="233" text-anchor="middle" font-size="10">SW</text>
+  <rect x="610" y="212" width="22" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="621.0" y="233" text-anchor="middle" font-size="10">BK</text>
+  <rect x="632" y="212" width="66" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="665.0" y="233" text-anchor="middle" font-size="11">LD-MADDR</text>
+  <rect x="698" y="212" width="66" height="34" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="731.0" y="233" text-anchor="middle" font-size="11">LIT-VERT</text>
+  <!-- word 3: microword bits 127 to 96 -->
+  <text x="10" y="316" font-weight="bold" font-size="13">word 3</text>
+  <g font-family="Menlo, Consolas, monospace" font-size="8" fill="#4a5260" text-anchor="middle">
+    <text x="71" y="288">127</text>
+    <text x="93" y="288">126</text>
+    <text x="115" y="288">125</text>
+    <text x="137" y="288">124</text>
+    <text x="159" y="288">123</text>
+    <text x="181" y="288">122</text>
+    <text x="203" y="288">121</text>
+    <text x="225" y="288">120</text>
+    <text x="247" y="288">119</text>
+    <text x="269" y="288">118</text>
+    <text x="291" y="288">117</text>
+    <text x="313" y="288">116</text>
+    <text x="335" y="288">115</text>
+    <text x="357" y="288">114</text>
+    <text x="379" y="288">113</text>
+    <text x="401" y="288">112</text>
+    <text x="423" y="288">111</text>
+    <text x="445" y="288">110</text>
+    <text x="467" y="288">109</text>
+    <text x="489" y="288">108</text>
+    <text x="511" y="288">107</text>
+    <text x="533" y="288">106</text>
+    <text x="555" y="288">105</text>
+    <text x="577" y="288">104</text>
+    <text x="599" y="288">103</text>
+    <text x="621" y="288">102</text>
+    <text x="643" y="288">101</text>
+    <text x="665" y="288">100</text>
+    <text x="687" y="288">99</text>
+    <text x="709" y="288">98</text>
+    <text x="731" y="288">97</text>
+    <text x="753" y="288">96</text>
+  </g>
+  <rect x="60" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="71.0" y="315" text-anchor="middle" font-size="10">s9</text>
+  <rect x="82" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="93.0" y="315" text-anchor="middle" font-size="10">s8</text>
+  <rect x="104" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="115.0" y="315" text-anchor="middle" font-size="10">s7</text>
+  <rect x="126" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="137.0" y="315" text-anchor="middle" font-size="10">s6</text>
+  <rect x="148" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="159.0" y="315" text-anchor="middle" font-size="10">s5</text>
+  <rect x="170" y="294" width="66" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="203.0" y="315" text-anchor="middle" font-size="11">PERF-MON</text>
+  <rect x="236" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="247.0" y="315" text-anchor="middle" font-size="10">s4</text>
+  <rect x="258" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="269.0" y="315" text-anchor="middle" font-size="10">s3</text>
+  <rect x="280" y="294" width="22" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="291.0" y="315" text-anchor="middle" font-size="10">SY</text>
+  <rect x="302" y="294" width="22" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="313.0" y="315" text-anchor="middle" font-size="10">RF</text>
+  <rect x="324" y="294" width="88" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="368.0" y="315" text-anchor="middle" font-size="11">CLK-CNTL</text>
+  <rect x="412" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="423.0" y="315" text-anchor="middle" font-size="10">s2</text>
+  <rect x="434" y="294" width="22" height="34" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="445.0" y="315" text-anchor="middle" font-size="10">s1</text>
+  <rect x="456" y="294" width="22" height="34" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="467.0" y="315" text-anchor="middle" font-size="10">AI</text>
+  <rect x="478" y="294" width="22" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="489.0" y="315" text-anchor="middle" font-size="10">BC</text>
+  <rect x="500" y="294" width="66" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="533.0" y="315" text-anchor="middle" font-size="11">ENC-B</text>
+  <rect x="566" y="294" width="88" height="34" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="610.0" y="315" text-anchor="middle" font-size="11">ENC-A</text>
+  <rect x="654" y="294" width="22" height="34" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.2"/>
+  <text x="665.0" y="315" text-anchor="middle" font-size="10">BB</text>
+  <rect x="676" y="294" width="88" height="34" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.2"/>
+  <text x="720.0" y="315" text-anchor="middle" font-size="11">SEQ-I</text>
+  <rect x="60" y="364" width="14" height="14" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.2"/>
+  <text x="80" y="376" font-size="12">sequencing</text>
+  <rect x="168.0" y="364" width="14" height="14" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="188.0" y="376" font-size="12">ALU and buses</text>
+  <rect x="295.8" y="364" width="14" height="14" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="315.8" y="376" font-size="12">literal</text>
+  <rect x="384.0" y="364" width="14" height="14" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.2"/>
+  <text x="404.0" y="376" font-size="12">nanoinstruction and array</text>
+  <rect x="591.0" y="364" width="14" height="14" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="611.0" y="376" font-size="12">other controls</text>
+  <rect x="725.4" y="364" width="14" height="14" fill="#ffffff" stroke="#4a5568" stroke-width="1.2" stroke-dasharray="3,2"/>
+  <text x="745.4" y="376" font-size="12">spare</text>
+  <text x="60" y="400" font-size="11" fill="#4a5260">YS Y-bus source; CN carry in; IB invert the condition; FA floating-point argument XOR; AI argument XOR;</text>
+  <text x="60" y="415" font-size="11" fill="#4a5260">SF floating-point static bits from the Y-bus; P parity; SW scratch-RAM write; BK stop bit;</text>
+  <text x="60" y="430" font-size="11" fill="#4a5260">BB branch-address source; BC bounds check; SY synchronize; RF refresh; s1 to s9 the nine spare bits.</text>
+</svg>

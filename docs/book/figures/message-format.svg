@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 280" width="780" height="280" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The fields of a router message</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/></marker>
+  </defs>
+  <text x="30" y="56" font-weight="bold">First Connection Machine, as the 1989 router paper describes it</text>
+  <rect x="30" y="70" width="62" height="40" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="61.0" y="88" text-anchor="middle" font-size="12">present</text>
+  <text x="61.0" y="103" text-anchor="middle" font-size="11" fill="#4a5260">1 bit</text>
+  <rect x="92" y="70" width="190" height="40" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="187.0" y="88" text-anchor="middle" font-size="12">chip address (relative)</text>
+  <text x="187.0" y="103" text-anchor="middle" font-size="11" fill="#4a5260">12 bits, low bit first</text>
+  <rect x="282" y="70" width="80" height="40" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="322.0" y="88" text-anchor="middle" font-size="12">processor</text>
+  <text x="322.0" y="103" text-anchor="middle" font-size="11" fill="#4a5260">4 bits</text>
+  <rect x="362" y="70" width="90" height="40" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="407.0" y="88" text-anchor="middle" font-size="12">VP address</text>
+  <text x="407.0" y="103" text-anchor="middle" font-size="11" fill="#4a5260">v bits</text>
+  <rect x="452" y="70" width="230" height="40" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="567.0" y="88" text-anchor="middle" font-size="12">data</text>
+  <text x="567.0" y="103" text-anchor="middle" font-size="11" fill="#4a5260">d bits</text>
+  <rect x="682" y="70" width="58" height="40" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="711.0" y="88" text-anchor="middle" font-size="12">parity</text>
+  <text x="711.0" y="103" text-anchor="middle" font-size="11" fill="#4a5260">1 bit</text>
+  <text x="30" y="130" font-size="12" fill="#4a5260">The software chooses v and d. A 32-bit message with no VP address is 1 + 12 + 4 + 32 + 1 = 50 bits long.</text>
+  <text x="30" y="176" font-weight="bold">CM-2, as Thinking Machines' 1991 microcode builds it</text>
+  <rect x="30" y="190" width="62" height="40" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="61.0" y="208" text-anchor="middle" font-size="12">present</text>
+  <text x="61.0" y="223" text-anchor="middle" font-size="11" fill="#4a5260">1 bit</text>
+  <rect x="92" y="190" width="190" height="40" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="187.0" y="208" text-anchor="middle" font-size="12">chip address (relative)</text>
+  <text x="187.0" y="223" text-anchor="middle" font-size="11" fill="#4a5260">12 bits, low bit first</text>
+  <rect x="282" y="190" width="80" height="40" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="322.0" y="208" text-anchor="middle" font-size="12">VP bank</text>
+  <text x="322.0" y="223" text-anchor="middle" font-size="11" fill="#4a5260">2 bits</text>
+  <rect x="362" y="190" width="90" height="40" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="407.0" y="208" text-anchor="middle" font-size="12">processor</text>
+  <text x="407.0" y="223" text-anchor="middle" font-size="11" fill="#4a5260">4 bits</text>
+  <rect x="452" y="190" width="230" height="40" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="567.0" y="208" text-anchor="middle" font-size="12">data</text>
+  <text x="567.0" y="223" text-anchor="middle" font-size="11" fill="#4a5260">d bits</text>
+  <rect x="682" y="190" width="58" height="40" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="711.0" y="208" text-anchor="middle" font-size="12">parity</text>
+  <text x="711.0" y="223" text-anchor="middle" font-size="11" fill="#4a5260">1 bit</text>
+  <text x="30" y="250" font-size="12" fill="#4a5260">The bank bits pick a group of virtual processors; the data's length is again chosen by the software.</text>
+  <line x1="300" y1="22" x2="740" y2="22" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="30" y="26" font-size="12" fill="#4a5260">bits are sent one at a time, left to right</text>
+</svg>

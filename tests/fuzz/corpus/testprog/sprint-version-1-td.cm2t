@@ -1,0 +1,4 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta sprint version-1
+nop sprint-op=sop mb-dev=td mb-rw=read
+expect stop part-unmodeled

@@ -1,0 +1,9 @@
+# A cite whose first reference is a bare location, with no source before
+# it for the location to be in.
+# expect: bad citation 0xad7
+# research: bad citation 0xad7
+@@ old
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7
+@@ new
+zero 52 when=LIT-VERT:1,4 cite=0xad7
+@@ end

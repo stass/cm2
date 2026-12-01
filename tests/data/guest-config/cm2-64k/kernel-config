@@ -1,0 +1,4 @@
+device		cm0 at vme24d32 ? csr 0x800000 priority 3 vector cmintr 0x83
+device		cm1 at vme24d32 ? csr 0x810000 priority 3 vector cmintr 0x85
+device		cm2 at vme24d32 ? csr 0x820000 priority 3 vector cmintr 0x87
+device		cm3 at vme24d32 ? csr 0x830000 priority 3 vector cmintr 0x89

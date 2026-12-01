@@ -1,0 +1,7 @@
+# DP-B moved down one bit overlaps DP-A without nesting.
+# expect: field DP-B overlaps field DP-A without nesting
+@@ old
+field DP-B 17 6
+@@ new
+field DP-B 16 6
+@@ end

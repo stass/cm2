@@ -1,0 +1,7 @@
+# new_page made a second select member.
+# expect: 2 select members; exactly one is needed
+@@ old
+member timing new_page 1 view
+@@ new
+member select new_page 1 view
+@@ end

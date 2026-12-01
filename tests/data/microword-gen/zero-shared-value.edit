@@ -1,0 +1,9 @@
+# A second zero rule for bit 52 that shares LIT-VERT 4 with the first.
+# expect: zero rule for bits 52-52 under LIT-VERT 4 repeats line {old-line}
+# research: zero rule for bits 52-52 under LIT-VERT 4 repeats line {old-line}
+@@ old
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7
+@@ new
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7
+zero 52-52 when=LIT-VERT:5,4 cite=S-UWDEFS
+@@ end

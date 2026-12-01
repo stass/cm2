@@ -1,0 +1,7 @@
+# The writes option with a value other than registers.
+# expect: writes=status: the only value is registers
+@@ old
+field DP-B 17 6 reads=registers writes=registers
+@@ new
+field DP-B 17 6 reads=registers writes=status
+@@ end

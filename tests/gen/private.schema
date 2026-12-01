@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# A small schema with a private owner, whose outputs beside it are
+# golden: tests/tools/state-gen.sh generates it again and compares the
+# bytes. Regenerate the goldens with
+#
+#     build/default/gen/state-gen -I tests tests/gen/private.schema
+#
+# and review the difference. The owning file it names does not exist:
+# a private include compiles only inside its owning file, so this one is
+# compared and never compiled.
+output tests/gen/private_types_gen.h tests/gen/private_gen.h tests/gen/private_gen.c tests/gen/private_private_gen.inc
+owning tests/gen/private_owner.c
+uses support/schema_context.h
+context schema_context_t
+
+owner tiny_flags
+	means Two flags.
+field on bool role=canonical
+	means whether it is on
+field seen bool role=transient restore=1
+	means whether it was seen since the last restore
+
+owner tiny_store struct=private hooks=live
+	means A store of words, private to its owning file.
+member word_storage type=uint16_t count=4
+	means storage of the field words
+member word_count type=uint8_t
+	means storage of the field held
+member flag_storage type=tiny_flags_t count=2
+	means storage of the field flags
+field held u3 max=4 role=canonical
+	means how many words are held
+field words u16 count=4 length=held role=canonical
+	means the words held, oldest first
+field flags owner:tiny_flags count=2 live role=canonical
+	means one pair of flags per section in use

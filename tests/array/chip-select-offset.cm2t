@@ -1,0 +1,15 @@
+cm2-array-test 1
+# The chip-select register holds a physical chip address, the first
+# chip's plus the chip's index, and is loaded in the word of the READ it
+# applies to: in a partition whose first chip is 96, value 101 reads chip
+# 5, and value 5 names no chip of the partition.
+machine processors 512 memory-bits 64 first-chip 96 chip beta
+cite ARC61 tape 2 cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp, cmis/uc/f6101/mi-read-write.lisp; design-array 6.8
+init memory chip=5 row=3 data=0xc0de
+read addr=3 chip-select=101
+read addr=3 chip-select=5
+expect sense read=0xc0de
+nop
+expect sense read=0xffff
+expect inference chip-select-decode
+expect inference chip-select-unmatched

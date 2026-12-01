@@ -1,0 +1,5 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip boxer
+strict on
+raw opcode=7 instr=0xffff addr=0xfffff we-cntl=3 enc=cm-parity-error enc=cm-rw cube-cntl=7 io-cntl=7 sprint-op=7
+expect stop part-unmodeled

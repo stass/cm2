@@ -1,0 +1,514 @@
+<p class="lede">Chapter 2 showed how a one-bit processor adds whole numbers.
+Science and engineering mostly need other numbers: lengths, temperatures
+and speeds with fractions, some of them enormous and some tiny. This
+chapter answers two questions. How does a computer write such numbers, in
+the form called floating point? And why is that form so awkward for
+processors that see one bit at a time? The answer to the second explains
+why the CM-2 carries a second kind of processor, the subject of the next
+two chapters.</p>
+
+<h2 id="binary-fractions">Fractions in binary</h2>
+
+<p>In an everyday decimal number, the places to the right of the decimal
+point are worth a tenth, a hundredth, a thousandth and so on, each a tenth
+of the place to its left. Binary numbers work the same way with twos
+instead of tens. To the right of the point the places are worth a half, a
+quarter, an eighth, a sixteenth, each half of the place to its left. The
+point that separates the whole part of a binary number from its fraction
+is the
+<dfn data-term="binary-point" data-gloss="The point that separates the whole part of a binary number from its fraction. The places to its right are worth a half, a quarter, an eighth and so on.">binary point</dfn>.</p>
+
+<table class="bits">
+<caption>The number five and a half written in binary, 101.1</caption>
+<thead>
+<tr><th class="label">Place value</th><th>4</th><th>2</th><th>1</th><th>.</th><th>1/2</th><th>1/4</th><th>1/8</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">Bit</td><td>1</td><td>0</td><td>1</td><td>.</td><td>1</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+
+<p>So binary 101.1 is 4 + 1 + 1/2, which is 5.5, and binary 0.011 is
+1/4 + 1/8, which is 0.375. Some fractions that are short in decimal never
+end in binary: one tenth is 0.000110011001100&hellip;, with the group 0011
+repeating for ever. A computer has to stop somewhere, so it keeps a fixed
+number of bits and lets the rest go. Most fractional numbers inside a
+computer are therefore very close to the intended value rather than exactly
+equal to it.</p>
+
+<p>Where should the point go in a field of, say, 32 bits? A program could
+fix it once and for all, for instance with 16 bits before the point and 16
+after. But then the field could hold no number of 65,536 or more and no
+fraction finer than 1/65,536. Real problems need far more room than that
+in both directions. A chemist counts molecules in multiples of about
+6&nbsp;&times;&nbsp;10<sup>23</sup>; the charge of one electron is about
+1.6&nbsp;&times;&nbsp;10<sup>&minus;19</sup> coulombs. No single fixed
+place for the point serves both.</p>
+
+<h2 id="scientific-notation">Scientific notation, in binary</h2>
+
+<p>Scientists solved this long ago. Instead of writing 0.000012 they write
+1.2&nbsp;&times;&nbsp;10<sup>&minus;5</sup>: a few digits, 1.2, and a power of
+ten that says where the point really belongs. The digits stay the same
+size whether the number is huge or tiny; only the power changes. The point
+is free to move, to float, according to the power.</p>
+
+<p>A computer does the same in binary, with powers of two. Five and a half
+is binary 101.1, which can be written 1.011&nbsp;&times;&nbsp;2<sup>2</sup>:
+moving the point two places to the left is the same as dividing by 4, and
+the 2<sup>2</sup> multiplies by 4 again. A number stored this way is a
+<dfn data-term="floating-point-number" data-gloss="A number stored as a sign, a group of binary digits and a power of two that says where the binary point belongs, so that very large and very small numbers fit in the same number of bits.">floating-point number</dfn>.
+It has three parts <ref>WTL3132 p. 41; NS32580 p. 4</ref>:</p>
+
+<ul>
+<li>a sign, one bit that says whether the number is negative;</li>
+<li>the binary digits themselves, here 1.011. They are the
+<dfn data-term="significand" data-gloss="The binary digits of a floating-point number, such as 1.011 in 1.011 times 2 to the power 2. Older texts call it the mantissa.">significand</dfn>;
+older texts call them the mantissa;</li>
+<li>the power of two, here 2. It is the
+<dfn data-term="exponent" data-gloss="The power of two in a floating-point number, which says how many places the binary point moves to the right (or, if negative, to the left).">exponent</dfn>,
+and says how many places the binary point moves to the right, or to the
+left if it is negative.</li>
+</ul>
+
+<p>The same number can be written in many ways: 101.1&nbsp;&times;&nbsp;2<sup>0</sup>,
+10.11&nbsp;&times;&nbsp;2<sup>1</sup>, 1.011&nbsp;&times;&nbsp;2<sup>2</sup>,
+0.1011&nbsp;&times;&nbsp;2<sup>3</sup>. To make every number have exactly
+one form, the rule is to pick the one with a single non-zero digit before
+the point. Bringing a number into that form, by shifting its significand
+left or right and changing the exponent by the same number of places, is
+<dfn data-term="normalization" data-gloss="Bringing a floating-point number into its standard form, with a single 1 before the binary point, by shifting the significand and changing the exponent to match.">normalization</dfn>.
+In decimal the leading digit can be anything from 1 to 9. In binary there
+is only one non-zero digit, so the significand of a normalized number
+always starts with 1 <ref>WTL3132 p. 41; NS32580 p. 4</ref>.</p>
+
+<p>A bit that is always 1 tells nothing, so the formats this book meets do
+not store it. Only the bits after the point are kept, and the leading 1 is
+put back whenever the number is used. That unstored leading bit is the
+<dfn data-term="hidden-bit" data-gloss="The leading 1 of a normalized significand, which is always 1 and so is not stored; the hardware puts it back when it uses the number.">hidden bit</dfn>
+<ref>WTL3132 p. 41; PARIS60 p. 35</ref>. It gives one extra bit of
+precision for free.</p>
+
+<h2 id="ieee-formats">The IEEE 754 formats</h2>
+
+<p>How binary floating-point numbers are laid out, and how arithmetic on
+them should behave, is settled by a standard of the IEEE, the Institute of
+Electrical and Electronics Engineers. The Weitek data sheet used in
+<a data-chapter="weitek"></a> calls it the IEEE Standard for Binary
+Floating Point Arithmetic <ref>WTL3132 p. 43</ref>; it is usually
+called
+<dfn data-term="ieee-754" data-gloss="The standard for binary floating-point arithmetic of the Institute of Electrical and Electronics Engineers. It fixes the formats, how results are rounded, and how special cases such as overflow are handled.">IEEE 754</dfn>.
+The CM-2&rsquo;s documents promise the standard&rsquo;s formats. The
+machine was offered with two floating-point accelerators, which are the
+floating-point units (FPUs) of <a data-chapter="big-idea"></a> under
+another name, and both &ldquo;support IEEE standard floating-point formats
+and operations&rdquo; <ref>UG61 p. 22; TS90 p. 93</ref>. How far the
+operations really follow the standard is a question for later in this
+chapter and for <a data-chapter="weitek"></a>.</p>
+
+<p>The standard defines two basic formats. The 32-bit format is
+<dfn data-term="single-precision" data-gloss="The 32-bit IEEE 754 format: one sign bit, an 8-bit exponent and 23 stored bits of significand, about seven decimal digits.">single precision</dfn>:
+a sign bit, an 8-bit exponent and 23 bits of significand after the point
+<ref>WTL3132 p. 41</ref>. The 64-bit format is
+<dfn data-term="double-precision" data-gloss="The 64-bit IEEE 754 format: one sign bit, an 11-bit exponent and 52 stored bits of significand, about sixteen decimal digits.">double precision</dfn>:
+a sign bit, an 11-bit exponent and 52 bits of significand
+<ref>NS32580 p. 5; PARIS60 p. 35</ref>.</p>
+
+<figure data-fig="float-format" data-svg="float-format.svg"
+ data-alt="Two bit layouts. Top: a 32-bit single-precision number, bit 31 the sign, bits 30 to 23 the exponent, bits 22 to 0 the significand after the point, filled in for the example 5.5: sign 0, exponent 10000001, significand bits 011 followed by zeros, which reads as 40B00000 in hexadecimal. Bottom: a 64-bit double-precision number, bit 63 the sign, bits 62 to 52 the exponent, bits 51 to 0 the significand.">
+<figcaption>The two IEEE 754 formats, with the single-precision one filled
+in for 5.5. The leading 1 of the significand is not stored.</figcaption>
+</figure>
+
+<p>The exponent can be negative, but it is not stored in two&rsquo;s
+complement. A fixed number is added to it first, so that the stored field
+is never negative: 127 in single precision and 1023 in double. That fixed
+number is the
+<dfn data-term="bias" data-gloss="The fixed number added to the exponent of a floating-point number before it is stored, so that the stored field is never negative: 127 in single precision, 1023 in double.">exponent bias</dfn>,
+and the stored field is the biased exponent <ref>NS32580 p. 4</ref>. To
+read a single-precision number, take the stored exponent E and the stored
+bits F; the value is
+1.F&nbsp;&times;&nbsp;2<sup>E&nbsp;&minus;&nbsp;127</sup>, made negative if
+the sign bit is 1 <ref>WTL3132 p. 41</ref>. The sign is kept apart from
+the rest, so negating a number means flipping one bit, and there is both a
+plus zero and a minus zero <ref>PARIS60 p. 35; NS32580 p. 4</ref>.</p>
+
+<p>Here is 5.5 worked into single precision, as <a data-fig="float-format"></a>
+shows it. <span class="synthetic">Synthetic example</span> 5.5 is
+1.011&nbsp;&times;&nbsp;2<sup>2</sup>. The sign is positive, so the sign bit
+is 0. The exponent 2 plus the bias 127 is 129, binary 10000001. The bits
+after the point are 011, followed by twenty zeros to fill the 23 places. In
+order, the 32 bits read 0&nbsp;10000001&nbsp;01100000000000000000000. Grouped
+in fours and written in hexadecimal, as in <a data-chapter="one-bit-processor"></a>,
+they are 40B00000. Readers who want to check their understanding can work
+out 1.0 the same way: sign 0, exponent 0 + 127, no bits after the point,
+which gives 3F800000. The low-level programmers&rsquo; manual of the CM-2
+lists exactly that constant for single-precision 1.0, and 3FF00000 for the
+upper half of double-precision 1.0, whose bias is 1023 <ref>CMIS p. 33</ref>.</p>
+
+<p>What do the formats buy? Single precision keeps 24 significant bits,
+the hidden bit included. Since 2<sup>24</sup> is about 16.8 million, that is
+about seven decimal digits; double precision&rsquo;s 53 bits give about
+sixteen. The range is far wider than any fixed point could give. The
+largest single-precision number is a little under
+2<sup>128</sup>, about 3.4&nbsp;&times;&nbsp;10<sup>38</sup>, and the
+smallest normalized one is 2<sup>&minus;126</sup>, about
+1.2&nbsp;&times;&nbsp;10<sup>&minus;38</sup>; in double precision the
+range runs from about 2.2&nbsp;&times;&nbsp;10<sup>&minus;308</sup> to about
+1.8&nbsp;&times;&nbsp;10<sup>308</sup> <ref>NS32580 pp. 4-5</ref>.</p>
+
+<h3 id="paris-float-fields">Floating-point numbers in a CM-2 field</h3>
+
+<p>On the CM-2 a floating-point number lives in a field, like any other
+value (<a data-chapter="one-bit-processor"></a>). Paris lays it out from
+the field&rsquo;s first bit address upwards: first the bits of the
+significand, least significant bit first, then the exponent, least
+significant bit first, and the sign in the field&rsquo;s last bit
+<ref>PARIS60 p. 35</ref>. That is the order of the bit numbers in
+<a data-fig="float-format"></a>, with bit 0 at the lowest address.</p>
+
+<p>Paris does not insist on the standard&rsquo;s two sizes. A program
+names a floating-point field by three numbers: its first bit address, the
+length of the significand and the length of the exponent. The field is
+one bit longer than the two lengths together, for the sign. With a
+significand of 23 bits and an exponent of 8 the field is IEEE single
+precision; with 52 and 11 it is double precision; other choices give other
+formats <ref>PARIS60 p. 35</ref>. All the same, the Paris manual
+advises keeping to the two standard formats, and leaving them only when a
+program has been shown to need it, for instance to run faster or to reach
+larger and smaller numbers <ref>PARIS60 p. 35</ref>. The last section of this chapter comes back to
+why another format could ever be faster.</p>
+
+<table>
+<caption>Floating-point formats as a Paris program names them</caption>
+<thead>
+<tr><th>Format</th><th class="num">Significand bits</th><th class="num">Exponent bits</th><th class="num">Field length</th><th class="num">Exponent bias</th></tr>
+</thead>
+<tbody>
+<tr><td>IEEE single precision</td><td class="num">23</td><td class="num">8</td><td class="num">32</td><td class="num">127</td></tr>
+<tr><td>IEEE double precision</td><td class="num">52</td><td class="num">11</td><td class="num">64</td><td class="num">1023</td></tr>
+<tr><td>any other choice</td><td class="num">s</td><td class="num">e</td><td class="num">s + e + 1</td><td class="num">2<sup>e&minus;1</sup> &minus; 1</td></tr>
+</tbody>
+</table>
+
+<p>The bias in the last row is the rule Paris gives for every exponent
+length <ref>PARIS60 p. 35</ref>; for 8 and 11 bits it comes to the 127 and
+1023 of the standard.</p>
+
+<h2 id="edges">Rounding, and the edges of the range</h2>
+
+<p>Most results of arithmetic do not fit. Multiply two 24-bit significands
+and the exact product can have 48 bits; only 24 can be kept. Choosing
+which number that fits the format will stand for the exact result is
+<dfn data-term="rounding" data-gloss="Choosing which number that fits the format stands for an exact result that has too many bits. The usual rule picks the nearest one, and on an exact tie the one whose last bit is 0.">rounding</dfn>.
+The usual rule is to take the nearest number the format can hold; when the
+exact result lies exactly halfway between two of them, the one whose last
+bit is 0 is taken, the &ldquo;even&rdquo; one <ref>WTL3132 p. 43</ref>.
+The standard also allows three other rules, chosen by the program, such
+as always rounding toward zero <ref>WT3X64 p. 18; NS32580 p. 4</ref>. One
+of them comes up in <a data-chapter="weitek"></a>: always rounding down,
+toward the more negative number, which one of the CM-2&rsquo;s
+floating-point chips can use when it turns a fraction into a whole number
+<ref>WTL3132 pp. 37, 43</ref>.</p>
+
+<p>The two extreme values of the exponent field, all 0s and all 1s, are
+not used for ordinary numbers. The standard keeps them for the special
+cases that the next paragraphs explain
+<ref>NS32580 p. 4; WTL3132 pp. 41, 43</ref>.</p>
+
+<p>When a result is too large for the format, the arithmetic has
+overflowed, as an integer field can (<a data-chapter="one-bit-processor"></a>).
+The standard does not wrap the result around; it replaces it by
+<dfn data-term="infinity" data-gloss="A special floating-point value, with an exponent field of all 1s and all 0s after the point, that stands for a result too large for the format.">infinity</dfn>,
+a special value with an exponent field of all 1s and all 0s after the
+point, positive or negative <ref>WTL3132 p. 43; NS32580 p. 4</ref>. Infinity
+behaves like the limit of very large numbers, so a calculation can carry
+on with it <ref>NS32580 p. 4</ref>.</p>
+
+<p>Some operations have no sensible answer at all: zero divided by zero,
+infinity minus infinity, the square root of a negative number
+<ref>NS32580 p. 7</ref>. For these the standard has a value that says
+&ldquo;not a number&rdquo;, abbreviated
+<dfn data-term="nan" data-gloss="Not a number: a special floating-point value, with an exponent field of all 1s and some bits after the point set, that marks the result of an operation with no sensible answer.">NaN</dfn>:
+an exponent field of all 1s again, but with some bits after the point
+set
+<ref>WTL3132 p. 43</ref>. A floating-point unit that follows the standard
+delivers a NaN when it meets such an invalid operation and is not told to
+stop <ref>NS32580 p. 7</ref>.</p>
+
+<p>At the other end, a result can be too small to normalize: smaller than
+2<sup>&minus;126</sup> in single precision. That is
+<dfn data-term="underflow" data-gloss="What happens when the result of a floating-point operation is too small to be written as a normalized number of the format.">underflow</dfn>.
+The standard does not jump straight to zero. It lets the exponent field
+stay all 0s and the hidden bit become 0, so that the significand can start
+with zeros and carry ever smaller numbers, losing precision gradually
+<ref>WTL3132 p. 43; PARIS60 p. 35</ref>. Such a number is a
+<dfn data-term="denormal" data-gloss="A floating-point number smaller than the smallest normalized number, stored with an exponent field of all 0s and a hidden bit of 0, so that precision is lost gradually instead of all at once.">denormalized number</dfn>,
+often shortened to denormal.</p>
+
+<table>
+<caption>What the stored exponent of a single-precision number means</caption>
+<thead>
+<tr><th>Stored exponent</th><th>Bits after the point</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>all 0s</td><td>all 0s</td><td>zero, plus or minus</td></tr>
+<tr><td>all 0s</td><td>not all 0s</td><td>a denormal, hidden bit 0</td></tr>
+<tr><td>1 to 254</td><td>anything</td><td>an ordinary normalized number, hidden bit 1</td></tr>
+<tr><td>all 1s (255)</td><td>all 0s</td><td>infinity, plus or minus</td></tr>
+<tr><td>all 1s (255)</td><td>not all 0s</td><td>NaN</td></tr>
+</tbody>
+</table>
+
+<p>Finally the standard asks the hardware to report what happened. It
+names five events, invalid operation, division by zero, overflow,
+underflow and an inexact (rounded) result, and keeps a flag for each that a
+program can examine <ref>NS32580 p. 4; PRN51 p. 14</ref>.</p>
+
+<p>The CM-2&rsquo;s software did not follow the standard into all these
+corners. In 1989, Paris supported none of the five flags and no denormals,
+and infinities and NaNs only in part. Division by zero and overflow set
+the ordinary integer flags of <a data-chapter="one-bit-processor"></a>, an
+underflow quietly gave zero, and the value left after an overflow depended
+on which floating-point hardware the machine had
+<ref>PRN51 p. 14</ref>. The 1991 Paris manual still lists gradual
+underflow, the other rounding rules and NaNs as not supported, says that
+the standard&rsquo;s exceptions and flags are not all supported, and
+promises the rest for a later release; it adds that rounding to nearest is
+done correctly in every case <ref>PARIS60 p. 35</ref>. The release notes
+of January 1992 repeat the list of 1989, the five flags included
+<ref>PARIS60 p. 707</ref>, and qualify the claim about rounding for
+machines with the single-precision accelerator <ref>PARIS60 p. 702</ref>.
+<a data-chapter="weitek"></a> explains why, and shows how much of the rest
+comes from the floating-point chips themselves.</p>
+
+<h2 id="adding">Adding two floating-point numbers</h2>
+
+<p>Adding whole numbers is one pass along the bits. Adding floating-point
+numbers takes several steps, because two numbers with different exponents
+have their binary points in different places. Here are the steps on small
+numbers. <span class="synthetic">Synthetic example</span> The significands
+here have only five bits, to keep them short; real ones have 24 or 53.</p>
+
+<ol>
+<li><strong>Compare the exponents.</strong> We add 6 and 0.75. Six is
+binary 110, that is 1.1&nbsp;&times;&nbsp;2<sup>2</sup>; 0.75 is binary
+0.11, that is 1.1&nbsp;&times;&nbsp;2<sup>&minus;1</sup>. The exponents
+differ by 3.</li>
+<li><strong>Line up the points.</strong> Shift the significand of the
+smaller number right by the difference, 3 places, so that both numbers have
+the larger exponent: 1.1&nbsp;&times;&nbsp;2<sup>&minus;1</sup> becomes
+0.0011&nbsp;&times;&nbsp;2<sup>2</sup>.</li>
+<li><strong>Add the significands.</strong> 1.1000 + 0.0011 = 1.1011, so the
+sum is 1.1011&nbsp;&times;&nbsp;2<sup>2</sup>, binary 110.11, which is
+6.75.</li>
+<li><strong>Normalize.</strong> The sum already has a single 1 before the
+point, so nothing moves this time.</li>
+<li><strong>Round.</strong> The five bits of 1.1011 fit; with fewer bits,
+the last ones would have to be rounded away.</li>
+</ol>
+
+<p>Step 4 is not always so quiet. <span class="synthetic">Synthetic
+example</span> Subtract 12 from 13, both with the
+exponent 3: 13 is 1.101&nbsp;&times;&nbsp;2<sup>3</sup> and 12 is
+1.100&nbsp;&times;&nbsp;2<sup>3</sup>. The difference of the significands
+is 0.001, so the result is 0.001&nbsp;&times;&nbsp;2<sup>3</sup>. To
+normalize it, the significand must move three places to the left and the
+exponent drop by three, giving 1.000&nbsp;&times;&nbsp;2<sup>0</sup>, which
+is 1. Subtract 9 instead, 1.001&nbsp;&times;&nbsp;2<sup>3</sup>, and the
+difference is 0.100&nbsp;&times;&nbsp;2<sup>3</sup>, which needs a shift of
+only one place to become 1.000&nbsp;&times;&nbsp;2<sup>2</sup>, that is 4.
+How far the result must move depends on the numbers themselves
+(<a data-fig="normalize"></a>).</p>
+
+<figure data-fig="normalize" data-svg="normalize.svg"
+ data-alt="Two processors carry out the same subtraction step. The first computes 13 minus 12: its result 0.001 times 2 to the power 3 must shift three places left to become 1.000 times 2 to the power 0. The second computes 13 minus 9: its result 0.100 times 2 to the power 3 must shift one place left to become 1.000 times 2 to the power 2. Arrows of different lengths show the two shifts.">
+<figcaption>Normalizing after a subtraction. The same operation leaves
+different numbers needing shifts of different lengths, 3 places on the
+left and 1 on the right.</figcaption>
+</figure>
+
+<p>Multiplication is simpler in outline. Multiply the significands, add
+the exponents, and normalize; two significands between 1 and 2 have a
+product between 1 and 4, so the final shift is at most one place.
+<span class="synthetic">Synthetic example</span> For instance
+6&nbsp;&times;&nbsp;0.75 is
+(1.1&nbsp;&times;&nbsp;1.1)&nbsp;&times;&nbsp;2<sup>2&nbsp;&minus;&nbsp;1</sup>
+= 10.01&nbsp;&times;&nbsp;2<sup>1</sup> = 1.001&nbsp;&times;&nbsp;2<sup>2</sup>,
+which is 4.5. The hard part is hidden in the first step: multiplying two
+24-bit significands is a full integer multiplication.</p>
+
+<h2 id="wrong-shape">Why one bit at a time is the wrong shape</h2>
+
+<p>The designers of the CM-2 compared one-bit processors with conventional
+ones that handle a whole word at once, operation by operation
+(<a data-fig="ha88-table1"></a>). The one-bit processors win on short tags,
+yes-or-no flags and numbers of any length, and the two kinds are equal on
+logical operations and integer addition, where each needs one memory
+access per operand. For multiplication and floating-point addition the
+word-oriented processor wins <ref>HA88 pp. 6-7</ref>.</p>
+
+<figure data-fig="ha88-table1" data-crop="HA88" data-page="6"
+ data-box="0.064 0.154 0.972 0.398"
+ data-alt="Typeset table with three columns: Operation or Data Type, Bit-Serial, and Word-Oriented. Tags and Flags are marked Good only for bit-serial; Multiply and Floating Point Add only for word-oriented; Logical Operations and Integer Add for both; Flexible Precision only for bit-serial.">
+<figcaption>Table 1 of the 1988 technical report: where each kind of
+processor does well <ref>HA88 p. 6</ref>.</figcaption>
+</figure>
+
+<p>The report gives the reason in both cases
+<ref>HA88 p. 7</ref>:</p>
+
+<ul>
+<li><strong>Multiplication.</strong> Any bit of a product may be affected
+by any bit of either factor. Seeing one bit at a time, a bit-serial
+processor can only build the product from repeated shifts and additions,
+the method of <a data-chapter="bit-serial-arithmetic"></a>. A
+word-oriented processor sees all the bits together and can spend extra
+circuits on the job.</li>
+<li><strong>Normalizing.</strong> How far to shift depends on the data,
+and such a shift is quick only when the shift count and the bits to be
+moved are all at hand together. A word-oriented processor has them, and
+special shifting circuits that move a whole word any distance in one
+step.</li>
+</ul>
+
+<p>Floating-point arithmetic needs both. Every multiplication contains an
+integer multiplication of the significands, and every addition contains
+two shifts whose length depends on the data: the lining up in step 2 and
+the normalizing in step 4.</p>
+
+<p class="inference">The CM-2 makes data-dependent shifts harder still.
+Every processor reads the same bit address in each cycle
+(<a data-chapter="one-bit-processor"></a>), so a single broadcast cannot
+tell one processor to shift its significand three places and its
+neighbour one place. One way out is to try every distance the data might
+need, each attempt made conditional on the context flag so that only the
+processors needing it take part; another is to shift in steps of 16, 8, 4,
+2 and 1 places, each step taken only by the processors that need it.
+Either way every processor waits through all the steps. This reasoning is
+ours: the sources explain why a data-dependent shift is slow on a
+bit-serial processor <ref>HA88 p. 7</ref>, but do not describe how the
+CM-2&rsquo;s own routines do it.</p>
+
+<h2 id="without-accelerator">Floating point without an accelerator</h2>
+
+<p>Given all this, the CM-2 offers help. Each group of 32 processors can
+have a floating-point accelerator, the FPU, in a single-precision or a
+double-precision version <ref>TS90 p. 93; UG61 p. 22</ref>, and either
+one raises the machine&rsquo;s floating-point speed &ldquo;by more than a
+factor of 20&rdquo; <ref>UG61 p. 22</ref>. But the accelerator is an
+option, and the sources show that floating point works without it
+too.</p>
+
+<ul>
+<li>The program that sets up a CM-2 when it is started warns that a
+machine with a mix of the two kinds of accelerator cannot use either, and
+that Paris floating-point instructions will then be done &ldquo;through
+software emulation&rdquo; <ref>ARC611 etc.sun4/coldboot-paris</ref>.</li>
+<li>The list of routines in the sequencer&rsquo;s microcode, as shipped with the system software of 1992, has
+floating-point addition, subtraction, multiplication, division, square
+root, comparisons, minimum and maximum in routines whose names contain
+<code>BETA</code>, alongside routines named for the floating-point chips,
+and a routine whose name contains <code>UNSIGNED-NORMALIZE</code>
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.</li>
+<li>The Paris release notes of January 1992 compare machines with the
+double-precision accelerator against machines &ldquo;that either have no
+FPAs or have 32-bit FPAs&rdquo;, and say that on a machine with no
+accelerator every floating-point operation is accurate
+<ref>PARIS60 pp. 701-702</ref>. FPA is their abbreviation for the
+accelerator.</li>
+<li>Thinking Machines&rsquo; floating-point design note of July 1987
+compares a planned way of dividing in double precision with the method
+then in use, of which it says only that it ran at 70 MFLOPS &ldquo;on
+Beta&rdquo; <ref>FPALG p. 67</ref>.</li>
+</ul>
+
+<p class="inference">The routines marked <code>BETA</code> are probably the
+ones that do floating point on the processor chips themselves, bit by bit,
+since Beta is the name of the processor chip
+(<a data-chapter="one-bit-processor"></a>) and the other floating-point
+routines are named for the accelerator chips.</p>
+
+<p>The source of these routines survives on Thinking Machines&rsquo; 1991
+tapes and settles it: they work through the numbers bit by bit on the
+processor chips, and take the lengths of the significand and the exponent
+as arguments, so that one routine serves both precisions. The microcode
+the machine ran in 1992 was built from it unchanged
+<ref>ARC61 tape 2, cm-optional paris/hardware/fp/beta/f6101/beta-float-ops.lisp</ref>
+(<a data-manual="6.3"></a>, <a data-manual="19.5"></a>).</p>
+
+<p>The same source shows that &ldquo;accurate&rdquo; is not quite true.
+The addition rounds to the nearest number and takes the even one on a
+tie, as the standard asks. The multiplication and the division do not:
+they round by adding the first bit they cut off, so an exact tie always
+rounds up. A division by zero gives zero and sets the overflow flag; a
+result too large becomes infinity, where the release notes promise zero
+or a NaN; a result too small becomes zero
+<ref>ARC61 tape 2, cm-optional paris/hardware/fp/beta/f6101/beta-float-ops.lisp; PARIS60 p. 707</ref>.</p>
+
+<p class="inference">The addition may also go wrong. To line up two
+numbers it shifts the smaller one to the right in steps of 1, 2, 4 and
+more places, and it must remember whether any 1 was shifted out, because
+that decides the rounding of a sum just above a tie. As we read its
+steps, each one forgets one of the bits it shifts out, so such a sum can
+be rounded down instead of up. The definitions of the microcode steps it
+uses are lost, so this reading is not certain (<a data-manual="19.5"></a>).</p>
+
+<p class="unknown">Whether &ldquo;on Beta&rdquo; means that the division
+of 1987 ran on the processor chips, or only names the machine it was
+timed on, is not known.</p>
+
+<p class="inference">This also explains the Paris manual&rsquo;s remark that
+speed may justify a format other than the standard ones. The accelerator
+works on 32-bit or 64-bit numbers as wholes, so a shorter format cannot
+make it faster; a bit-serial routine, which pays for every bit it touches,
+can be. The same goes for an exponent longer than the standard&rsquo;s:
+only the processors themselves can handle it <ref>PARIS60 p. 35</ref>.</p>
+
+<p>To use an accelerator, the machine must hand it numbers it can read:
+whole 32-bit words, one after another. But in a CM-2 field every number
+runs down a column of memory, one bit per row, and each row holds one bit
+of 32 different numbers. The next chapter describes the chip that turns
+the data sideways to bridge the two.</p>
+
+<section class="in-short">
+<ul>
+<li>A floating-point number is stored as a sign, a significand (the binary
+digits) and an exponent (a power of two that places the binary point), so
+that huge and tiny numbers fit in the same number of bits.</li>
+<li>Normalizing keeps a single 1 before the point. Because that bit is
+always 1, the IEEE formats do not store it: it is the hidden bit.</li>
+<li>IEEE 754 single precision has 1 sign bit, 8 exponent bits (bias 127)
+and 23 stored significand bits; double precision has 1, 11 (bias 1023) and
+52. Paris stores both in ordinary fields and allows other lengths
+too.</li>
+<li>Results are rounded to fit. Special values stand for infinity and
+for &ldquo;not a number&rdquo;, and denormals carry numbers too small to
+normalize; the CM-2&rsquo;s software supported only part of this.</li>
+<li>Floating-point addition needs shifts whose length depends on the data,
+and multiplication needs a full integer multiplication. Both are slow when
+a processor sees one bit at a time, which is why the CM-2 offers a
+floating-point accelerator for every 32 processors.</li>
+<li>Without the accelerator, floating point still runs, many times more
+slowly, in microcode on the one-bit processors, whose rounding differs
+a little from the standard&rsquo;s.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The floating-point formats are described from the data sheet of
+Weitek&rsquo;s single-precision floating-point chip and the data sheet of National Semiconductor&rsquo;s NS32580
+controller, both of which set out the IEEE formats their chips use, and
+from the Paris Reference Manual of 1991, which gives the layout of a
+floating-point field in a CM-2&rsquo;s memory. How far Paris followed the
+standard comes from the Paris Release Notes of 1989 and 1992 and the
+Paris manual.
+The comparison of one-bit and word-oriented processors is Table 1 and the
+text around it in the 1988 technical report by Douglas, Kahle and
+Vasilevsky. The evidence for floating point without an accelerator comes
+from the User&rsquo;s Guide, the Paris release notes of 1992, the
+floating-point design note of 1987, and the program that starts the
+machine and the microcode symbol file of the 1992 system software. The reference manual
+covers the same ground in <a data-manual="6.1"></a>,
+<a data-manual="6.3"></a> and <a data-manual="19.5"></a>.</p>
+</section>

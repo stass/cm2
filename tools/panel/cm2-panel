@@ -1,0 +1,236 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# cm2-panel, the front-panel viewer: serves a three.js rendering of the
+# CM-2's cabinet and its lights to a browser on the local host, from the
+# frames cm2-emu writes to the panel channel. The launcher cm2 starts it
+# beside cm2-emu with -P; it is not meant to be run by hand.
+#
+# usage: ruby --disable-gems cm2-panel --channel-fd fd --report-fd fd
+#            --port port --threejs-dir dir [--limit name=value ...]
+#
+#   --channel-fd fd     the viewer's end of the panel channel, an open
+#                       stream socket, which it only reads
+#   --report-fd fd      the write end of a pipe, on which the viewer
+#                       writes its URL's line once it is ready to serve,
+#                       and which it then closes
+#   --port port         listen on 127.0.0.1 at this port, decimal 0 to
+#                       65535 without leading zeros; 0 for any free one
+#   --threejs-dir dir   the vendored three.js, whose files must match the
+#                       SHA256SUMS beside them
+#   --limit name=value  lower one limit of lib/cm2panel/limits.rb, for
+#                       tests; may repeat
+#
+# The viewer starts in seven steps, and a failure in any ends it with one
+# line on its standard error and status 1. Each step needs the one
+# before: the descriptors are checked before anything uses them, the port
+# is bound before the content is loaded so a port in use fails at once,
+# HELLO and the CATALOGUE must arrive before the model description can be
+# built, and the
+# URL is reported only when the viewer can answer at it, which is what
+# the launcher waits for.
+#
+# 1. Check the arguments and the descriptors.
+# 2. Listen on 127.0.0.1 at the port.
+# 3. Load the page and three.js into memory, checking three.js's SHA-256;
+#    no file is opened after this step.
+# 4. Draw the token, 16 random bytes from the operating system's source
+#    as 32 lowercase hex digits. It is in the path of every request and
+#    in no argument, environment variable, log line or file the viewer
+#    writes.
+# 5. Read and validate HELLO and the CATALOGUE, and build the model
+#    description.
+# 6. Report "http://127.0.0.1:PORT/TOKEN/" and a line feed on the report
+#    descriptor, and close it.
+# 7. Serve until the channel's end of file and one second after it, then
+#    exit 0. A channel message that breaks the format ends the viewer
+#    with status 1.
+
+# Fail clearly under an old Ruby. The guard runs only if the old Ruby can
+# parse this file, so this file uses no syntax newer than Ruby 2.6; the
+# library it loads needs 3.2.
+if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 2]).negative?
+  warn "cm2-panel: needs Ruby 3.2 or later (this is #{RUBY_VERSION})"
+  exit 1
+end
+
+# The library and the page come from beside this script, found through
+# its real path, never from the current directory.
+VIEWER_DIR = File.dirname(File.realpath(__FILE__))
+$LOAD_PATH.unshift(File.join(VIEWER_DIR, "lib"))
+
+require "fcntl"
+require "json"
+require "securerandom"
+require "socket"
+require "cm2panel/channel"
+require "cm2panel/failure"
+require "cm2panel/http"
+require "cm2panel/layout"
+require "cm2panel/limits"
+require "cm2panel/server"
+
+module Cm2panel
+  module Main
+    REQUIRED = ["--channel-fd", "--report-fd", "--port",
+                "--threejs-dir"].freeze
+
+    Options = Struct.new(:channel_fd, :report_fd, :port, :threejs_dir,
+                         :limits, keyword_init: true)
+
+    def self.run(argv)
+      # 1. Arguments and descriptors.
+      options = parse_arguments(argv)
+      channel = take_channel(options.channel_fd)
+      report = take_report(options.report_fd)
+
+      # 2. Listen.
+      listener = listen(options.port)
+      port = listener.addr[1]
+      warn "cm2-panel: ruby #{RUBY_VERSION}, listening on 127.0.0.1:#{port}"
+
+      # 3. The static content.
+      static = Http.load_static(File.join(VIEWER_DIR, "web"),
+                                options.threejs_dir)
+
+      # 4. The token.
+      token = SecureRandom.hex(Http::TOKEN_LENGTH / 2)
+
+      # 5. HELLO, the CATALOGUE and the model description. The channel's
+      # first message is HELLO, or the reader refuses it; the CATALOGUE
+      # comes directly after it or not at all. Whatever else that second
+      # read gives, the server relays first.
+      reader = Channel::Reader.new(channel)
+      hello = reader.read
+      second = reader.read
+      pending = second.is_a?(Channel::Catalogue) ? [] : [second]
+      model_json = JSON.generate(Layout.model_document(hello,
+                                                       reader.catalogue))
+      responses = Http.responses(static, model_json)
+
+      # 6. The report.
+      write_report(report, "http://127.0.0.1:#{port}/#{token}/\n")
+
+      # 7. Serve.
+      server = Server.new(listener: listener, reader: reader,
+                          responses: responses, limits: options.limits,
+                          port: port, token: token, pending: pending)
+      refused = server.serve
+      warn "cm2-panel: the channel ended; #{refused} requests refused"
+      0
+    rescue Failure => e
+      warn "cm2-panel: #{e.message}"
+      1
+    rescue StandardError => e
+      # A bug of the viewer's own still ends it with one line. Nothing a
+      # client sent reaches this thread, so the message holds none of it.
+      first_line = e.message.lines.first&.chomp
+      warn "cm2-panel: internal error: #{e.class}: #{first_line}"
+      1
+    end
+
+    def self.parse_arguments(argv)
+      values = {}
+      limit_settings = []
+      arguments = argv.dup
+      until arguments.empty?
+        flag = arguments.shift
+        unless flag == "--limit" || REQUIRED.include?(flag)
+          raise Failure, "unexpected argument #{flag.dump}"
+        end
+        value = arguments.shift
+        raise Failure, "#{flag} needs a value" if value.nil?
+
+        if flag == "--limit"
+          limit_settings << value
+        else
+          raise Failure, "#{flag} given twice" if values.key?(flag)
+
+          values[flag] = value
+        end
+      end
+      missing = REQUIRED - values.keys
+      raise Failure, "missing #{missing.join(', ')}" unless missing.empty?
+
+      channel_fd = descriptor(values["--channel-fd"], "--channel-fd")
+      report_fd = descriptor(values["--report-fd"], "--report-fd")
+      raise Failure, "--channel-fd and --report-fd are one descriptor" if
+        channel_fd == report_fd
+
+      Options.new(channel_fd: channel_fd, report_fd: report_fd,
+                  port: port_number(values["--port"]),
+                  threejs_dir: values["--threejs-dir"],
+                  limits: parse_limits(limit_settings))
+    end
+
+    # A descriptor number, 3 or above, so never a standard stream.
+    def self.descriptor(text, flag)
+      unless text.match?(/\A[1-9][0-9]{0,4}\z/) && Integer(text, 10) >= 3
+        raise Failure, "#{flag} #{text.dump} is not a descriptor of 3 or above"
+      end
+
+      Integer(text, 10)
+    end
+
+    def self.port_number(text)
+      unless text.match?(/\A(?:0|[1-9][0-9]{0,4})\z/) &&
+             Integer(text, 10) <= 65_535
+        raise Failure, "--port #{text.dump} is not a decimal from 0 to 65535"
+      end
+
+      Integer(text, 10)
+    end
+
+    def self.parse_limits(settings)
+      Limits.parse(settings)
+    rescue ArgumentError => e
+      raise Failure, "--limit: #{e.message}"
+    end
+
+    # The channel: an open stream socket, which the viewer only reads.
+    def self.take_channel(fd)
+      socket = BasicSocket.for_fd(fd)
+      type = socket.getsockopt(Socket::SOL_SOCKET, Socket::SO_TYPE).int
+      raise Failure, "descriptor #{fd} is not a stream socket" unless
+        type == Socket::SOCK_STREAM
+
+      socket
+    rescue SystemCallError
+      raise Failure, "descriptor #{fd} is not a stream socket"
+    end
+
+    # The report: the write end of a pipe. A descriptor open only for
+    # reading cannot be taken for writing (EINVAL), and a closed one not
+    # at all (EBADF).
+    def self.take_report(fd)
+      report = IO.for_fd(fd, "w")
+      access = report.fcntl(Fcntl::F_GETFL) & Fcntl::O_ACCMODE
+      unless report.stat.pipe? && access == Fcntl::O_WRONLY
+        raise Failure, "descriptor #{fd} is not the write end of a pipe"
+      end
+
+      report
+    rescue SystemCallError
+      raise Failure, "descriptor #{fd} is not the write end of a pipe"
+    end
+
+    # The listening socket, on the loopback address only; the address is
+    # fixed here and taken from no argument.
+    def self.listen(port)
+      TCPServer.new("127.0.0.1", port)
+    rescue SystemCallError => e
+      reason = SystemCallError.new(nil, e.errno).message
+      raise Failure, "cannot listen on 127.0.0.1:#{port}: #{reason}"
+    end
+
+    def self.write_report(report, line)
+      report.write(line)
+      report.close
+    rescue SystemCallError => e
+      raise Failure, "cannot write the report: #{e.message}"
+    end
+  end
+end
+
+exit(Cm2panel::Main.run(ARGV))

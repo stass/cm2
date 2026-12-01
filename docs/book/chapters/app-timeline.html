@@ -1,0 +1,121 @@
+<p class="lede">The sources this book draws on span about ten years,
+from a preliminary chip specification of 1983 to the system software of
+1992.
+This appendix puts them in order, with the patents beside them, so that
+a reader can see which document describes which stage of the machine. Every
+date is the one the source itself carries, unless the row says
+otherwise.</p>
+
+<h2 id="tl-gaps">What the sources do not date</h2>
+
+<p class="unknown">When Thinking Machines was founded, when the CM-1
+shipped, when the CM-200 first appeared, and how many machines of each
+kind were built: none of the sources this book uses says
+(<a data-chapter="big-idea"></a>).</p>
+
+<p>One document fixes the start of deliveries: a router paper of 1989
+says that the company had announced the CM-2 and been delivering it since
+1987 <ref>RTR89 p. 17</ref>.</p>
+
+<h2 id="tl-documents">Documents and recovered files</h2>
+
+<table>
+<caption>The sources in order of date</caption>
+<thead>
+<tr><th>Date</th><th>Source</th></tr>
+</thead>
+<tbody>
+<tr><td>20 Jun 1983</td><td>the creation date of a preliminary specification of an earlier Connection Machine chip, with 32 processors <ref>CHIP83 p. 45</ref></td></tr>
+<tr><td>July 1985</td><td>the date on the Beta chip specification, the processor chip of the CM-2 <ref>BETA p. 2</ref></td></tr>
+<tr><td>26 Oct 1985 to 5 Mar 1986</td><td>the dates of the specification&rsquo;s own change notes <ref>BETA pp. 2-3</ref></td></tr>
+<tr><td>7 Nov 1986</td><td>a company report on reductions and scans over the hypercube <ref>STEELE86 p. 1</ref></td></tr>
+<tr><td>11 Nov 1986 to 27 Mar 1987</td><td>the definition of the sequencer&rsquo;s microinstruction, from the first entry of its change notes to its printout <ref>DEF5 p. 1</ref></td></tr>
+<tr><td>19 Jan 1987</td><td>the printout of the chip specification used in this book, revision 139 of the file <ref>BETA p. 1</ref></td></tr>
+<tr><td>23 Feb 1987</td><td>a second printout of the same revision <ref>BETA-FEB p. 3</ref></td></tr>
+<tr><td>April 1987</td><td>the first Technical Summary of the CM-2 <ref>TS87 p. 2</ref></td></tr>
+<tr><td>13 Jun to 25 Aug 1987</td><td>the drawings of the sequencer board, revision 4: sheets 1 to 42 are dated from 13 June to 11 July, 37 of them 11 July, and the block diagram, sheet 43, 25 August <ref>SEQSCH sheets 1-43</ref></td></tr>
+<tr><td>27 Jul 1987</td><td>the design note on floating-point operations for SPRINT with both Weitek chips <ref>FPALG p. 1</ref>, and a user&rsquo;s manual for the SPRINT chip and the Weitek chip <ref>VAS87 p. 1</ref></td></tr>
+<tr><td>April 1988</td><td>the technical report on the architecture of the CM-2. It carries no date of its own; the date is the one the operating-system paper gives when it cites the report <ref>OS88 p. 3</ref></td></tr>
+<tr><td>Aug 1988</td><td>an overview of the machine in a computing magazine <ref>TR88 p. 2</ref></td></tr>
+<tr><td>26 Aug 1988</td><td>the paper on UNIX and the CM operating system <ref>OS88 p. 1</ref></td></tr>
+<tr><td>Oct 1988</td><td>the preliminary data sheet of the WTL3132 <ref>WTL3132 p. 1</ref></td></tr>
+<tr><td>Feb 1989</td><td>the first printing of the Paris Reference Manual, version 5.0 <ref>PARIS60 p. 2; PRN51 p. 8</ref></td></tr>
+<tr><td>April 1989</td><td>the draft paper on the message router, which describes the CM-1&rsquo;s <ref>RTR89 p. 1</ref></td></tr>
+<tr><td>June 1989</td><td>the Paris release notes, version 5.1 <ref>PRN51 p. 1</ref></td></tr>
+<tr><td>22 Sep 1989</td><td>the IMP manual, version 5.2 <ref>IMP p. 1</ref></td></tr>
+<tr><td>2 Oct 1989</td><td>the draft CMIS manual <ref>CMIS p. 1</ref></td></tr>
+<tr><td>Nov 1989</td><td>the data sheet of the WTL3164 <ref>WTL3164 p. 1</ref></td></tr>
+<tr><td>Nov 1990</td><td>the second Technical Summary, version 6.0 <ref>TS90 p. 2</ref></td></tr>
+<tr><td>Feb 1991</td><td>the Paris Reference Manual, version 6.0 <ref>PARIS60 p. 1</ref></td></tr>
+<tr><td>1991</td><td>the paper on the convolution compiler for CM Fortran <ref>TGF p. 1</ref></td></tr>
+<tr><td>Oct 1991</td><td>the CM User&rsquo;s Guide, version 6.1 <ref>UG61 p. 1</ref></td></tr>
+<tr><td>25 Oct 1991</td><td>the summary of the system software of release 6.1 <ref>SUM61 p. 1</ref></td></tr>
+<tr><td>1 Nov 1991</td><td>the installation guide of release 6.1 <ref>IG61 p. 1</ref></td></tr>
+<tr><td>March 1992</td><td>the release notes of CMOST 6.1.1, the system release of the patch tape <ref>RN611 p. 1</ref></td></tr>
+<tr><td>18 Mar 1992</td><td>a technical bulletin adding to the notes on the patch for release 6.1.1 <ref>TB92 p. 1</ref></td></tr>
+<tr><td>Aug 1992</td><td>the list of known problems of release 6.1.2 <ref>BUG612, title</ref></td></tr>
+<tr><td>Dec 1992</td><td>a corrected reprint of the User&rsquo;s Guide <ref>UG61 p. 2</ref></td></tr>
+</tbody>
+</table>
+
+<p>The recovered software carries dates of its own. The compiled Lisp
+files on the 1991 tapes record when each was compiled and, for many, when
+its source was written, and the research survey lists them
+(<a data-chapter="archaeology"></a>). A few that this book relies on:</p>
+
+<table>
+<caption>Dates recorded in recovered files</caption>
+<thead>
+<tr><th>Date</th><th>File</th></tr>
+</thead>
+<tbody>
+<tr><td>9 Dec 1988</td><td>source of the definitions of the processor chip&rsquo;s instructions <ref>ARC61 tape 2, cm-optional defs/beta/f6101/beta-chip-instructions.sbin4</ref></td></tr>
+<tr><td>17 Feb 1989</td><td>source of the sequencer&rsquo;s register definitions and a list of microword fields <ref>ARC61 tape 2, cm-optional hardware/beta/f5300/ucc-defs.sbin4</ref></td></tr>
+<tr><td>7 Jan 1990</td><td>source of the 1991 chip specification <ref>ARC61 tape 2, cm-optional defs/beta/f6101/chip-specification.sbin4</ref></td></tr>
+<tr><td>17 Jul 1991</td><td>the build of the microcode assembler <ref>ARC611 cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4</ref></td></tr>
+<tr><td>24 Sep 1991</td><td>the file date of the microcode image on the second base tape <ref>ARC61 tape 2, cm-optional macrocode/cm2/paris/f6104/paris-ucode.cs</ref></td></tr>
+</tbody>
+</table>
+
+<h2 id="tl-patents">Patents</h2>
+
+<p>A patent carries two useful dates: the earliest application it
+claims, which shows when the idea was written down, and the date it was
+granted.</p>
+
+<table>
+<caption>Thinking Machines patents among the sources</caption>
+<thead>
+<tr><th>Patent</th><th>Subject</th><th>Earliest application</th><th>Granted</th></tr>
+</thead>
+<tbody>
+<tr><td>US 5,175,865</td><td>dividing the processors among several hosts <ref>P865, front page</ref></td><td>28 Oct 1986</td><td>29 Dec 1992</td></tr>
+<tr><td>US 5,485,627</td><td>the same; a division of the patent above <ref>P627, front page</ref></td><td>28 Oct 1986</td><td>16 Jan 1996</td></tr>
+<tr><td>US 4,984,235</td><td>routing messages and recording their route <ref>P235, front page</ref></td><td>27 Apr 1987</td><td>8 Jan 1991</td></tr>
+<tr><td>US 5,148,547</td><td>joining bit-serial processors to a floating-point coprocessor <ref>P547, front page</ref></td><td>8 Apr 1988</td><td>15 Sep 1992</td></tr>
+<tr><td>US 5,261,105</td><td>a bus for moving blocks of data between units <ref>P105, front page</ref></td><td>4 May 1990</td><td>9 Nov 1993</td></tr>
+<tr><td>US 5,274,818</td><td>compiling array programs for the machine&rsquo;s floating-point units <ref>P818, front page</ref></td><td>3 Feb 1992</td><td>28 Dec 1993</td></tr>
+</tbody>
+</table>
+
+<section class="in-short">
+<ul>
+<li>A preliminary specification of an earlier chip dates from 1983. The
+processor chip&rsquo;s specification is dated 1985, was changed
+into 1986 and was printed in January and February 1987; the sequencer board was drawn
+from June to August 1987; the CM-2 was delivered from 1987.</li>
+<li>The programmers&rsquo; manuals date from 1989 to 1991, and the
+system software of the patch tape, CMOST 6.1.1, from March 1992.</li>
+<li>The recovered files record their own dates, from 1988 to 1991.</li>
+<li>When the company was founded and how many machines it built are not
+in the sources.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>Each date is taken from the page of the document cited beside it, from
+the front page of each patent, or, for the recovered files, from the
+dates recorded inside them as listed in this project&rsquo;s research
+survey. The book&rsquo;s list of references gives the full title of
+every document (<a href="references.html">References</a>).</p>
+</section>

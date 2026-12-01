@@ -1,0 +1,586 @@
+<p class="lede">How long does one step of the CM-2 take? The answer starts with
+a fast clock whose beats the sequencer counts, and a field in every
+microword that says how many beats the step may have. This chapter
+explains both, then what the tool that assembled the microcode did with
+that field, how fast the clocks of different machines ran, the counter
+the sequencer carries for measuring its own speed, and where two of
+Thinking Machines&rsquo; own documents disagree about that counter.</p>
+
+<h2 id="ticks">Ticks and microcycles</h2>
+
+<p>As <a data-chapter="sequencer-board#board-clocks"></a> showed, the
+Nexus sends every sequencer board two clock signals, a fast one and a slow
+one <ref>SEQSCH sheets 20, 42</ref>. One period of the fast clock is a
+<dfn data-term="clock-tick" data-gloss="One period of the fast clock that the Nexus sends to every sequencer. The sequencer measures the length of each of its cycles in these ticks; four make one period of the machine's basic clock.">clock tick</dfn>,
+or simply a tick. The slow clock is the
+<dfn data-term="cm-clock" data-gloss="The machine's basic clock, the slower of the two clocks the Nexus sends to every sequencer: 7 MHz on a CM-2, 8 or 10 MHz on a CM-200. One period is four clock ticks.">CM clock</dfn>,
+the clock whose rate is quoted as the machine&rsquo;s speed: the system
+software calibrates its timer by counting the slow clock&rsquo;s beats in a
+second, and reports the result as the CM clock speed <ref>ARC61 tape 2,
+cm-optional paris/hardware/random/f6102/new-timer.lisp</ref>. A CM-2 runs
+it at 7 MHz <ref>RN611 p. 12</ref>.</p>
+
+<p>Four ticks make one period of the CM clock. No single document says so
+in a sentence, but five of Thinking Machines&rsquo; own sources agree on
+the ratio (<a data-manual="9.1"></a>):</p>
+
+<ul>
+<li>a comment in the microcode gives a 28 MHz fast clock for a 7 MHz machine
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/random/f6102/bitblt.lisp</ref>;</li>
+<li>a comment in another routine times a loop of 34 fast-clock cycles as
+1.2 microseconds <ref>ARC61 tape 2, cm-optional
+paris/hardware/random/f6102/hodgepodge-uc.lisp</ref>;</li>
+<li>two routines of the sequencer&rsquo;s low-level instruction set time
+19 ticks as 720 nanoseconds on a 6.6 MHz machine, and 87 short cycles as
+13 microseconds <ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-news.lisp;
+ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>;</li>
+<li>the microword documentation gives each count of the real-time counter
+as 125 nanoseconds, &ldquo;4 high speed clock ticks&rdquo;
+<ref>rev-4-uwdefs, PERF MON</ref>.</li>
+</ul>
+
+<p>The sequencer&rsquo;s own step is the
+<dfn data-term="microcycle" data-gloss="One cycle of the CM-2 sequencer, in which it carries out one microword. A normal microcycle is four clock ticks, one period of the CM clock; a microword can ask for a longer one.">microcycle</dfn>:
+the time in which it carries out one microword. Unless something
+lengthens it, a microcycle lasts four ticks, one period of the CM clock
+<ref>rev-4-uwdefs, CLK CNTL</ref> (<a data-manual="9.1"></a>). The manual
+for programs inside the sequencer calls four ticks &ldquo;by far the most
+common&rdquo; length <ref>IMP p. 19</ref>. Each
+microcycle also sends one nanoinstruction, so the microcycles of the
+sequencer and the <a data-term="cycle">cycles</a> of the processor chips of
+<a data-chapter="one-bit-processor"></a> go one for one. The sequencer chip
+itself steps once per microcycle, on a clock that the clock chip on sheet
+20 of the schematics makes from the fast one
+<ref>SEQSCH sheets 20, 21</ref>.</p>
+
+<h2 id="clk-cntl">Setting a cycle&rsquo;s length</h2>
+
+<p>A microcycle can be longer than four ticks. The four-bit field
+<code>CLK-CNTL</code> of each microword, bits 112 to 115, says how long
+<ref>rev-4-uwdefs, CLK CNTL</ref>:</p>
+
+<table>
+<caption>The cycle lengths that CLK-CNTL can ask for</caption>
+<thead>
+<tr><th>Code</th><th class="num">0</th><th class="num">4</th><th class="num">5</th><th class="num">7</th><th class="num">8</th><th class="num">10</th><th class="num">12</th><th class="num">13</th><th class="num">14</th><th class="num">15</th></tr>
+</thead>
+<tbody>
+<tr><td>Ticks</td><td class="num">4</td><td class="num">6</td><td class="num">5</td><td class="num">7</td><td class="num">8</td><td class="num">12</td><td class="num">10</td><td class="num">9</td><td class="num">14</td><td class="num">11</td></tr>
+</tbody>
+</table>
+
+<p>Code 0, four ticks, is the default; codes 1, 2, 3, 6, 9 and 11 are
+reserved. The documentation says the field offers nine different lengths,
+although its own table lists ten, and that it absorbs a separate field
+for lengthening the clock that earlier revisions of the sequencer had
+<ref>rev-4-uwdefs, CLK CNTL</ref>. Thinking Machines&rsquo; design
+document for the sequencer, of March 1987, shows that field: a single
+bit that lengthens the time the clock sent to the processors stays high,
+in a microword that has no <code>CLK-CNTL</code> at all
+<ref>DEF5 pp. 8-10</ref>. It gives no lengths in ticks. The numbers of
+ticks are the documentation&rsquo;s: the board turns a code into a
+length inside the
+clock chip of sheet 20, whose program is not on the drawings
+<ref>SEQSCH sheet 20</ref>.</p>
+
+<p>The code does not act on the cycle of the microword that holds it. The
+pipeline register latches the field, and a second register on sheet 20
+latches it again before the clock chip sees it, so a microword&rsquo;s code
+sets the length of the next cycle <ref>SEQSCH sheets 20, 27</ref>.</p>
+
+<p>The next cycle is the one in which that microword&rsquo;s
+nanoinstruction runs on the processors, alongside the sequencer&rsquo;s work
+on the next microword <ref>SEQSCH sheets 20, 27, 31</ref>. So each microword chooses
+the length of its own operation on the processors
+(<a data-microcode="2.5"></a>). <a data-fig="cycle-lengths"></a> follows
+the add loop of <a data-chapter="microword"></a> through it.</p>
+
+<p class="inference">The memory address that the same microword loads very
+likely reaches the processors in that cycle too, together with the
+nanoinstruction. The two leave the board through separate registers,
+clocked by two different outputs of the clock chip, and the drawings do not
+show how those two clocks are timed against each other
+<ref>SEQSCH sheets 20, 29, 31</ref>. The microcode relies on the pairing,
+and treats a new chip select the same way: some routines load it in the
+very word that reads the chip it selects
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>
+(<a data-microcode="2.5"></a>;
+<a data-chapter="open-questions#q23-same-word"></a>).</p>
+
+<figure data-fig="cycle-lengths" data-svg="cycle-lengths.svg"
+ data-alt="A timeline in high-speed ticks from 0 to 27, divided into six cycles ending at ticks 4, 8, 12, 16, 23 and 27. The top row shows what the sequencer works on in each cycle: the words of the loop, which starts at an arbitrary address L: L (PUSH), L + 1, L + 2, L + 3 (RFCT, code 7), L + 1 again for the second pass, and L + 2. The second row shows what the processors carry out in the same cycle: an earlier word's nanoinstruction, then NOP, LOADB, LOADA, STORE and LOADB, each from the word one cycle before, as diagonal arrows show. The first cycle's length is set by the word before the loop and is drawn as 4 ticks; the others are 4, 4, 4, 7 and 4 ticks; the 7-tick cycle is the one in which the STORE runs. Notes say the word at L + 3 carries cycle-length code 7, which applies to the next cycle, and that one pass of the loop costs 15 ticks.">
+<figcaption>Cycle lengths in the synthetic add loop. Each word&rsquo;s
+cycle-length code applies to the following cycle, in which its
+nanoinstruction runs <ref>SEQSCH sheets 20, 27, 31</ref>.</figcaption>
+</figure>
+
+<p>A patch of 1991, written for the CM-200, shows Thinking
+Machines&rsquo; programmers using the rule on purpose. It lengthens a few
+microwords to five ticks. Its comments explain that the extra tick goes to &ldquo;the CM
+part&rdquo; of one word only to give the sequencer more time on the next:
+there, a value read from the scratch RAM goes through the ALU to the scratch
+counter, the dispatch register or the chip select register, and on a CM-200
+that path is too long for four ticks <ref>ARC611 cm-required
+patch/paris/f6104/ucode-timing-patch.lisp</ref>. The CM-2 version of
+the microcode shipped in 1992 carries the same lengthened words
+(research survey &sect;18). The release notes of 1992
+report new microcode that corrects &ldquo;potential timing problems&rdquo;
+specific to the CM-200 <ref>RN611 p. 17</ref>.</p>
+
+<p><a data-fig="seqsch-clocks"></a> shows the part of sheet 20 where this
+happens.</p>
+
+<figure data-fig="seqsch-clocks" data-forward data-crop="SEQSCH" data-page="20"
+ data-box="0.02 0.04 0.62 0.58" data-dpi="200"
+ data-alt="Part of a schematic sheet. At the top left, an F374 register, clocked
+ by the microcode clock, takes the four CLK CNTL bits, REF CNTL and SYNC CNTL
+ and puts out the registered copies, named XCLK CNTL and so on; a gate combines
+ the sync bit with the Nexus low-speed clock. In the middle, a chip labelled
+ clock state machine, an 82S105B, takes the four XCLK CNTL bits, the refresh and
+ sync controls, RUN, BREAKPOINT, CONTINUE, a trap signal, the new-page signal, a
+ refresh input and, on a line from below, the Nexus low-speed clock, and drives
+ the inverted microcode clock, a refresh output, the FIFO clock, the trap clock
+ and a constant clock, with two more outputs, one of them unnamed, whose lines
+ run off the picture; it is clocked by the high-speed clock. On the left, a
+ Nexus refresh request passes through two flip-flops clocked by the high-speed
+ clock to the refresh input, beside a jumper labelled connect to disable matrix
+ refresh and an LED.">
+<figcaption>The clock logic of sheet 20: the second register for the cycle
+length at the top left, the clock state machine in the middle, and the
+refresh request from the Nexus on the left <ref>SEQSCH sheet 20</ref>.</figcaption>
+</figure>
+
+<p>Besides the microcode clock, the clock chip puts out several other
+clocks <ref>SEQSCH sheet 20</ref>. One of them the drawings call the
+constant clock. It clocks the logic that records errors and status for the
+front end, and the registers that latch the front end&rsquo;s requests to
+interrupt the microcode <ref>SEQSCH sheets 2, 4, 22</ref>.
+<span class="certainty inference">As its name and those loads suggest, it
+very likely keeps a fixed period while the cycle-length code stretches the
+microcode clock</span>.</p>
+
+<h2 id="lengthening">What lengthens a cycle</h2>
+
+<p>The manual for programs inside the sequencer lists what makes a
+microcycle longer than four ticks <ref>IMP p. 19</ref>:</p>
+
+<ul>
+<li>a write to the processors&rsquo; memory, which it gives 8 ticks;</li>
+<li>a read from a different DRAM page than the access before, a
+<a data-term="page-fault">page fault</a>, which takes 8 ticks;</li>
+<li>a <a data-term="refresh">refresh</a> of the memory, which costs 4 or 8
+ticks and, overall, 3.5 per cent of the machine&rsquo;s time, or 7 per
+cent with an older revision of the Nexus;</li>
+<li>a longer cycle asked for by the microword, up to 13 ticks.</li>
+</ul>
+
+<p>Two of those numbers differ from other sources. The microword
+documentation&rsquo;s table goes up to 14 ticks, not 13; and the assembler,
+as the next section shows, gives a STORE 7 ticks rather than 8
+<ref>rev-4-uwdefs, CLK CNTL; ARC611
+uc-assembler/beta/f6101/compute-length-of-cycle</ref>. The microcode
+follows the assembler. A test that Thinking Machines wrote for the
+sequencer, described later in this chapter, expects numbers that
+<span class="certainty inference">fit the table&rsquo;s lengths and a
+refresh of 8 to 12 ticks</span>, on the reading given there.</p>
+
+<p>The drawings show where the other lengthenings enter. The clock chip of
+sheet 20 takes, besides the cycle-length code, the new-page signal of
+<a data-chapter="sequencer-board"></a>, a refresh request from the Nexus,
+the refresh and synchronization fields of the microword, the signals
+that stop and restart the sequencer, and the Nexus&rsquo;s slow clock
+itself <ref>SEQSCH sheet 20</ref>. The refresh
+request arrives from the Nexus and passes through two flip-flops clocked by
+the fast clock before it reaches the chip; beside it is a jumper marked
+for disabling refresh of the &ldquo;matrix&rdquo;, the drawings&rsquo; name
+for the processor array <ref>SEQSCH sheets 20, 43</ref>.</p>
+
+<p class="inference">So the clock chip, not the microcode, very likely
+stretches a cycle for a page fault or squeezes a refresh in between two
+cycles. Its program is not on the drawings, so how many ticks it adds in
+each case is known only from the manual&rsquo;s list above.</p>
+
+<p>What the clock chip does not receive matters as much. None of its
+inputs carries the operation code that the processors are to carry out
+or any other part of the nanoinstruction, nor either of the memory write
+enables that let a cycle write the processors&rsquo; memory, nor any other
+control that the sequencer sends to the processors; three of its inputs
+are drawn with nothing connected <ref>SEQSCH sheet 20</ref>
+(<a data-manual="9.2"></a>). <span class="certainty inference">So the
+chip very likely cannot tell a write from any other cycle, and a write
+lasts what its microword&rsquo;s <code>CLK-CNTL</code> code asks for, like
+any other cycle, with whatever a page fault or a refresh adds</span>; that
+holds if the unconnected inputs are unused and if the boards of 1991
+match the drawings of 1987 here. The assembler gives a STORE the code for
+7 ticks.</p>
+
+<p class="unknown">Whether the board really makes that code 7 ticks
+long, or 8, as the manual for programs inside the sequencer says a write
+takes, is not known: it is part of the open question of how many ticks
+the board gives each code, whose answer is in the clock chip&rsquo;s
+missing program.</p>
+
+<p>Three single bits of the microword take part <ref>rev-4-uwdefs</ref>:</p>
+
+<ul>
+<li><code>REF-CNTL</code> (bit 116) forbids a refresh right after this
+cycle. Some operations, such as reads, routing and stores, must not be
+followed at once by a refresh, as <a data-chapter="memory"></a>
+explained.</li>
+<li><code>SYNC-CNTL</code> (bit 117) forces the sequencer&rsquo;s clock
+into step with the Nexus&rsquo;s slow clock, which the documentation says
+a few operations need.</li>
+<li>Code 15 of <code>CLK-CNTL</code> has a second name,
+<code>GLOBAL-TICK</code>. The microcode uses it, 11 ticks, for the word
+between a STORE or ROUTE and the word two places later that saves the
+global bit of <a data-chapter="scans"></a> <ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/execute-nano-instr.lisp</ref>.</li>
+</ul>
+
+<p class="unknown">How many ticks the global bit really needs is not
+known. The microcode is not consistent about it: one routine in the
+library of programs that run inside the sequencer gives the word before
+the save only 9 ticks <ref>ARC61 tape 2, cm-optional
+imps/f6102/mi-control.lisp</ref>. The reference manual lists the question
+among its open ones (<a data-manual="22"></a>, question 9).</p>
+
+<h2 id="assembler-rule">The assembler&rsquo;s rule</h2>
+
+<p>Microcode programmers did not usually write a cycle length. The
+assembler computed one for every microword that sends an operation to the
+processor chips or the SPRINT chips, from the two operation codes and a few
+instruction bits <ref>ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>:</p>
+
+<ul>
+<li>NOP, LOADA, LOADB and LOADI get 4 ticks, STORE 7, READ 14 and
+ROUTE 9;</li>
+<li>a RUG gets 4 or 7 ticks, depending on two of its instruction bits and
+on <code>ARG-INSTR</code>;</li>
+<li>some SPRINT operations raise a word to 7 or 8 ticks.</li>
+</ul>
+
+<p>The same rule sets <code>REF-CNTL</code> after a STORE, a READ or a
+ROUTE, and after two of the SPRINT operations
+<ref>ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>. The
+assembler stores the computed length only when the source does not name
+<code>CLK-CNTL</code> itself, and marks the word with spare bit 110, the
+mark that <a data-chapter="microword"></a> traced. A microword that sends
+no operation keeps four ticks unless its source asks for more
+<ref>ARC611 cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4</ref>.</p>
+
+<p>Two more passes run after the microcode is linked. One gives 6 ticks to
+every four-tick word whose control of the
+<a data-term="cube-wire">cube wires</a> has the side called even send and
+the side called odd latch, or the reverse
+(<a data-chapter="hypercube"></a>), on both machines. The other, for the CM-200 only, shortens the marked seven-tick
+writes to 6 ticks <ref>ARC611
+cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4; ARC61 tape 2, cm-optional
+uc-assembler/beta/minimal/f6101/link-paris.lisp</ref>.</p>
+
+<p>The shipped microcode shows the rule at work. In the WTL3132 version,
+among the words that send no SPRINT operation, 3,727 of the 3,851 LOADA
+words last 4 ticks, 3,474 of the 3,781 LOADB words last 4, and 3,502 of the
+3,903 STORE words last 7. Of the 59,288 words that the counting covered,
+1,842, about 3 per cent, differ from the plain rule: 384 changed by the
+cube-wire pass, and 1,458 whose source names its own length
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>
+(<a data-microcode="3.8"></a>).</p>
+
+<h2 id="clock-rates">Seven, eight and ten megahertz</h2>
+
+<p>The CM clock&rsquo;s rate is a setting of the machine&rsquo;s
+configuration. The 1992 release notes give 7 MHz for a CM-2 and 8 or
+10 MHz for a CM-200, and correct the system administrator&rsquo;s guide,
+which had listed a CM-2&rsquo;s clock as 4 MHz <ref>RN611 p. 12</ref>. A diagnostic run printed
+in the same notes reports, after calibrating the timer, a CM speed of
+7.00 MHz <ref>RN611 p. 31</ref>. The program that printed it, the
+verifier <span data-forward>cmverify</span>
+(<a data-chapter="libraries"></a>), measures the speed against the
+front end&rsquo;s own clock. It reads the front end&rsquo;s time of day,
+starts the CM&rsquo;s timer, waits two seconds, stops the timer and reads
+the time of day again; then it divides the timer&rsquo;s count by the
+seconds that passed and rounds the answer to the nearest half megahertz
+<ref>ARC611 etc.sun4/cmverify, static analysis</ref>. So the figure is
+only as good as the front end&rsquo;s clock: a front end whose clock runs
+fast while it waits reads the speed low (<a data-manual="18"></a>). A
+patch of the same period lists the
+choices the Nexus offers: three crystals, 7, 8 and 8.5 MHz on a CM-2 and 8,
+10 and 10.5 MHz on a CM-200, or an external clock <ref>ARC611 cm-required
+patch/paris/f6104/nexus-clock-patch.lisp</ref>. A crystal here is the
+quartz part that fixes the frequency of a clock.</p>
+
+<p>The guide&rsquo;s 4 MHz is a crystal&rsquo;s name, not the
+machine&rsquo;s speed. The sample configuration shipped with the 1991
+software names the clock by which crystal position is in use, labelled
+4, 5 or 7 MHz, or an external clock, on a CM-2; in comments that also
+cover the CM-1 it says that only one crystal is shipped and that 4 MHz
+is the value to use
+<ref>ARC61 tape 1, cm-required configuration/sample-configuration.lisp</ref>.
+The software for revision 3 of the Nexus treats a setting of 4 MHz and
+one of 7 MHz alike, to stay compatible with the settings written for
+revision 2, and both select 7 MHz on a CM-2
+<ref>ARC61 tape 2, cm-optional boot/beta/f6101/nexus-support.lisp,
+hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>. The
+reference manual follows the setting from the machine&rsquo;s
+configuration to the Nexus (<a data-manual="9.1"></a>,
+<a data-manual="16.6"></a>).</p>
+
+<p>Published papers round the rate in different ways. The 1991 paper on
+the Fortran compiler says that the floating-point unit runs at the
+machine&rsquo;s basic clock rate, &ldquo;about 8 MHz&rdquo;
+<ref>TGF p. 4</ref>, yet reports timings measured on a machine whose clock
+ran at 7 MHz <ref>TGF p. 11</ref>. A 1988 design paper by three of the
+machine&rsquo;s engineers works its examples at 6.5 MHz
+<ref>HA88 p. 12</ref>.</p>
+
+<p>With four ticks to each period of the CM clock, the rates turn into
+times. The table is our arithmetic.</p>
+
+<table>
+<caption>Ticks and cycles at three clock rates</caption>
+<thead>
+<tr><th>CM clock</th><th class="num">One tick</th><th class="num">A 4-tick cycle</th><th class="num">One bit of an add, 15 ticks</th><th class="num">32 bits, 480 ticks</th></tr>
+</thead>
+<tbody>
+<tr><td>7 MHz (CM-2)</td><td class="num">35.7 ns</td><td class="num">143 ns</td><td class="num">536 ns</td><td class="num">17.1 &micro;s</td></tr>
+<tr><td>8 MHz (CM-200)</td><td class="num">31.3 ns</td><td class="num">125 ns</td><td class="num">469 ns</td><td class="num">15.0 &micro;s</td></tr>
+<tr><td>10 MHz (CM-200)</td><td class="num">25 ns</td><td class="num">100 ns</td><td class="num">375 ns</td><td class="num">12.0 &micro;s</td></tr>
+</tbody>
+</table>
+
+<p>The 7 MHz row matches what Thinking Machines published for the CM-2:
+about half a microsecond for each bit <ref>TS90 p. 93</ref>. For a whole
+32-bit addition the published figures differ. The instruction-set chapter
+of the 1987 technical summary gives about 26 microseconds, all overhead
+included, and about 21 for a 32-bit move; its architecture chapter and the
+1990 summary give the addition 21 <ref>TS87 pp. 17, 25; TS90 p. 93</ref>.
+<span class="certainty inference">Those two passages very likely took the
+move&rsquo;s time for the addition</span> (<a data-manual="1.2"></a>). By
+our arithmetic the bits themselves take 17 microseconds at 7 MHz, which
+with a few microseconds for starting the operation fits either figure
+(<a data-manual="9.1"></a>). The table assumes that no access opens a new
+DRAM page and that no refresh intervenes.</p>
+
+<h2 id="performance-monitor">The performance monitor</h2>
+
+<p>The sequencer carries an instrument for measuring itself. The
+<dfn data-term="performance-monitor" data-gloss="A 40-bit counter on the CM-2 sequencer board that counts real time, microcycles, page faults or refreshes, as a microword field directs; the microcode can load it, read it and send it to the front end.">performance monitor</dfn>
+is a 40-bit counter on the sequencer board <ref>SEQSCH sheet 15;
+rev-4-uwdefs, PERF MON</ref>. The microcode loads it from the Y-bus and
+reads it on the D-bus in two parts, the low 32 bits and the high 8, and the
+three-bit field <code>PERF-MON</code> (bits 120 to 122) tells it what to
+count <ref>rev-4-uwdefs, PERF MON</ref>:</p>
+
+<table>
+<caption>The modes of the performance monitor</caption>
+<thead>
+<tr><th class="num">Code</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>no change (the default)</td></tr>
+<tr><td class="num">1</td><td>count real time, until told otherwise</td></tr>
+<tr><td class="num">2</td><td>count this microcycle</td></tr>
+<tr><td class="num">3</td><td>count every microcycle, until told otherwise</td></tr>
+<tr><td class="num">4</td><td>count a page fault in this cycle</td></tr>
+<tr><td class="num">5</td><td>count page faults, until told otherwise</td></tr>
+<tr><td class="num">6</td><td>count refreshes, until told otherwise</td></tr>
+<tr><td class="num">7</td><td>end the lasting mode now in force</td></tr>
+</tbody>
+</table>
+
+<p>The documentation calls the lasting modes sticky. Once one is set, the
+following microwords must leave the field at 0 until code 7 clears it. In
+real-time mode, the documentation says, the counter follows a steady clock
+rather than the microcode clock. It can be loaded or read only while it
+runs on the microcode clock, so not in real-time mode, and after leaving
+real-time mode the microcode must wait at least five microcycles before
+entering it again: three for the worst case of bringing the two clocks into
+step, and two to spare <ref>rev-4-uwdefs, PERF MON</ref>.</p>
+
+<p>On the board the counter is five 8-bit counter chips, with a clock of
+their own <ref>SEQSCH sheet 15</ref>. That clock comes from a second chip
+of the same kind as the clock chip of sheet 20, an 82S105B (U376 on sheet
+15), which the drawing labels the performance monitor&rsquo;s clock state
+machine. It runs on the fast clock, and its inputs include the registered
+cycle-length code, the refresh and synchronization controls, the signals
+that stop and restart the sequencer, the real-time mode, the new-page
+signal, the microcode clock and the Nexus&rsquo;s slow clock
+<ref>SEQSCH sheet 15</ref>. Its program is not on the drawings either, so
+they do not say how often the counter counts in each mode.</p>
+
+<p>The manual for programs inside the sequencer offers the counter to
+programmers as a set of instructions: clear it, start counting one of the
+four kinds of event, stop it, step it by one while it is stopped, and read
+it or send it to the front end as two words through the output FIFO, the
+low 32 bits first and then the high 8 <ref>IMP pp. 19-20</ref>. It warns
+that the instructions that start and stop the counter add one microcycle,
+four ticks, to what is counted <ref>IMP p. 20</ref>.</p>
+
+<p>Thinking Machines&rsquo; 1991 test of the performance monitor states
+what the counter was expected to do
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-performance-monitor.sbin4</ref>
+(research survey &sect;33). A microword that asks to count its own cycle
+adds exactly one, with the carry passing from the low 32 bits into the
+high 8, and the counter wraps from all ones to 0. Clearing it leaves 0 in
+all 40 bits. In the lasting page-fault mode, each load of MADDR that
+opens a new DRAM page in the normal page mode adds one: 2,000 loads that
+alternate between two addresses on different pages count exactly 2,000.
+With the page mode that treats no access as a page fault the same kind of
+loads count none, and with the one that treats every access as a page
+fault, loads of one address over and over count some. The test&rsquo;s measurements of real time come up
+in the last section of this chapter
+(<a data-microcode="3.8"></a>).</p>
+
+<p class="unknown">Whether clearing the counter also ends a lasting mode
+is not known: every routine of the test that sets a mode ends it with
+code 7.</p>
+
+<p>The timers that programs use to time their parallel code were built on
+the same counter. The 1992 release notes report a fixed bug: when the
+machine switched from one user&rsquo;s program to another, the
+performance monitor was reloaded wrongly, and programs timing themselves
+could see wildly wrong times, even negative ones <ref>RN611 p. 12</ref>.
+The reference manual notes that the counter is also how Thinking Machines
+measured the timings above (<a data-manual="9.4"></a>).</p>
+
+<h2 id="disagreement">Where two documents disagree</h2>
+
+<p>The microword documentation and the manual for programs inside the
+sequencer describe the same counter, the performance monitor&rsquo;s count
+of real time, in ways that cannot both be right:</p>
+
+<ul>
+<li>The microword documentation says each count is 125 nanoseconds, four
+ticks <ref>rev-4-uwdefs, PERF MON</ref>. That makes a tick 31.25
+nanoseconds and the CM clock 8 MHz.</li>
+<li>The manual says the counter counts the crystal&rsquo;s clock divided by
+four, and that on an 8 MHz machine each count is therefore 500
+nanoseconds: &ldquo;4 125 ns ticks&rdquo; <ref>IMP pp. 19-20</ref>. It
+takes the 8 MHz clock itself as the thing divided by four.</li>
+</ul>
+
+<p class="inference">The five sources of the first section all put four
+ticks in one period of the CM clock, which agrees with the microword
+documentation. The reference manual concludes that the 500 nanoseconds is
+a slip for 125 (<a data-manual="9.1"></a>).</p>
+
+<p>Thinking Machines&rsquo; own 1991 test of the performance monitor
+fits the microword documentation
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-performance-monitor.sbin4</ref>.
+It runs 4,000 microcycles with each of nine cycle-length codes, those
+the table gives 4 to 11 ticks and 14, counts real time, and expects
+about N &times; 1,000 counts for the code the table gives N ticks. The
+12-tick code is not tested. Our arithmetic: 4,000 microcycles of N ticks
+are 4,000 &times; N ticks, and at one count every four ticks that is
+N &times; 1,000 counts. <span class="certainty inference">So the test
+expects one count every four ticks, with the table&rsquo;s length for
+each of those nine codes</span>: it names each code by the table&rsquo;s
+own name and never states the unit it counts in. The same test counts
+the refreshes in an equal run and accepts the real-time count only if
+each refresh adds two or three counts, with 16 counts of slack. At one
+count every four ticks <span class="certainty inference">it expects a
+refresh to take 8 to 12 ticks</span>: the 8 of the manual for programs
+inside the sequencer, and not its 4 once a run holds more than 16
+refreshes. The test states what Thinking Machines expected rather than
+what a machine measured (<a data-manual="9.1"></a>,
+<a data-manual="9.2"></a>).</p>
+
+<p>The same manual contains a third figure that fits neither. It warns that
+when the counter counts fast-clock ticks, its low 32 bits overflow after
+only 132 seconds <ref>IMP p. 20</ref>. Our arithmetic: 2<sup>32</sup>
+periods of a 32 MHz clock, the fast clock of an 8 MHz machine, take about
+134 seconds, close to the manual&rsquo;s figure. One count every 125
+nanoseconds would overflow after about 537 seconds, and one every 500
+nanoseconds after about 2,150. The manual&rsquo;s figure that a count of
+microcycles would not overflow for 23 days fits none of these rates
+either.</p>
+
+<p class="inference">So the 132 seconds was very likely worked out for a
+count on every tick of the fast clock (<a data-manual="9.1"></a>).</p>
+
+<p class="unknown">The manual&rsquo;s overflow sentence thus reads as if the
+counter counted every tick, while the microword documentation says every
+fourth tick, and the 1991 test&rsquo;s numbers <span class="certainty
+inference">fit every fourth tick</span>. Which was true of the hardware
+is not known. The drawings
+cannot settle it, because the counter&rsquo;s clock comes from its own
+clock chip on sheet 15, whose program is not drawn
+<ref>SEQSCH sheet 15</ref>. A measurement on a working machine would.</p>
+
+<p>Two recorded readings from working machines come close. The timer
+that the verifier calibrates is a microcode routine that sets the
+performance monitor counting real time
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/timer-uc.lisp</ref>,
+and the verifier divides that count by the seconds the front end
+measured, as the section on clock rates above described
+<ref>ARC611 etc.sun4/cmverify, static analysis</ref>. The run printed
+in the release notes reported 7.00 MHz <ref>RN611 p. 31</ref>, so that
+machine&rsquo;s counter counted real time about 7 million times a
+second, as its front end&rsquo;s clock measured it. The notes do not
+say how fast that machine&rsquo;s clock ran, and a CM-2 could have a
+7, 8 or 8.5 MHz crystal. Our arithmetic: a count on every tick of the
+fast clock, four times the CM clock, would have printed 28.00 or more
+whichever crystal it had, and one count every 500 nanoseconds 2.00, so
+the reading rules out both.
+<span class="certainty inference">If the machine ran at 7 MHz, the
+reading fits one count every four ticks, the microword
+documentation&rsquo;s rate</span> (<a data-manual="18"></a>). The 1991
+user&rsquo;s guide prints, in a timing example, a CM speed of 7.04633
+MHz <ref>UG61 p. 104</ref>. The verifier&rsquo;s routine prints only two
+decimals, so some other routine printed that figure, and which one is
+not known; <span class="certainty inference">if it measured the same
+way, it is a second reading of about 7 million counts a second</span>.
+Both readings round or trust the front end&rsquo;s clock, so they
+support the documentation&rsquo;s rate without pinning it exactly.</p>
+
+<section class="in-short">
+<ul>
+<li>The Nexus gives every sequencer a fast clock and the slow CM clock.
+Four ticks of the fast clock make one period of the CM clock: 143
+nanoseconds on a 7 MHz CM-2.</li>
+<li>A microcycle, one microword, normally lasts four ticks. The
+<code>CLK-CNTL</code> field asks for 5 to 12 or 14, and its code sets the
+length of the next cycle, the one in which the word&rsquo;s nanoinstruction
+runs.</li>
+<li>Page faults and refreshes lengthen cycles too; the clock chip on
+sheet 20 receives the signals for them, but its program is not on the
+drawings. It never sees the operation, so a write very likely lasts what
+its <code>CLK-CNTL</code> code asks for; the assembler gives a STORE 7
+ticks, the manual for programs inside the sequencer says 8.</li>
+<li>The assembler computed lengths: 4 ticks for LOADA and LOADB, 7 for
+STORE, 9 for ROUTE, 14 for READ. The shipped microcode mostly follows it,
+so one bit of an add takes 15 ticks.</li>
+<li>CM-2s ran at 7 MHz, CM-200s at 8 or 10 MHz.</li>
+<li>The manual for programs inside the sequencer and the microword
+documentation disagree about the real-time count; a third figure in the
+manual fits neither. Thinking Machines&rsquo; 1991 test expects counts
+that <span class="certainty inference">fit the documentation&rsquo;s
+rate and lengths, and a refresh of 8 to 12 ticks</span>. The
+verifier&rsquo;s 7.00 MHz in a recorded run rules out 500 nanoseconds
+and a count on every tick, and <span class="certainty inference">fits
+one count every four ticks if that machine ran at 7 MHz</span>.</li>
+<li>A 40-bit performance monitor counts real time, microcycles, page faults
+or refreshes, on a clock made by a chip of its own whose program is not
+drawn.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The cycle lengths and the performance monitor&rsquo;s modes come from
+the microword documentation in the 1991 assembler, and the assembler&rsquo;s
+rule from its own code; the clock logic from sheets 15 and 20 of the 1987
+schematics; what lengthens a cycle from the 1989 manual for programs inside
+the sequencer; the clock rates from the 1992 release notes and patches,
+the sample configuration and Nexus software of 1991, and published
+papers; the published speeds from the 1987 and 1990
+technical summaries; the ratio of the two clocks from comments in the
+microcode and the microword documentation; the 1991 test&rsquo;s
+expectations from its compiled code; the verifier&rsquo;s calibration
+from its compiled code and the 1991 timer microcode; and the counts from
+the shipped microcode, read with the project&rsquo;s research tools. The
+reference manual treats timing in <a data-manual="9"></a> and the
+verifier in <a data-manual="18"></a>, and its
+microcode companion the fields in <a data-microcode="3.8"></a> and the
+cost of one add in <a data-microcode="1.4"></a>.</p>
+</section>

@@ -1,0 +1,4 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta sprint version-2
+nop fp-ld-stat=1 fp-dynamic=1
+expect stop part-unmodeled

@@ -1,0 +1,10 @@
+# A view= list naming ybuss, which microword_datapath_t lacks. The
+# generator cannot know the view's members; the form function that copies
+# the member, and the input structure that declares it with its view
+# type, do not compile.
+# no-compile: ybuss
+@@ old
+view=ybus@FPARG-INSTR cite=
+@@ new
+view=ybuss@FPARG-INSTR cite=
+@@ end

@@ -1,0 +1,602 @@
+<p class="lede">Chapter 2 built an addition out of three kinds of cycle and two
+truth tables. This chapter shows that the same few parts do nearly
+everything else a program needs: subtraction, comparison, logic, constants,
+copying, clearing and multiplication. It ends with the processor
+chip&rsquo;s own list of cycle sequences and with what each operation
+costs.</p>
+
+<h2 id="subtraction">Subtraction</h2>
+
+<p>Paris has a subtract instruction next to its add
+<ref>TS90 p. 84</ref>. On one-bit processors subtraction works like
+addition, one place at a time from the least significant bit. The
+microcode of 1991 uses the two&rsquo;s complement form of Chapter 2:
+taking B away from A is the same as adding to A the number made by
+turning every bit of B over and then adding 1
+<ref>ARC61 tape 2, cm-optional paris/hardware/integer/f6101/integer-add-subtract.lisp</ref>.
+Both steps fit inside the truth tables, so nothing new is needed in the
+hardware.</p>
+
+<p>The loop is the same as for an addition: LOADB, LOADA and STORE for
+each bit. Only the two tables change. Each works on A, on B turned over,
+and on the flag F that carries from place to place. The result bit is 1
+when an odd number of A, NOT B and F are 1, and the carry out is 1 when
+at least two of them are. The first bit is different, because the 1 of
+the two&rsquo;s complement still has to be added. In a plain subtraction,
+which takes no carry from an earlier operation, the first bit does not
+read the flag at all. It uses two tables that give what the general ones
+give when F is 1: the result is A exclusive-or B, and the carry is A or
+NOT B. That supplies the extra 1
+<ref>ARC61 tape 2, cm-optional paris/hardware/integer/f6101/integer-add-subtract.lisp</ref>.</p>
+
+<p>Written out over the eight positions in the way of Chapter 2, the
+general tables are these. The source gives them as formulas; the bit
+patterns and the hexadecimal names are ours.</p>
+
+<table class="bits">
+<caption>Truth tables for subtraction, A &minus; B goes to A</caption>
+<thead>
+<tr><th class="label">Position (4A + 2B + F)</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr>
+<tr><th class="label">Inputs A B F</th><th>111</th><th>110</th><th>101</th><th>100</th><th>011</th><th>010</th><th>001</th><th>000</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">Sum (odd number of A, NOT B, F)</td><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td></tr>
+<tr><td class="label">Carry (two or more of A, NOT B, F)</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+</tbody>
+</table>
+
+<p>In hexadecimal the Sum table is 69 and the Carry table B2. Here is
+6 &minus; 3 in four bits, with A = 0110 and B = 0011, read from the least
+significant bit up. The numbers are made up.
+<span class="synthetic">Synthetic example</span></p>
+
+<table class="bits">
+<caption>Subtracting 6 &minus; 3 in four rounds of three cycles</caption>
+<thead>
+<tr><th class="label">Bit (place value)</th><th>B</th><th>A</th><th>F (carry in)</th><th>Position</th><th>Difference written</th><th>Carry out</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">0 (ones)</td><td>1</td><td>0</td><td>1 (built into the first tables)</td><td>3</td><td>1</td><td>0</td></tr>
+<tr><td class="label">1 (twos)</td><td>1</td><td>1</td><td>0</td><td>6</td><td>1</td><td>0</td></tr>
+<tr><td class="label">2 (fours)</td><td>0</td><td>1</td><td>0</td><td>4</td><td>0</td><td>1</td></tr>
+<tr><td class="label">3 (eights)</td><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td></tr>
+</tbody>
+</table>
+
+<p>Read upward, the differences are 0011, which is 3. The cycles are the
+same LOADB, LOADA and STORE as in addition, so a subtraction costs exactly
+what an addition costs. The carry has a meaning of its own here: it is 1
+exactly where a place did not need to borrow, as a person would on paper,
+from the place above
+<ref>ARC61 tape 2, cm-optional paris/hardware/integer/f6101/integer-add-subtract.lisp</ref>.
+The last carry of the example is 1, so the subtraction as a whole needed
+no borrow: A was at least as large as B.</p>
+
+<h2 id="comparison">Comparing numbers</h2>
+
+<p>Many Paris instructions leave their answer in a flag instead of in
+memory. The comparison of two unsigned integers, for example, sets each
+virtual processor&rsquo;s test flag to 1 if the first number is greater
+than the second <ref>TS90 p. 83</ref>. A comparison is a subtraction that
+keeps only the carry.</p>
+
+<p>The 1991 microcode compares unsigned numbers that way. For &ldquo;A
+greater than B&rdquo; it runs the same three cycles per bit, from the
+least significant bit up, with the subtraction&rsquo;s Carry table B2
+writing the test flag. The Sum table gives the A bit unchanged: 11110000,
+or F0, the table that is 1 exactly where A is 1. Each STORE therefore
+writes A&rsquo;s own bit back where it came from, and memory is left as
+it was. For the first bit the flag is not read and counts as 0. After
+the last bit the test flag holds 1 exactly where A was greater than B.
+For &ldquo;less than&rdquo; the same code runs with the two fields
+swapped
+<ref>ARC61 tape 2, cm-optional paris/hardware/integer/f6101/integer-comparison-uc.lisp</ref>.
+Starting from 0 instead of the subtraction&rsquo;s 1 takes one more away,
+which is why the last carry answers &ldquo;greater than&rdquo; and not
+&ldquo;at least as large&rdquo;.</p>
+
+<p>Other questions need other tables. A Carry table of our own, BE, which
+turns the flag on as soon as A and B differ in any place, would ask
+whether the two numbers are unequal.
+<span class="synthetic">Synthetic example</span></p>
+
+<p>The flag that a comparison leaves can then decide what happens next.
+The context flag can be read and written like any other one-bit field
+<ref>HA88 p. 15</ref>, so a program can turn the result of a comparison
+into the context for the operations that follow, and only the processors
+where the comparison held will take part. The instructions that change
+the context flag are among the few that run in every processor whatever
+its context <ref>TS90 p. 83; HA88 p. 15</ref>; otherwise a processor that
+had dropped out could never come back.</p>
+
+<h2 id="bitwise-logic">Logic, one bit at a time</h2>
+
+<p>Logical operations are the easiest of all, because each place stands
+alone and nothing carries. The Sum table alone does the work. Chapter 2
+gave the chip specification&rsquo;s example, the table for &ldquo;A and
+B&rdquo;, 11000000 <ref>BETA p. 4</ref>. In the same way, &ldquo;A or
+B&rdquo; is 11111100, &ldquo;A exclusive-or B&rdquo; (1 where the two
+bits differ) is 00111100, and &ldquo;not A&rdquo; is 00001111. Each takes
+the usual three cycles per bit.</p>
+
+<p>An operation on one field needs only two cycles per bit. The chip
+specification lists a sequence that starts with a single LOADB, which
+delivers the Sum table and the choice of context once for the whole
+field, and then repeats LOADA and STORE for each bit
+<ref>BETA pp. 11-12</ref>. It names the operations that fit: turning
+every bit of a field over, and moving a field from one place to another
+<ref>BETA p. 13</ref>. A move is a Sum table that passes A through,
+written to a different address. That is allowed because these operations
+run unconditionally: with no processor sitting out, nothing has to be
+written back from the C latch, so the STORE may go anywhere
+<ref>BETA p. 11</ref>.</p>
+
+<h2 id="loadi-cycle">Data from the sequencer: LOADI</h2>
+
+<p>Everything so far has computed with bits already in memory. Programs
+also need numbers that come from outside: the 1 in &ldquo;add 1 to
+every element&rdquo;, or a value that the front-end program has just
+worked out. The Paris add instruction, for example, comes in forms with an
+immediate operand, a number given in the instruction itself
+<ref>TS90 p. 83</ref>. The processor chip has a kind of cycle for bringing
+such data in.</p>
+
+<p>
+<dfn data-term="loadi" data-gloss="The kind of cycle that loads each processor's A latch from the 16 data bits of the nanoinstruction itself instead of from memory, so that the sequencer can hand data to the processors. It also loads the C latch from memory and sets the condition latch from the chip-select pin.">LOADI</dfn>,
+code 5 in Chapter 2&rsquo;s table, loads the A latch from the
+nanoinstruction&rsquo;s own 16 data bits instead of from memory. In the
+same cycle it does three more things <ref>BETA p. 8</ref>:</p>
+
+<ul>
+<li>it loads the C latch from memory, at the cycle&rsquo;s bit address, as
+LOADA would;</li>
+<li>it replaces the Sum truth table with one that passes A straight
+through;</li>
+<li>it sets the condition latch to 1 in every processor of a chip whose
+chip-select pin is on, and to 0 in every other chip.</li>
+</ul>
+
+<p>The low-level programmers&rsquo; manual draws LOADI as a path from the
+instruction into the A latch, beside the paths from memory
+(<a data-fig="cmis-chip-diagram"></a>).</p>
+
+<figure data-fig="cmis-chip-diagram" data-crop="CMIS" data-page="12"
+ data-box="0.11 0.075 0.915 0.955"
+ data-alt="Block diagram of one processor from the low-level programmers&rsquo; manual. A tall box labelled memory on the left feeds three latches, C, A and B, through paths labelled Load A, Load B and Rug-W-A; a path labelled Load I comes from above into the A latch. A and B and a flag feed an ALU with Sum and Carry outputs. A flag file holds Test, Overflow, Carry, Context and 0, with read and write multiplexers. A multiplexer controlled by the context flag chooses between Sum and the C latch for the store into memory.">
+<figcaption>One processor as drawn in the low-level programmers&rsquo;
+manual. The path marked Load I enters the A latch from the
+nanoinstruction; Load A fills both A and C from memory
+<ref>CMIS p. 12</ref>.</figcaption>
+</figure>
+
+<p>A LOADI followed by a STORE is how the sequencer writes data into
+memory directly. Every chip receives the same nanoinstruction, but only
+in the chips picked out by chip select does the condition latch hold 1.
+Those chips write their A latches, the data from the sequencer, through
+the Sum output into memory; every other chip writes back the old bits
+held in C, and its memory stays as it was <ref>BETA p. 11</ref>.
+<a data-fig="loadi-constant"></a> follows the two cycles, with made-up
+bit patterns. Because each processor on a chip has its own A latch, the
+16 processors of a chip can receive 16 different bits
+<ref>BETA p. 12</ref>.
+<span class="synthetic">Synthetic example</span></p>
+
+<figure data-fig="loadi-constant" data-svg="loadi-constant.svg"
+ data-alt="Two chips side by side, each with 16 processors drawn as columns. Row by row: the same 16-bit pattern arrives on the instruction wires of both chips and is copied into the A latches; each chip's C latch holds its old memory bits; the condition latch is all 1s in the chip picked by chip select and all 0s in the other. After the STORE, the selected chip's memory holds the pattern and the other chip's memory still holds its old bits.">
+<figcaption>A LOADI and a STORE. Every chip loads the same 16 bits into its
+A latches, but only the chip picked by chip select writes them; the
+others write back their old bits from the C latch. The bit patterns are
+made up.</figcaption>
+</figure>
+
+<p class="inference">Which of the 16 instruction bits reaches which
+processor is not stated in the chip specification. The reference
+manual&rsquo;s microcode companion infers that processor <var>i</var> of a
+chip takes bit <var>i</var>, so that a LOADI and a STORE write a 16-bit
+pattern across the chip (<a data-microcode="3.11"></a>). The figure draws
+it that way.</p>
+
+<p>The low-level programmers&rsquo; manual describes LOADI differently in
+its text: it says the cycle loads a constant bit into both the A and the
+C latch <ref>CMIS pp. 8, 19</ref>. Its own drawing takes the Load I path
+to the A latch alone <ref>CMIS p. 12</ref>, and the chip specification
+says the C latch is loaded from memory <ref>BETA pp. 8, 12</ref>. This
+book follows the specification.
+<span class="certainty inference">Only the specification&rsquo;s version
+lets the constant-operand sequence of the next section leave the
+processors that sit out unchanged, since they write back C</span>.</p>
+
+<p class="unknown">Which version the chips themselves follow is not
+known. Thinking Machines&rsquo; 1991 microcode leans on the
+specification&rsquo;s. The comments of its routine that marks a single
+processor, which <a href="bit-serial-arithmetic.html#one-processor">a
+later section</a> describes, count on the chips
+that are not selected writing back what the LOADI put in C
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>.
+Another routine writes a 32-bit value into one node with a LOADI and a
+STORE to each of its two chips in turn, and the low-level
+programmers&rsquo; manual says it writes that node only
+<ref>CMIS p. 21; ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>.
+<span class="certainty inference">That holds only if the other chips&rsquo; LOADI filled C from memory.</span> A
+library of programs for the sequencer that came with the 1992 system
+software runs that routine, and a function that Thinking
+Machines&rsquo; Lisp software offers to other programs calls the
+library&rsquo;s program
+<ref>ARC611 microcode-cm2/fpu-utility-imps.ilb; ARC61 tape 2, cm-optional imps/f6102/memory-accessors.lisp, memory-accessor-imps.lisp</ref>.
+All of this rests on Thinking Machines&rsquo; own statements and design,
+not on a measurement of the chips, and which programs ran these routines in
+normal use is not recorded. The reference manual keeps the question open
+(<a data-manual="22"></a>, question 19).</p>
+
+<h2 id="constant-operands">Adding a constant</h2>
+
+<p>An operand that is the same number in every processor and comes from
+the sequencer, not from memory, is a
+<dfn data-term="constant-operand" data-gloss="An operand that is the same number in every processor and is supplied by the sequencer, one bit per cycle through LOADI, instead of being read from each processor's memory.">constant operand</dfn>.
+To add one, the sequencer supplies one bit of the constant per round in
+place of the bit that LOADA would have read. The low-level
+programmers&rsquo; manual gives the sequence: LOADA, LOADI, LOADB and STORE
+for each bit, the constant held in a register of the sequencer and used
+from its least significant bit upward. After 32 rounds the constant has
+run out, and further bits count as 0. Every processor receives the same
+bit of the constant <ref>CMIS p. 19</ref>.</p>
+
+<p>Why four cycles, and why in that order? The chip specification answers
+with a small table (<a data-fig="beta-immediate"></a>)
+<ref>BETA p. 12</ref>. Each cycle leaves something behind that the STORE
+will use, and a later cycle may overwrite what an earlier one left:</p>
+
+<ul>
+<li>LOADA comes first only for the Carry truth table and the flag it names
+as F. The bit it reads is overwritten at once, and the specification notes
+that LOADA&rsquo;s address does not matter.</li>
+<li>LOADI then puts the constant bit into A and reloads C from memory; the
+specification asks that its address be the STORE&rsquo;s address when the
+operation is conditional. But LOADI also spoils the Sum table and sets the
+condition latch from chip select.</li>
+<li>LOADB comes after LOADI to repair both: it reads the memory operand
+into B and brings back the right Sum table and the condition latch,
+set again from the context flag.</li>
+<li>STORE then writes the result, or writes C back in processors that sit
+out.</li>
+</ul>
+
+<figure data-fig="beta-immediate" data-crop="BETA" data-page="12"
+ data-box="0.11 0.308 0.75 0.506"
+ data-alt="Typewritten passage from the Beta chip specification describing the LOADA LOADI LOADB STORE sequence for immediate arithmetic, followed by a table headed Why this instruction works. Its columns are LoadA, LoadI, LoadB and Store, and its rows A, B, C, F, Cond, Alu-Sum and Alu-Carry say which cycle sets each and what the Store uses.">
+<figcaption>The chip specification&rsquo;s explanation of the four-cycle
+sequence for arithmetic with a constant: which cycle sets each latch and
+table, and which value the STORE finally uses <ref>BETA p. 12</ref>.</figcaption>
+</figure>
+
+<p>So adding a constant takes four cycles per bit where adding two fields
+takes three: the constant comes from the sequencer but costs more, not
+less. The specification itself leaves an open question under its table,
+asking which sequence would do an unconditional two-address addition of a
+constant <ref>BETA p. 12</ref>.</p>
+
+
+<h2 id="clear-and-copy">Clearing and copying</h2>
+
+<p>Filling a field with one value is common work: a sum must start at 0,
+a flag field at 1. The chip specification&rsquo;s sequence for it is a
+single LOADI followed by one RUG cycle per bit <ref>BETA pp. 11-13</ref>.
+The LOADI puts the wanted bit in every processor&rsquo;s A latch, and
+each following RUG cycle of the kind called RUG-R-C writes the A latch
+into memory at its own address, in every chip at once
+<ref>BETA pp. 9, 11-13</ref>. A field of <var>n</var> bits is filled in
+<var>n</var> + 1 cycles, one per bit after the first, which is faster than
+any arithmetic sequence.</p>
+
+<p>The same parts copy a field. A LOADI loads the C latch from the source
+address, and a RUG cycle of the kind called RUG-R-A writes the C latch to
+the destination, two cycles per bit. On the way the bits pass through the
+circuit that rearranges bits before they reach memory, so the copy can
+also exchange bits between the processors of a chip
+<ref>BETA pp. 9, 12</ref>.
+<a data-chapter="hypercube"></a> explains that circuit. The specification
+also says that a move is faster with LOADI and RUG-W-A, but a RUG-W-A
+writes a chip register and never memory <ref>BETA pp. 9, 13</ref>;
+<span class="certainty inference">the sentence probably means
+RUG-R-A</span>.</p>
+
+<p>For whole numbers, the low-level programmers&rsquo; manual offers
+routines that write a constant of 1 to 32 bits into a field, either in
+every processor or only in those whose context flag is 1
+<ref>CMIS p. 20</ref>.</p>
+
+<h2 id="multiplication">Multiplication</h2>
+
+<p>Multiplication is where one-bit processors are at their weakest. Each
+bit of a product can depend on every bit of both numbers, and a processor
+that sees one bit at a time has to build the product step by step
+<ref>HA88 p. 7</ref>. The method is the one taught for long
+multiplication on paper, in binary:
+<dfn data-term="shift-and-add" data-gloss="Multiplying by adding one number into a running total once for each 1 bit of the other number, each time shifted up to that bit's place.">shift-and-add multiplication</dfn>.
+For each bit of the multiplier that is 1, the multiplicand, shifted up to
+that bit&rsquo;s place, is added into a running total. In binary the
+multiplier&rsquo;s bits are only 0 or 1, so each step either adds the
+shifted multiplicand or adds nothing.</p>
+
+<p>On the CM-2 the choice between the two is made with context. The 1988
+technical report describes it: the processors shift one operand and add it
+to the result, using the matching bit of the other operand as the context
+flag for that addition, so the addition happens only where the bit is 1.
+A 16-bit multiplication is then 16 conditional additions
+<ref>HA88 p. 15</ref>.</p>
+
+<p>Shifting costs nothing. A field&rsquo;s place in memory is just a bit
+address, so &ldquo;the multiplicand shifted <var>k</var> places up&rdquo;
+only means starting the addition <var>k</var> bit addresses higher in the product
+field. <a data-fig="multiply-by-adds"></a> follows two processors through
+a 4-bit multiplication. Each starts with the product field cleared; at
+step <var>k</var> the sequencer copies bit <var>k</var> of the multiplier
+into the context flag and adds the multiplicand into the product,
+<var>k</var> places up. Both processors receive the same nanoinstructions,
+but their own multiplier bits decide which additions they take part in.
+<span class="synthetic">Synthetic example</span></p>
+
+<figure data-fig="multiply-by-adds" data-svg="multiply-by-adds.svg"
+ data-alt="Two panels, one per processor. Processor 1 multiplies 5 by 3: M is 0101 and Q is 0011. In step 0 the context flag is bit 0 of Q, which is 1, and 0101 is added to the cleared product at bits 0 to 3, giving 00000101. In step 1 the flag is 1 and 0101 is added one place up, giving 00001111. In steps 2 and 3 the flag is 0 and the processor sits out. The result is 15. Processor 2 multiplies 6 by 2: in step 0 the flag is 0 and it sits out; in step 1 it adds 0110 one place up, giving 00001100; steps 2 and 3 sit out. The result is 12.">
+<figcaption>Multiplication as conditional additions in two processors. At
+step <var>k</var>, bit <var>k</var> of the multiplier Q is the context flag,
+and the multiplicand M is added into the product P starting <var>k</var>
+places up. A made-up 4-bit example.</figcaption>
+</figure>
+
+<p>In the example the product field is twice as long as the numbers, so
+it keeps every bit of the result. The figure follows the report&rsquo;s
+description, in which the multiplier&rsquo;s bit becomes the context flag
+itself.</p>
+
+<p>The microcode that shipped in 1991 differs in one detail: it leaves the
+context flag alone, so that a processor that was sitting out before the
+multiplication stays out. Each step takes four parts. The first sets the
+test flag to the multiplier&rsquo;s bit AND the context flag. The second
+clears the carry. The third adds the multiplicand into the product,
+<var>k</var> places up, in the processors whose test flag is 1. The last
+writes the final carry into the place above the addition
+<ref>ARC61 tape 2, cm-optional paris/hardware/integer/f6101/multiply-uc.lisp</ref>.
+Each part is made of rounds of LOADB, LOADA and STORE: one round each for
+the first, second and last parts, and one per bit for the addition.</p>
+
+<p class="inference">For <var>n</var>-bit numbers a step is then
+<var>n</var> + 3 rounds, 3<var>n</var> + 9 cycles, and the whole
+multiplication about 3<var>n</var>(<var>n</var> + 3) cycles, besides the
+cycles that clear the product first and move it to its destination. A
+16-bit multiplication comes to about 3 &times; 16 &times; 19 = 912
+cycles, some 19 times the 48 cycles of a 16-bit addition. This is our
+count from the microcode; the reference manual makes the same estimate
+(<a data-manual="4.4"></a>), and the sources give no measured time for a
+bit-serial multiplication.</p>
+
+<p>The same report says that integer multiplication is one of the jobs
+suited to the floating-point chips, which work on whole words
+<ref>HA88 pp. 7, 9</ref>. <a data-chapter="sprint"></a> and
+<a data-chapter="weitek"></a> describe those chips. The 1991 system
+software hands integer multiplication to them only on machines with the
+later 64-bit floating-point chip, the <a data-term="wtl3164" data-forward>WTL3164</a>. There it sends a multiplication of two
+fields to the floating-point chips when the numbers are 4 to 32 bits long,
+if signed, or 5 to 31 bits long, if unsigned. Other lengths, and every
+multiplication on other machines, run as conditional additions
+<ref>ARC61 tape 2, cm-optional paris/hardware/fp/f6101/integer-multiplies.lisp; ARC611 lib.sun4/libparis2-6104-pg.a</ref>.</p>
+
+<h2 id="flags-in-memory">Flags kept in memory</h2>
+
+<p>Paris gives every virtual processor its own flags: a carry, an
+overflow, a test and a context flag, which many instructions set or read
+<ref>TS90 p. 83</ref>. The hardware has only one set of flags in each
+physical processor. When a physical processor plays several virtual
+processors, each one&rsquo;s flags must live somewhere else between turns,
+and that somewhere is memory: Paris keeps each virtual processor&rsquo;s
+flags as one-bit fields and copies them into the hardware flags when they
+are needed <ref>TS90 p. 91; CMIS p. 13</ref>.</p>
+
+<p>The low-level programmers&rsquo; manual has routines for the copying.
+They move any combination of the four flags between the hardware and
+memory, in either direction. The sequencer keeps one address register per
+flag, pointing at the memory bit that holds that flag for the current
+virtual processor, and the routines read or write the bits at those
+addresses <ref>CMIS p. 13</ref>. When a loop moves on to the next virtual
+processor, a single instruction advances each flag&rsquo;s address by a
+stored step <ref>IMP p. 18</ref>. The copy itself can run unconditionally
+or only where the context flag, as it was before the copy, is 1
+<ref>CMIS p. 13</ref>.</p>
+
+<p>The two kinds of flag stay distinct. The manual for programs inside the
+sequencer describes a jump that skips a block of work when no processor at
+all has its hardware context flag set, and it stresses that this is the
+flag in the processor, &ldquo;not the PARIS Context Flag bit field in
+memory&rdquo;. The test costs 6 cycles when the jump is not taken, so it
+pays only where all processors are often idle together
+<ref>IMP p. 18</ref>.</p>
+
+<h2 id="one-processor">Reading and writing one processor</h2>
+
+<p>Sometimes the front end needs to read or set a single value in a single
+processor. The chip-level tools work on a whole chip: Chapter 3 showed a
+READ bringing back 16 bits from a chip picked by chip select, and a LOADI
+with a STORE, earlier in this chapter, writes into a whole chip. For one
+processor, the low-level programmers&rsquo; manual combines context with
+a constant write. One routine sets the hardware context flag of a single
+physical processor, named by its number from 0 to 65,535, and clears it
+in all others; the conditional constant write described above then
+writes a value of up to 32 bits into that processor alone
+<ref>CMIS p. 20</ref>. The 1991 microcode makes the selection with the
+LOADI and STORE pair of <a data-fig="loadi-constant"></a>: it picks the processor&rsquo;s chip
+with chip select and sends a pattern with a single 1, at the
+processor&rsquo;s place among the chip&rsquo;s 16, which the STORE writes
+into the context flag <ref>ARC61 tape 2, cm-optional
+cmis/uc/f6101/mi-read-write.lisp</ref>.
+<span class="certainty inference">That marks the right processor only if
+processor <var>i</var> of a chip takes instruction bit <var>i</var>, the
+order <a data-fig="loadi-constant"></a> assumes</span>. Of the files searched,
+the run-time libraries, programs and microcode files of the 6.1.1
+patch tape and the optional software on the second base tape, none names this routine except where it is defined (research
+survey &sect;30).</p>
+
+<p>A matching routine reads a field of up to 32 bits from one physical
+processor into a register of the sequencer, filling the rest of the
+register with zeros or with copies of the sign bit. The manual adds that
+the routine disturbs the contents of the floating-point interface chip
+<ref>CMIS p. 20</ref>, and the 1991 microcode shows why. A READ brings
+back one bit from each of 16 processors, while the routine wants up to 32
+bits from one. So it first turns the field on its side. It loads the
+field, from all 32 processors of the node, into the circuit of the
+interface chip that turns rows into columns, the
+<a data-term="transposer" data-forward>transposer</a>, and writes the
+wanted processor&rsquo;s bits back into memory as a single word across
+the node, one bit per processor, at an address the system keeps for
+scratch work. Then two READ cycles bring that word back to the sequencer,
+16 bits from each of the node&rsquo;s two processor chips, picked one
+after the other with chip select as Chapter 3 described. The even chip&rsquo;s
+16 bits become bits 15 to 0 of the value, and the odd chip&rsquo;s bits 31
+to 16
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>.</p>
+
+<h2 id="beta-sequences">The chip&rsquo;s own list of sequences</h2>
+
+<p>The chip specification gathers the useful orders of cycles in one
+list (<a data-fig="beta-sequences"></a>). By its own account the list
+covers every feature of the chip and is enough for nearly all code,
+though it leaves room for other orders where they save cycles
+<ref>BETA p. 11</ref>.</p>
+
+<figure data-fig="beta-sequences" data-crop="BETA" data-page="11"
+ data-box="0.105 0.193 0.815 0.405"
+ data-alt="Typewritten list from the Beta chip specification. On the left, sequences of cycle names such as LOADB, LOADA, STORE and LOADI, RUG-R-C; on the right, what each is for, such as a two address arithmetic operation, a direct memory write to the selected chip, a three address arithmetic operation, a communications step, a direct memory read, moves between memory and RUG registers, an immediate arithmetic operation, a 2-D NEWS transmission sequence, clearing memory, and unconditional one-operand operations.">
+<figcaption>The chip specification&rsquo;s list of common cycle sequences
+and their uses <ref>BETA p. 11</ref>.</figcaption>
+</figure>
+
+<p>Most of the list is now familiar. LOADB, LOADA, STORE is the
+arithmetic of Chapter 2; LOADI, STORE writes into the selected chip; READ
+reads from it; LOADA, LOADI, LOADB, STORE adds a constant; LOADI followed
+by RUG cycles clears or copies; and the pairs of RUG cycles move bits
+between memory and the chip&rsquo;s registers <ref>BETA pp. 11-12</ref>.
+Three entries are new:</p>
+
+<ul>
+<li><strong>LOADB, LOADA, RUG-W-A, STORE</strong> puts the result of a
+conditional operation in a third field: A + B going to a field D, say.
+Chapter 2
+explained the problem: a processor that sits out writes back the C latch,
+which holds the bit LOADA read from A, not the old bit of the result
+field. The extra RUG-W-A cycle has the same address as the STORE and
+reloads the C latch from the result field, so a processor that sits out
+writes back the result field&rsquo;s own bit. The register it writes,
+which is not wanted, is normally the &ldquo;sink&rdquo;, which ignores
+what it is given <ref>BETA p. 11; CMIS p. 18</ref>.</li>
+<li><strong>LOADB, LOADA, STORE, ROUTE</strong> is one step of
+communication through the router, and the sequences of STOREs pass data
+across the NEWS grid <ref>BETA pp. 11-12</ref>.
+<a data-chapter="router"></a> and <a data-chapter="news"></a> explain
+them.</li>
+<li><strong>LOADA, then LOADB and STORE repeated</strong> changes the Sum
+table every bit, for an exclusive-or with a constant whose bits come from
+the sequencer. The specification calls it obscure and says it is
+&ldquo;only included for hack value&rdquo; <ref>BETA p. 13</ref>.</li>
+</ul>
+
+<h2 id="arithmetic-cost">What it costs</h2>
+
+<p>The cost of an operation follows from its sequence. The tool that
+assembled the microcode, whose lengths Chapter 2 used, gives a LOADA,
+LOADB or LOADI 4 ticks, a STORE 7, a READ 14, and a RUG cycle 4 or 7
+depending on its kind <ref>ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>;
+<a data-microcode="3.8"></a> sets out the rule.</p>
+
+<p class="inference">Counting the cycles of each sequence in this chapter
+gives the table below, for fields of <var>n</var> bits, without the few
+cycles each operation spends on setting up. These are our counts from the
+chip specification&rsquo;s sequences, the assembler&rsquo;s lengths and,
+for multiplication, the 1991 microcode; they are not measurements. As
+Chapter 3 showed, page faults add 4 ticks to a read from another DRAM row.
+An addition of two fields on different pages takes 23 ticks per bit
+instead of 15. So does a constant operand whose memory field B lies on a
+different page from the result, provided the LOADA, whose address does
+not matter, uses the result&rsquo;s page; the reference manual makes the
+same counts (<a data-manual="9.1"></a>).</p>
+
+<table>
+<caption>Cycles and ticks for some operations on <var>n</var>-bit fields
+(our counts)</caption>
+<thead>
+<tr><th>Operation</th><th>Sequence</th><th>Cycles</th><th>Ticks</th></tr>
+</thead>
+<tbody>
+<tr><td>add, subtract, compare or a logical operation on two fields</td><td>LOADB, LOADA, STORE per bit</td><td class="num">3<var>n</var></td><td class="num">15<var>n</var></td></tr>
+<tr><td>the same with the result in a third field, conditionally</td><td>LOADB, LOADA, RUG-W-A, STORE per bit</td><td class="num">4<var>n</var></td><td class="num">19<var>n</var> or 22<var>n</var></td></tr>
+<tr><td>add a constant</td><td>LOADA, LOADI, LOADB, STORE per bit</td><td class="num">4<var>n</var></td><td class="num">19<var>n</var></td></tr>
+<tr><td>turn over or move one field</td><td>LOADB once, then LOADA, STORE per bit</td><td class="num">2<var>n</var> + 1</td><td class="num">11<var>n</var> + 4</td></tr>
+<tr><td>fill a field with 0s or 1s</td><td>LOADI once, then a RUG cycle per bit</td><td class="num"><var>n</var> + 1</td><td class="num">4 + 4<var>n</var> to 4 + 7<var>n</var></td></tr>
+<tr><td>multiply two <var>n</var>-bit numbers</td><td><var>n</var> steps of <var>n</var> + 3 rounds of LOADB, LOADA, STORE</td><td class="num">about 3<var>n</var>(<var>n</var> + 3)</td><td class="num">about 15<var>n</var>(<var>n</var> + 3)</td></tr>
+</tbody>
+</table>
+
+<p>Published figures anchor the table. A 16-bit addition takes 48
+memory cycles <ref>HA88 p. 8</ref>, which is the first row with
+<var>n</var> = 16. For a whole 32-bit operation, the 1987 Technical
+Summary gives two pairs of figures, each consistent with itself: a move
+takes about 21 microseconds, for 3,000 million moves a second across the
+machine, and an addition about 26 microseconds, for 2,500 million
+additions a second <ref>TS87 p. 17</ref>. The 1990 Technical Summary
+gives the addition 21 microseconds, including the time to start it, but
+keeps the 2,500 million a second <ref>TS90 p. 93</ref>.
+<span class="certainty inference">The later figure most likely took over
+the move&rsquo;s time, and an addition takes about 26 microseconds; the
+reference manual reads it the same way (<a data-manual="1.2"></a>)</span>.
+With a ratio of several virtual processors to each physical one, every
+figure in the table is repeated once for each <ref>TS90 p. 93</ref>.</p>
+
+<p class="inference">The table shows the shape of bit-serial costs: time
+grows with the length of the field, so a program that keeps a 5-bit count
+in a 5-bit field pays for 5 bits, not 32; most operations cost about the
+same as an addition; and multiplication grows with the square of the
+length, which is why the floating-point chips were the better tool for
+it.</p>
+
+<section class="in-short">
+<ul>
+<li>Subtraction adds B with every bit turned over, plus 1, using two
+other truth tables; its carry means &ldquo;no borrow&rdquo;. Comparison
+runs the subtraction&rsquo;s carry alone into a flag and leaves memory as
+it was.</li>
+<li>Logical operations need only a Sum table. An operation on one field
+takes two cycles per bit.</li>
+<li>LOADI loads the A latch from the nanoinstruction&rsquo;s 16 data bits.
+With a STORE it writes data into the chips picked by chip select; with RUG
+cycles it fills or copies fields in every chip. Reading one processor
+goes through the <a data-term="transposer" data-forward>transposer</a> and two READ cycles.</li>
+<li>A constant operand costs four cycles per bit, because LOADI disturbs
+the Sum table and the condition latch and a LOADB must follow to repair
+them.</li>
+<li>Multiplication is shift-and-add: one conditional addition per bit of
+the multiplier, with that bit deciding which processors take part. It
+costs about as much as <var>n</var> + 3 additions of the same length.
+On machines with the <a data-term="wtl3164" data-forward>WTL3164</a> floating-point chip, Paris sends
+multiplications of most lengths up to 32 bits to that chip instead.</li>
+<li>Each virtual processor&rsquo;s flags live in memory and are copied to
+and from the hardware flags by the sequencer.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The cycle sequences, LOADI and the reasons for the four-cycle constant
+sequence come from the Beta chip specification, the January 1987 printout
+used in Chapters 2 and 3. The constant, flag and single-processor routines
+come from the low-level programmers&rsquo; manual, a draft of 2 October
+1989 (version 5.2), and the flag-advancing and jump instructions from the
+manual for programs inside the sequencer, version 5.2 of 1989.
+Multiplication by conditional additions is described in the 1988
+technical report by Douglas, Kahle and Vasilevsky. The methods of
+subtraction, comparison and multiplication that shipped, the routine
+that reads one processor, the routines that lean on the chip
+specification&rsquo;s LOADI, and the choice between the floating-point
+chips and conditional additions come from the 1991 system software on
+the recovered tapes, with the library that runs one of those routines
+from the 1992 system software. The bit patterns of the subtraction tables, the
+worked examples and the cost table are our own and are marked as such.
+The reference manual covers the same ground in <a data-manual="4.3"></a>,
+<a data-manual="4.4"></a> and <a data-manual="5.7"></a>.</p>
+</section>

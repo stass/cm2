@@ -1,0 +1,41 @@
+cm2-array-test 1
+# The framebuffer library's presence test on a machine without a board,
+# word by word. The library writes a walking one to register 0x30 of the
+# board its select names, here backplane 1 and board 2 (select 0x006),
+# with its write routine: the word that loads the select, the word that
+# loads MADDR, the WRITE-REG with the value on INSTR and a word that
+# holds INSTR; then the same four words with select 0 and 0xFFFF. Its
+# read routine loads the select, chip select (the argument AND 0xC00,
+# here 0), waits one word for the output FIFO, loads MADDR with 0x30,
+# issues a READ-REG, nine empty words, loads MADDR again, issues the
+# second READ-REG and takes RDATA two words later. Nothing answers
+# either READ-REG, so the bus is undriven in both and RDATA reads
+# 0xFFFF, which the library never writes in the test, and it finds no
+# board. The undriven bus records undriven-bus-ones at the sample and
+# not at the read.
+machine processors 8192 memory-bits 64 chip beta io none
+cite research survey 58, findings 5 and 7; research survey 67, finding 7 and its listing; design-framebuffer 6.13
+init pipeline section=0 rdata=0x1234 rdata-undriven=0
+# The write routine: 0x0001 to register 0x30 of board 2 in backplane 1.
+nop io-select=0x6
+nop io-select=0x6 addr=0x30
+raw opcode=0 instr=0x0001 io-cntl=2 io-select=0x6 addr=0x30
+raw opcode=0 instr=0x0001 io-select=0x6 addr=0x30
+# The same four words with select 0 and 0xFFFF.
+nop
+nop addr=0x30
+raw opcode=0 instr=0xffff io-cntl=2 addr=0x30
+raw opcode=0 instr=0xffff addr=0x30
+# The read routine.
+nop io-select=0x6
+nop io-select=0x6
+nop io-select=0x6
+nop io-select=0x6 addr=0x30
+nop io-cntl=1 io-select=0x6 addr=0x30
+repeat 9 nop io-select=0x6 addr=0x30
+nop io-select=0x6 addr=0x30
+nop io-cntl=1 io-select=0x6 addr=0x30
+expect inferences none
+nop io-select=0x6 addr=0x30
+expect sense read=0xffff
+expect inferences undriven-bus-ones read-data-timing

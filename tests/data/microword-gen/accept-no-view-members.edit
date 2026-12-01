@@ -1,0 +1,60 @@
+# A table whose members read no member of the datapath view: every view
+# member made formed and every view= list dropped. The read sets name no
+# view member, and the generated files still compile.
+# accept
+# holds: #define MICROWORD_VIEW_COUNT 0
+# holds: #define MICROWORD_VIEW_SLOTS 1
+# holds: /* No view member: this entry is never read. */ NULL,
+# holds: const microword_datapath_t *dp CM2_UNUSED, cm2_section_record_t *record
+# lacks: reads->view
+# lacks: dp->
+@@ old
+member cycle maddr 20 view cite=
+@@ new
+member cycle maddr 20 formed=LIT cite=
+@@ end
+@@ old
+formed=LIT-VERT,LIT,FPARG-INSTR view=ybus@FPARG-INSTR cite=
+@@ new
+formed=LIT-VERT,LIT,FPARG-INSTR cite=
+@@ end
+@@ old
+CM-OP-SF view=ybus@ARG-INSTR,odd@CM-OP-SF cite=
+@@ new
+CM-OP-SF cite=
+@@ end
+@@ old
+member cycle io_select 10 view cite=
+@@ new
+member cycle io_select 10 formed=LIT cite=
+@@ end
+@@ old
+member cycle odd 1 view cite=
+@@ new
+member cycle odd 1 formed=LIT cite=
+@@ end
+@@ old
+member select chip_select 13 view cite=
+@@ new
+member select chip_select 13 formed=LIT cite=
+@@ end
+@@ old
+formed=LIT-VERT,ALU-SF view=loads bits=
+@@ new
+formed=LIT-VERT,ALU-SF bits=
+@@ end
+@@ old
+view=ybus@ARG-INSTR,odd@CM-OP-SF,bound_error@CM-OP-SF+SPRINT-OP-SF bits=
+@@ new
+bits=
+@@ end
+@@ old
+member recorder seq_marks 32 view bits=
+@@ new
+member recorder seq_marks 32 formed=LIT bits=
+@@ end
+@@ old
+member timing new_page 1 view cite=
+@@ new
+member timing new_page 1 formed=LIT cite=
+@@ end

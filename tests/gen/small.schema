@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# A small schema whose outputs beside it are golden: tests/tools/state-gen.sh
+# generates it again and compares the bytes. Regenerate the goldens with
+#
+#     build/default/gen/state-gen -I tests tests/gen/small.schema
+#
+# and review the difference.
+output tests/gen/small_types_gen.h tests/gen/small_gen.h tests/gen/small_gen.c
+uses support/schema_context.h
+context schema_context_t
+
+enum small_light prefix=SMALL_LIGHT_
+value red
+value green
+
+owner small_counter hooks=relations restore
+	means A counter of up to four items, with a light.
+reset power_up
+field held u3 max=4 role=canonical reset.power_up=0
+	means how many items are held
+field items u8 count=4 length=held role=canonical reset.power_up=0
+	means the items held, oldest first
+field light enum:small_light role=canonical reset.power_up=red
+	means the light
+field range u16 mask=SMALL_RANGES role=canonical reset.power_up=SMALL_RANGE_LOW
+	means the range switches, a mask and a value both C constants
+field trim u16 mask=0x0ff0 role=canonical reset.power_up=SMALL_TRIM_MIDDLE
+	means the trim, a literal mask and a C constant value
+field limit u16 role=parameter
+	means the largest item allowed
+field busy bool role=transient restore=0 reset.power_up=0
+	means whether a count is under way
+
+# A declared owner, whose struct tests/gen/small_declared.h gives, and an
+# owner whose long name makes its hook's prototype break after the
+# parenthesis.
+include gen/small_declared.h
+
+owner small_flags struct=declared
+	means Two flags that a hand-written header declares.
+reset power_up
+field lit bool role=canonical reset.power_up=0
+field level u8 role=canonical reset.power_up=0
+field digest bytes:8 ctype=small_digest_t role=canonical reset.power_up=0
+field tag bytes:2 role=canonical reset.power_up=0
+
+owner small_gauge_with_a_deliberately_long_name
+	means A gauge whose name is nearly as long as a name may be.
+reset power_up
+field reading_in_tenths u16 role=canonical check reset.power_up=0
+	means the reading, in tenths, which its check hook bounds
+field history u8 count=12 role=canonical reset.power_up=0
+	means the last twelve readings: a count of two digits, which the
+	means outputs give in decimal, as the schema does
+
+# An owner nesting both: the gauge's check can refuse, through its check
+# hook, so the panel's check calls it; the flags' check can refuse
+# nothing, so the panel's check leaves it out.
+owner small_panel
+	means A panel with a set of flags and a gauge.
+reset power_up
+field flags owner:small_flags role=canonical reset.power_up=nested
+	means the panel's flags
+field gauge owner:small_gauge_with_a_deliberately_long_name role=canonical reset.power_up=nested
+	means the panel's gauge
+
+# Two deep and arrays: the panel refuses only through its gauge, so the
+# rack's check calls the panel's; it loops over its gauges, whose check
+# can refuse, and leaves out its spare flags, whose check cannot.
+owner small_rack
+	means A rack with a panel, two spare gauges and three spare flag sets.
+reset power_up
+field panel owner:small_panel role=canonical reset.power_up=nested
+	means the rack's panel
+field gauges owner:small_gauge_with_a_deliberately_long_name count=2 role=canonical reset.power_up=nested
+	means the spare gauges
+field spares owner:small_flags count=3 role=canonical reset.power_up=nested
+	means the spare flag sets

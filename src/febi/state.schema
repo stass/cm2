@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The FEBI's and the Nexus's state, in saved-form order (docs/design-febi.md
+# section 5.6): the Nexus part, then one unit part for each FEBI unit
+# present. Its hooks are in src/febi/state.c: the checks of R2's NVRAM
+# enables, R3's clock code, the parity events and the lists of the CSR
+# bits that store nothing; the relations of the empty log, the pending
+# write's commit time, febi-local-reset on a control held set, an image's
+# unit holding no empty-log mark and the route R0 forms; the provenance
+# the resets leave; and the units present.
+output src/febi/febi_state_types_gen.h src/febi/febi_state_gen.h src/febi/febi_state_gen.c
+include cm2/febi.h
+include cm2/sha256.h
+uses febi/febi.h
+context febi_context_t
+
+owner nexus_state hooks=reset
+	means The rev 3 Nexus: the bits R0 to R3 store, the host ports' parity
+	means errors, and what each register's value rests on. The bits a read
+	means forms from the calling host, live status or commands are not
+	means stored.
+reset power_up
+field r0 u32 mask=NEXUS_R0_WRITABLE role=canonical reset.power_up=0
+	means R0's stored bits 28:0: loopback, the access field and its claim,
+	means the port fields
+field r1 u32 role=canonical reset.power_up=0
+	means R1, software storage that holds the Nexus lock
+field r2 u32 role=canonical check reset.power_up=NEXUS_R2_POWERED_DOWN
+	means R2, the NVRAM controls and storage, never both enables active
+field r3 u32 mask=NEXUS_R3_STORED role=canonical check reset.power_up=NEXUS_R3_DISABLES
+	means R3's stored bits, with a clock code the timing profile accepts
+field parity_events u8 role=canonical check reset.power_up=0
+	means bit h: host port h's HBUS parity error, only for a port with a
+	means FEBI unit
+field r0_prov prov role=canonical reset.power_up=0
+	means what R0 rests on
+field r1_prov prov role=canonical reset.power_up=0
+	means what R1 rests on
+field r2_prov prov role=canonical reset.power_up=hook
+	means what R2 rests on: nexus-power-up and nexus-nvram-enable after
+	means power-up
+field r3_prov prov role=canonical reset.power_up=hook
+	means what R3 rests on: nexus-power-up after power-up
+
+owner febi_eeprom_state hooks=relations
+	means A unit's EEPROM: its bytes, which still hold the empty log's
+	means zero, the initial contents' digest, and the accepted write that
+	means waits for its commit.
+reset power_up
+field bytes bytes:2048 role=canonical reset.power_up=0
+	means the EEPROM's bytes
+field empty_log bytes:256 role=canonical reset.power_up=0
+	means bit i of byte i / 8: byte i still holds the empty log's zero
+field initial_digest bytes:32 ctype=cm2_sha256_digest_t role=parameter
+	means the SHA-256 of the initial contents, the machine's
+field pending bool role=canonical reset.power_up=0
+	means an accepted write waits for its commit
+field pending_index u11 unless=pending role=canonical reset.power_up=0
+	means the byte the pending write writes
+field pending_byte u8 unless=pending role=canonical reset.power_up=0
+	means the value the pending write writes
+field pending_due_ns u64 max=CM2_TIME_MAX_NS unless=pending role=canonical reset.power_up=0
+	means when the pending write commits, in ns, after the snapshot's time
+
+owner febi_unit_state hooks=relations,reset
+	means One FEBI unit: its CSR, vector and retained HBUS state, its
+	means EEPROM, and what each value rests on. Provenance arrays: one list
+	means per CSR bit, the others one per byte lane, lane 0 being bits
+	means 31:24.
+reset power_up
+reset local
+reset soft
+field csr u32 mask=FEBI_CSR_STORED role=canonical reset.power_up=0 reset.local=0 reset.soft=hook
+	means the CSR's stored controls and condition latches
+field vector u32 role=canonical reset.power_up=0 reset.local=0 reset.soft=keep
+	means the interrupt vector
+field last_data u32 role=canonical reset.power_up=0 reset.local=0 reset.soft=0
+	means the last HBUS data
+field last_select u4 role=canonical reset.power_up=0 reset.local=0 reset.soft=0
+	means the last HBUS select
+field last_parity bool role=canonical reset.power_up=0 reset.local=0 reset.soft=0
+	means the retained parity bit, as transmitted
+field last_parity_valid bool role=canonical reset.power_up=0 reset.local=0 reset.soft=0
+	means whether the retained parity bit is valid
+field hbus_disabled_error bool role=canonical reset.power_up=0 reset.local=0 reset.soft=0
+	means HSTAT's disabled indication, bit 4
+field eeprom owner:febi_eeprom_state role=canonical reset.power_up=nested reset.local=keep reset.soft=keep
+	means the unit's EEPROM, which resets other than power-up keep
+field csr_prov prov count=32 role=canonical check reset.power_up=hook reset.local=hook reset.soft=hook
+	means what each CSR bit rests on, nothing for the bits that store
+	means nothing
+field vector_prov prov count=4 role=canonical reset.power_up=hook reset.local=hook reset.soft=keep
+	means what each lane of the vector rests on
+field data_prov prov count=4 role=canonical reset.power_up=hook reset.local=hook reset.soft=0
+	means what each lane of the last HBUS data rests on
+field select_prov prov role=canonical reset.power_up=hook reset.local=hook reset.soft=0
+	means what the last select rests on
+field parity_prov prov role=canonical reset.power_up=hook reset.local=hook reset.soft=0
+	means what the retained parity bit rests on
+field valid_prov prov role=canonical reset.power_up=hook reset.local=hook reset.soft=0
+	means what the parity bit's validity rests on
+field disabled_prov prov role=canonical reset.power_up=hook reset.local=hook reset.soft=0
+	means what the disabled indication rests on
+
+owner febi_state hooks=relations,live restore
+	means Everything the FEBI units and their one Nexus hold.
+reset power_up
+reset local
+field nexus owner:nexus_state role=canonical reset.power_up=nested reset.local=keep
+	means the Nexus the units share, which only power-up resets
+field units owner:febi_unit_state count=CM2_FEBI_UNITS_MAX live role=canonical reset.power_up=nested reset.local=nested
+	means one part per unit present, in unit order

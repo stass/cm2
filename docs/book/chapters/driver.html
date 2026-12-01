@@ -1,0 +1,972 @@
+<p class="lede">One CM-2 served many people at once. This chapter describes
+the software on the front end that let them share it: a
+<span data-forward>device driver</span> in the UNIX kernel (the core of the
+operating system, which has charge of the hardware), the command
+that attaches a user to part of the machine, a
+<span data-forward>timesharing</span> system that lets several programs
+take turns on the same processors, <span data-forward>batch queues</span>
+for work that can wait, and the accounting that kept track of who used
+what. Much of it is seen through the driver of the 1992 system software,
+which survives, and through the 1988 paper in which its designers
+described the plan.</p>
+
+<h2 id="cmost">An operating system spread over several computers</h2>
+
+<p>A CM-2 installation is several computers working together: one to four
+front ends, the file-server computer inside each
+<a data-term="datavault">DataVault</a>, and computers that connect other
+devices to the machine&rsquo;s I/O bus <ref>OS88 pp. 3-5; TS90 p. 22</ref>.
+In 1988 three of Thinking Machines&rsquo; designers described how one
+operating system spans them all <ref>OS88 p. 1</ref>. It does not replace
+the operating system of any of them. Every computer keeps its own UNIX,
+which provides communication between processes, protection, local files
+and switching between local programs, and the CM-specific parts run on top
+of it. The only change made to each local UNIX is a
+<dfn data-term="device-driver" data-gloss="The part of an operating system&rsquo;s kernel that manages one kind of hardware. On a CM-2 front end, the driver for the FEBI board controls who may use it and maps its registers into programs.">device driver</dfn>, the part of the kernel that manages one kind of hardware, here the
+CM hardware attached to that computer <ref>OS88 p. 4</ref>. The one
+exception in 1988 was the Symbolics Lisp machine, which could serve as a
+front end without running UNIX at all <ref>OS88 p. 4</ref>.</p>
+
+<p>The system software of 1992 changed a little more of the kernel.
+For each of the two versions of SunOS it supports, it came with a
+replacement for one compiled file of the kernel, the code that runs when
+a program ends, and with a version of the kernel&rsquo;s table of
+devices that lists the driver; on a Sun its installation script saved
+the kernel&rsquo;s own copies and put these in their place
+<ref>ARC611 sys/sun4-4.1.1/, sys/sun4-4.1.2/, install/install-sun4-driver</ref>.
+The installation guide of November 1991 had the installer make the same
+change by hand, on a VAX as well as on a Sun
+<ref>ARC61 tape 1, installation-guide.txt</ref>.</p>
+
+<p>The driver needs to hear of each program that ends. Its routine for
+that releases the Nexus lock if the program holds it and disconnects the
+program from the machine; by its comment, it runs while the ending
+program is still the current one, so that it can take that
+program&rsquo;s use of the computer for accounting. The driver hooks the
+routine in when a program opens any CM device while accounting is on
+<ref>ARC611 sys/cm.c</ref>. What calls the hook is a small routine of
+the driver wrapped around the kernel&rsquo;s own accounting call
+<ref>ARC611 sys/cm_acct.c</ref>, and the list of names in both
+replacement files holds the wrapper&rsquo;s name, not the
+kernel&rsquo;s
+<ref>ARC611 sys/sun4-4.1.1/kern_exit.o, sys/sun4-4.1.2/kern_exit.o</ref>.
+<span class="certainty inference">So the replacement file calls the
+wrapper at the end of every program.</span></p>
+
+<p>The paper calls the whole system CMOS <ref>OS88 p. 4</ref>; the 1990
+Technical Summary calls it &ldquo;CM OS&rdquo; <ref>TS90 p. 21</ref>; and the
+1992 release notes give the name used here,
+<dfn data-term="cmost" data-gloss="The CM-2's operating system: ordinary UNIX on the front ends and other computers, plus a device driver, daemons, commands and libraries that manage the machine. The name stands for CM Operating System, Timeshared.">CMOST</dfn>,
+&ldquo;the CM Operating System, Timeshared&rdquo; <ref>RN611 p. 3</ref>.
+Version 6.1.1 of 1992 needs SunOS 4.1.1 or 4.1.2 on a Sun front end, or
+ULTRIX 4.2 on a VAX <ref>RN611 p. 3</ref>.</p>
+
+<p>The division of labour is stated plainly. Decisions of policy, such as
+who gets the machine and when, are made on the front ends; the sequencer
+supplies some of the mechanisms <ref>OS88 p. 5</ref>. The user meets the
+system through a few commands. The paper compares the command that
+attaches a user to the machine, <code>cmattach</code>, to logging in, and
+the command that lists the machine&rsquo;s users, <code>cmfinger</code>, to
+the UNIX command <code>who</code> <ref>OS88 p. 4</ref>.</p>
+
+<h2 id="device-driver">The device driver</h2>
+
+<p>On a Sun front end, the CM device driver manages the FEBI boards described in
+<a data-chapter="febi"></a>, up to four of them <ref>ARC611 sys/cm.config.sun4</ref>. It has the usual entry
+points of a SunOS driver (open, close, read, write, control requests,
+waiting for events, and mapping into memory), together with code for
+finding and resetting the boards and for answering their interrupts
+<ref>ARC611 sys/cm.c</ref>.</p>
+
+<p>Programs reach the driver through special files. The script that
+creates them makes one generic device for the whole front end and two
+devices for each board, the boards numbered 0 to 3
+<ref>ARC611 sys/MAKEDEV.cm</ref>:</p>
+
+<ul>
+<li><code>/dev/cm</code>, the single generic device for ordinary CM
+programs, which has a second name, <code>cm00</code>;</li>
+<li><code>cmi0</code> to <code>cmi3</code>, direct access to one board;</li>
+<li><code>cmx0</code> to <code>cmx3</code>, access for diagnostic
+programs.</li>
+</ul>
+
+<p>The generic device is the interesting one. A program that opens it is
+not yet connected to any hardware. The 1988 paper calls such a device an
+<dfn data-term="indirect-device" data-gloss="A CM device that a program opens before it has any hardware. It accepts the driver's control requests, and the program then asks the driver to connect it to a real FEBI board.">indirect device</dfn>:
+it is not tied to a board, but it accepts the driver&rsquo;s control
+requests. With one of them the program asks the driver to connect it to a
+real FEBI, chosen from a list of acceptable ones, either waiting until one
+is free or failing at once <ref>OS88 p. 6</ref>. The indirection lets one
+device name serve every program, while the driver decides which board each
+program gets.</p>
+
+<p>A running program is a <em>process</em> in UNIX terms. For each
+process that has a CM device open, a session, the driver keeps a small
+record: a state word,
+the board it is connected to, its owner, the time of its last event and
+the name of the command. It can keep up to 128 sessions
+<ref>ARC611 sys/cmioctl.h</ref>. The state word tells the story of a
+session in single bits:</p>
+
+<table>
+<caption>The bits of a session&rsquo;s state word, in the driver&rsquo;s
+header file <ref>ARC611 sys/cmioctl.h</ref>.</caption>
+<thead><tr><th>Bit</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>open</td><td>a process holds this session</td></tr>
+<tr><td>waiting, attaching, booting</td><td>the process is waiting for a board, attaching or cold booting</td></tr>
+<tr><td>connected, disconnected</td><td>it is attached to a board, or was once and is no longer</td></tr>
+<tr><td>exclusive, shared, bequeathed</td><td>it holds the board alone, shares it with other processes, or has passed its exclusive right to another process</td></tr>
+<tr><td>direct</td><td>it opened a board&rsquo;s direct device</td></tr>
+<tr><td>blocked, reading, writing</td><td>it is waiting, or in the middle of a transfer</td></tr>
+<tr><td>hard error, CM error</td><td>a fatal hardware error, or an error marked while it was being suspended: one the driver found, or a suspension that timed out</td></tr>
+</tbody>
+</table>
+
+<p>The control requests, about seventy of them, fall into groups
+<ref>ARC611 sys/cmioctl.h</ref>: connecting to a board, waiting for one and
+disconnecting; resets and modes; status and configuration; requests passed
+between programs and a daemon, a program that runs in the background,
+with no user at a terminal, and waits to provide a service; suspending and resuming processes for
+<span data-forward>timesharing</span>; accounting; access lists and time limits; and locking the
+<a data-term="nexus">Nexus</a>.</p>
+
+<p>The driver also decides who may use the machine at all. When a user
+other than the superuser, the administrator&rsquo;s account, which UNIX
+exempts from its permission checks, opens a CM device for writing, the driver checks
+two pairs of lists. If the lists of permitted users and groups are not
+empty, the user must be on one of them; the lists of refused users and
+groups are checked afterwards and take precedence. A user who fails is
+refused with the ordinary UNIX &ldquo;permission denied&rdquo; error
+<ref>ARC611 sys/cm.c</ref>. The command <code>cmacl</code> edits these lists,
+and its refusal lists suit a site that admits nearly everyone
+<ref>RN611 pp. 7-8</ref>. The diagnostic device is guarded differently: the
+superuser may always open it, and anyone else only when nobody is using
+that board, because diagnostics and the driver&rsquo;s own periodic checks
+would disturb each other <ref>ARC611 sys/cm.c</ref>.</p>
+
+<p>The driver also copes with a machine that does not answer. When the
+front end starts, and whenever a board is reset later, the driver resets
+the board and reads Nexus register 0, which tells the front end which of
+the Nexus&rsquo;s ports it is cabled to (<a data-chapter="febi"></a>).
+If the board reports an error after that read, the driver prints a
+warning that the CM may be switched off or disconnected, and both its
+periodic checks and its search for a free board for a waiting program
+pass that board over until a later read of the Nexus register succeeds
+<ref>ARC611 sys/cm.c</ref>. Run under emulation with a stand-in board
+whose error bits seemed set after every read, the driver printed that
+warning for every board as the front end started (research survey
+&sect;11).</p>
+
+<p>Thinking Machines&rsquo; list of known problems for release 6.1.2
+reports that UNIX crashes when any FEBI position is left empty. It names
+the case of a system without a FEBI 0, and the cure it gives is a change
+of jumpers that makes one of the boards FEBI 0
+<ref>BUG612 TMCaa01658</ref>.</p>
+
+<p class="unknown">What a position means here (a board&rsquo;s unit
+number set by jumpers, an entry in the kernel&rsquo;s list of devices,
+or a place in the list of front ends in the configuration file described
+below), and why UNIX crashes, are not known; the driver&rsquo;s code
+has not been read for the cause.</p>
+
+<p class="inference">Since an empty position anywhere brings UNIX down,
+whichever of the three it means, those numbers must start at 0 and
+leave no gap.</p>
+
+<h2 id="mapping">Registers in the program&rsquo;s address space</h2>
+
+<p>Speed decides the next step. A Paris program sends a stream of short
+commands, and a call into the operating system for each one would cost far
+more than the command itself. So the board&rsquo;s registers are mapped
+directly into the address space of the program attached to the machine,
+and sending a command is an ordinary store instruction
+<ref>OS88 pp. 5-6</ref>. On SunOS the program asks for the mapping with the
+standard memory-mapping call; on ULTRIX, with a special control request
+<ref>OS88 p. 6</ref>.</p>
+
+<p><span data-plain>Mapping works in pages: blocks of addresses that the
+front end&rsquo;s memory hardware translates as a unit, through tables kept
+for each process, its page tables. This is the front end&rsquo;s virtual
+memory, and its pages have nothing to do with the rows of DRAM that
+<a data-chapter="memory"></a> called pages.</span></p>
+
+<p>The driver attaches conditions to the mapping. A process counts as
+having exclusive access if it opened a board&rsquo;s direct or diagnostic
+device, or if it is connected without sharing. The memory-mapping call
+offers two kinds of mapping, which the program chooses with a flag:
+<code>MAP_SHARED</code>, the older kind, and <code>MAP_PRIVATE</code>
+<ref>ARC611 sys/cm.c</ref>:</p>
+
+<ul>
+<li>a <code>MAP_SHARED</code> mapping is refused to a process without exclusive
+access. With it, the driver maps the pages, provided there is a board to
+map (the diagnostic device&rsquo;s, or the one the process is connected
+to) and the mapping lies inside the board&rsquo;s register block of
+64&nbsp;KB. The two checks below on the microcode version and on writable
+offsets do not apply to it;</li>
+<li>a <code>MAP_PRIVATE</code> mapping needs a process connected to a board whose
+microcode is version 6100 or later, and must stay inside the register
+block;</li>
+<li>with exclusive access, a <code>MAP_PRIVATE</code> mapping may be writable anywhere
+in the block. Without it, a writable mapping must start no lower than the
+FIFO register, at offset 0x4000. From there up lie the page holding the
+FIFO register, a reserved area and the EEPROM, so a program that shares
+the board can write commands, while the control registers below stay
+read-only <ref>ARC611 sys/cm.c; ARC611 sys/cmreg.h</ref>, as
+<a data-chapter="febi"></a> described.</li>
+</ul>
+
+<p>Mapping the hardware into a user program gives up some control, and
+the driver keeps the means to take it back. A fault of the interface
+itself, a parity error or a bus that does not answer in time, lets the
+driver withdraw the registers from the process by editing its page
+tables, and even cut the indirect device loose from the board, which
+throws the process off the machine <ref>OS88 p. 6</ref>. A UNIX program can
+copy itself into a second process with the call <code>fork</code>; the
+copy does not inherit a usable mapping, because the driver refuses it
+access <ref>ARC611 sys/cm.c</ref>.</p>
+
+<p>Errors in the machine itself are another matter, and the 1988 design
+hands them to Lisp. A <a data-term="cm-exception">CM exception</a>
+reported by the FEBI makes the run-time library call on a daemon that runs
+Lisp, whose job is to inspect the hardware and decide what the fault was. The
+user chooses where the report is written, normally the terminal, and which
+function is called next; unless told otherwise, that function ends the
+program <ref>OS88 p. 6</ref>.</p>
+
+<h2 id="attaching">Attaching</h2>
+
+<p>To run on the CM-2, a program must first gain the use of some of its
+processors: a FEBI and at least one sequencer. The User&rsquo;s Guide calls
+this attaching <ref>UG61 p. 34</ref>. A user attaches either directly or
+by handing the program to a <span data-forward>batch queue</span>
+<ref>UG61 p. 35</ref>, and there
+are three ways to attach directly <ref>UG61 p. 36</ref>:</p>
+
+<ul>
+<li>Just run the program. If a FEBI and a sequencer are free, it attaches
+by itself, runs and detaches. This is <strong>auto-attaching</strong>.</li>
+<li>Run <code>cmattach</code> followed by the program&rsquo;s name. The
+effect is the same, but options choose what to attach to.</li>
+<li>Run <code>cmattach</code> alone. It attaches and starts a new shell (the
+program that reads a user&rsquo;s commands), a subshell, from which the user can run programs, debug them and build
+them again without losing the machine. Leaving the shell detaches.</li>
+</ul>
+
+<p>A program left to choose for itself takes the highest-numbered free
+sequencer on the CM connected to the lowest-numbered free FEBI
+<ref>UG61 p. 37</ref>. The administrator&rsquo;s guide said that
+auto-attaching was off unless turned on; the 1992 release notes correct it:
+it is on unless turned off <ref>RN611 p. 13</ref>. The switch is a line
+of the base system configuration, a file described below, and only the
+exact value <code>NO</code>, in capitals, turns auto-attaching off
+<ref>RN611 pp. 12-13; ARC611 etc.sun4/coldboot-paris</ref>; the summary
+of release 6.1 had it the other way too <ref>SUM61 p. 6</ref>. On attaching, the
+command reports the machine&rsquo;s name and model and the interface used,
+the cold boot, the number of processors and the sequencer, the microcode
+version, and whether Paris&rsquo;s
+<a data-term="safety-checking">safety checking</a> is on
+<ref>UG61 pp. 37-39</ref>.</p>
+
+<table>
+<caption>The options of <code>cmattach</code> in the 1991 User&rsquo;s
+Guide <ref>UG61 pp. 40-44</ref>.</caption>
+<thead><tr><th>Option</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>-C</code> <var>name</var></td><td>attach to the CM of that name; its first letters are enough <ref>UG61 p. 234</ref></td></tr>
+<tr><td><code>-cm2</code>, <code>-cm200</code></td><td>attach to a machine of that model</td></tr>
+<tr><td><code>-e</code>, <code>-t</code></td><td>accept only exclusive access, or only timeshared access</td></tr>
+<tr><td><code>-g</code> <var>lengths</var></td><td>make a first <a data-term="vp-set">VP set</a> of this geometry; each length a power of two</td></tr>
+<tr><td><code>-i</code> <var>interface</var></td><td>use this FEBI</td></tr>
+<tr><td><code>-n</code></td><td>do not cold boot</td></tr>
+<tr><td><code>-p</code> <var>number</var></td><td>attach to this many processors, from 4,096 to 65,536, which <code>4k</code> to <code>64k</code> also spell; not together with <code>-S</code> <ref>UG61 p. 233</ref></td></tr>
+<tr><td><code>-S</code> <var>sequencers</var></td><td>attach to these sequencers: one, or 0-1, 2-3 or 0-3</td></tr>
+<tr><td><code>-u</code> <var>nnnn</var></td><td>load this version of the microcode</td></tr>
+<tr><td><code>-w</code></td><td>wait for resources; the oldest waiting request that fits is served first</td></tr>
+<tr><td><code>-h</code>, <code>-q</code></td><td>print help; print no messages</td></tr>
+</tbody>
+</table>
+
+<p>The program behind the command reads these options a little
+differently from the guide. It takes <code>-p</code> as a smallest
+number: it rounds the number down to a power of two and accepts any
+partition from there up to 65,536 processors, trying single sequencers
+first, then pairs, then all four, the highest-numbered first. With
+neither <code>-p</code> nor <code>-S</code> it tries single sequencers
+only, sequencer 3 first. So on a 64K machine of four sequencers a plain
+<code>cmattach</code> gets sequencer 3 alone, 16,384 processors, and the
+whole machine needs <code>cmattach -p64k</code>, which
+<code>-p65536</code> spells the same, or <code>-S0-3</code>. Its report
+then says &ldquo;Attached to 65536 CM2 processors on sequencers
+0-3&rdquo;, followed by the microcode version
+<ref>ARC611 bin.sun4/cmattach</ref>.</p>
+
+<p>Without <code>-g</code>, a program gets a default two-dimensional
+geometry, from 64 by 64 on 4K processors to 128 by 512 on 64K
+<ref>UG61 p. 43</ref>. An administrator can limit how long a subshell may
+sit idle before its user is detached <ref>UG61 p. 40</ref>.</p>
+
+<p>Behind the command lies a sequence of steps, which the 1988 paper
+describes and <a data-fig="attach-flow"></a> draws <ref>OS88 p. 6</ref>.
+First <code>cmattach</code> gets a FEBI: it opens an indirect device and
+asks the driver to connect it, and if no board is free it may wait. Next
+it needs sequencers, and here Lisp takes over. A daemon running a Lisp
+program sets the Nexus so that the FEBI reaches the sequencers wanted, then
+prepares the sequencers, their processors and memory, loading new
+microcode when that is needed. The paper gives two reasons for doing this
+in Lisp: history, and one body of code for every kind of front end. Should
+the sequencers be taken, perhaps by a different front end,
+<code>cmattach</code> can pause and ask again. Last, it starts the subshell
+or runs the program, and tells it the device&rsquo;s name through
+<code>CMDEVICE</code>, an environment variable: a named value that a
+program receives from the program that starts it. The program opens the
+device, asks the driver whether it is still connected, and maps the
+registers.</p>
+
+<figure data-fig="attach-flow" data-svg="attach-flow.svg"
+ data-alt="A sequence diagram with four columns: cmattach and then the user's program; the CM device driver in the front end's kernel; the attach daemon, which runs Lisp; and the hardware, a FEBI, the Nexus and the sequencers. Numbered arrows run from top to bottom. 1: cmattach opens an indirect CM device in the driver. 2: it asks the driver to connect it to a free FEBI, waiting if asked. 3: it asks the daemon for the sequencers, and the daemon sets the Nexus and cold boots them; a dashed arrow back says that if they are busy cmattach waits and tries again. 4: cmattach starts the subshell or the program, with the device's name in CMDEVICE. 5: the program opens that device, checks that it is connected and maps the registers. 6: a thick arrow runs from the program straight to the FEBI, past the driver: commands are plain stores to the FIFO register.">
+<figcaption>Attaching, as the 1988 operating-system paper describes it
+<ref>OS88 p. 6</ref>. After step 5 the driver is no longer involved in
+sending commands.</figcaption>
+</figure>
+
+<p>That is the plan of 1988. In the software of 1992 the preparing of the
+sequencers is no longer done in Lisp: <code>cmattach</code> looks up the
+name of a compiled program, <code>coldboot-paris</code>, in the base
+system configuration, the file described below that records where the
+system&rsquo;s parts are installed, and runs it
+<ref>ARC611 bin.sun4/cmattach</ref>. <a data-chapter="cold-boot"></a>
+follows what that program does.</p>
+
+<p>Several front ends may share one Nexus, and two must not set it at the
+same time. The driver supports a simple lock: register 1 of the Nexus,
+which <a data-chapter="febi"></a> described, holds 0 when no one holds
+the lock and the number of the front end plus one while that front end
+does. The hardware lets only one front end write the register at a time,
+and a front end breaks another&rsquo;s lock only if that one does not
+answer over the network and is presumed to be down
+<ref>ARC611 sys/cmioctl.h</ref>.</p>
+
+<p>What users attach to are the machine&rsquo;s
+<a data-term="partition">partitions</a> of <a data-chapter="big-idea"></a>.
+On a 64K CM-2 they are 16K, 32K or 64K processors; on a 32K machine 8K,
+16K or 32K; on a 16K machine 8K or 16K <ref>TS90 p. 23</ref>. The Paris
+manual speaks of portions from 8,192 to 65,536 processors
+<ref>PARIS60 p. 23</ref>. Attaching makes a partition and detaching
+releases it <ref>TS90 p. 22</ref>.</p>
+
+<p>Two commands show and undo the result. <code>cmfinger</code> prints which
+front ends are connected to which sequencers, who is using them and who is
+waiting, what each is running and how long it has been idle, and facts
+such as the memory size and the kind of floating-point chips; a sequencer
+running <span data-forward>timesharing</span> shows <code>{CM}*</code> as its command
+<ref>UG61 pp. 64-66</ref>. <code>cmdetach</code> takes a sequencer away from
+whoever holds it, aborting any program running there; the program
+receives the signal <code>SIGURG</code> <ref>UG61 pp. 69-70</ref>. A signal
+is UNIX&rsquo;s way of interrupting a program to tell it that something
+has happened. A program
+may also attach itself by calling the attach routines of the run-time
+library <ref>UG61 p. 88</ref>, provided it does so before it creates any
+parallel data <ref>RN611 p. 13</ref>.</p>
+
+<h2 id="configuration-files">The configuration files</h2>
+
+<p>Two text files tell the front end&rsquo;s software about the
+installation. The <strong>CM configuration file</strong>,
+<code>configuration.lisp</code>, describes the machines: each CM at the
+site, its sequencers and how many processors each controls, the front
+end cabled to each port of its Nexus, its floating-point chips, its
+memory, its clock and its I/O devices. The <strong>base system
+configuration</strong>, <code>cm-base-system-config</code>, describes
+the software installed on one front end: where its programs, its
+microcode and the CM configuration file are, and a few switches. The
+installer writes the second; the administrator writes the first, from a
+sample that Thinking Machines supplied
+<ref>IG61 pp. 6-8, 14; ARC611 install/install-cm-bss</ref>. One CM
+configuration file serves the whole site: a new front end gets a copy
+from an existing one, and every copy is changed to list it
+<ref>IG61 p. 14</ref>.</p>
+
+<p>The base system configuration is a list of lines of the form
+<code>KEY = value</code>, which the installation guide likens to the
+environment variables of UNIX <ref>IG61 p. 7</ref>. The run-time library
+takes the first line that begins with the key it wants, and the value
+ends at the first space, tab or <code>#</code>, so it can hold no blank.
+The library looks for the file in <code>/etc</code>,
+<code>/usr/local/etc</code> and <code>/usr/etc</code>, in that order,
+unless an environment variable names it, and <code>cmattach</code> hands
+the path it used to the programs it starts, so that all the programs of
+one attachment read the same file
+<ref>ARC611 etc.sun4/coldboot-paris, bin.sun4/cmattach</ref>. The main
+entries name the directories of the CM-2 and the CM-200 microcode, the
+cold-boot program, the CM configuration file and the program that
+compiles it, and hold the switch for auto-attaching
+<ref>ARC611 install/install-cm-bss, etc.sun4/coldboot-paris</ref>.</p>
+
+<p>The CM configuration file is a short program in Common Lisp. It sets
+one variable to a list with an entry for each machine, and each entry is
+a call with named settings
+<ref>ARC61 tape 1, cm-required configuration/sample-configuration.lisp</ref>.
+The main ones are these.</p>
+
+<table>
+<caption>What the CM configuration file says about one machine
+<ref>ARC61 tape 1, cm-required configuration/sample-configuration.lisp; IG61 pp. 14-15, 18</ref>.</caption>
+<thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>:name</code></td><td>the machine&rsquo;s name</td></tr>
+<tr><td><code>:sizes</code></td><td>for each of sequencers 0 to 3, the number of processors it controls, or nothing for a sequencer that is not there</td></tr>
+<tr><td><code>:clock-speed</code></td><td>the clock crystal in use</td></tr>
+<tr><td><code>:host-list</code></td><td>for each of the Nexus&rsquo;s four ports, the front end cabled to it and the number of its interface board, written as <code>(cmsun 0)</code></td></tr>
+<tr><td><code>:cm-memory-size-k</code></td><td>the memory of each processor, in units of 1,024 bits: 64, 256 or 1,024</td></tr>
+<tr><td><code>:fpu-configuration</code>, <code>:fpu-uccs</code></td><td>the floating-point hardware (none beyond SPRINT, the WTL3132 or the WTL3164) and which sequencers&rsquo; processors have it</td></tr>
+<tr><td><code>:cm200</code></td><td>the machine is a CM-200</td></tr>
+<tr><td><code>:rev-3-nexus</code></td><td>the Nexus is of revision 3, whose register 0 lays out the port numbers in its own way</td></tr>
+<tr><td><code>:io-list</code></td><td>the I/O controllers and framebuffers, with their places in the machine and on the I/O bus</td></tr>
+</tbody>
+</table>
+
+<p>Thinking Machines&rsquo; Lisp software loads the file as Lisp
+<ref>IG61 p. 8; ARC61 tape 1, cm-required dfs/site/cm-configuration.dfs</ref>.
+The programs written in C do not. A program called
+<code>cm-update-config</code> reads it with a reader of its own, which
+understands only a small part of Lisp, and writes what it finds into a
+binary file, <code>/usr/spool/cm/configuration.bin</code>.
+<code>cmattach</code>, <code>coldboot-paris</code>, the daemon of
+<span data-forward>timesharing</span> (below) and the other commands
+read that file, and each first compares
+the two files&rsquo; times and runs the compiler again when the Lisp
+file is the newer
+<ref>ARC611 etc.sun4/cm-update-config, etc.sun4/coldboot-paris</ref>.
+The compiler stops at the first form that sets the configuration
+variable, so nothing after it is ever read. It checks each machine by
+itself: one with a mistake, such as a missing memory size, is reported
+and left out, and the others are written all the same. Of the memory
+size it checks only that it is more than 0, so a size other than 64,
+256 or 1,024 passes <ref>ARC611 etc.sun4/cm-update-config</ref>.</p>
+
+<p>A front end finds its own machine through the host list. Attaching
+through interface board <var>i</var>, it takes the first machine in the
+file that lists a host of its own name with interface number
+<var>i</var>. A name written without a number matches no attach; the
+installation guide warns that from release 6.1 a bare name no longer
+means interface 0
+<ref>IG61 p. 14; ARC611 etc.sun4/coldboot-paris</ref>. With exclusive
+access, the cold boot, the library&rsquo;s start-up and
+<code>cmpowerup</code>, the command that sets the machine&rsquo;s clock,
+each check that the host&rsquo;s place in the list is the port that
+Nexus register 0 reports, and stop with an error if it is not
+<ref>ARC611 etc.sun4/coldboot-paris, bin.sun4/cmpowerup</ref>.</p>
+
+<p>The programs take the rest as follows
+<ref>ARC611 bin.sun4/cmattach, etc.sun4/coldboot-paris, bin.sun4/cmpowerup</ref>:</p>
+
+<ul>
+<li>an attach chooses among the machines by memory size, floating-point
+chips, I/O devices and number of processors, and one with exclusive
+access writes the configured memory size into the record of the
+attachment that the next section describes;</li>
+<li>the cold boot picks its first microcode image by the CM-200 setting,
+and the layout of the control store it loads
+(<a data-chapter="cold-boot"></a>) by the floating-point setting. At
+its end it compares what it measured, the floating-point type, the
+memory size and the number of processors, with the file and prints a
+warning for each that differs; nothing else follows from a
+difference;</li>
+<li><code>cmpowerup</code> takes the clock&rsquo;s speed from
+<code>:clock-speed</code>. The release notes of 1992 list three
+supported settings: 7 MHz on a CM-2, and 8 or 10 MHz on a CM-200
+<ref>RN611 p. 12</ref>.</li>
+</ul>
+
+<p class="unknown">What Thinking Machines&rsquo; Lisp software and
+diagnostics take from the file, among them several settings that no C
+program reads, and what the CM System Administrator&rsquo;s Guide said
+about each setting, are not known. The installation guide sends the administrator to
+that guide for the file <ref>IG61 p. 15</ref>, but no public copy of it
+is known (research survey &sect;37). The manual keeps this as
+question 29 of its open questions (<a data-manual="22"></a>).</p>
+
+<h2 id="booting-users">Cold and warm boots from the user&rsquo;s side</h2>
+
+<p><a data-chapter="cold-boot"></a> followed a
+<a data-term="cold-boot">cold boot</a> from the inside. A user meets it in
+three places. Attaching cold boots the sequencers unless the user asks
+otherwise with <code>-n</code>; the command <code>cmcoldboot</code> does it
+again on demand, from a subshell or a batch script; and a
+<a data-term="warm-boot">warm boot</a>, which leaves memory and microcode
+alone, happens every time a program starts <ref>UG61 pp. 37, 40, 71</ref>.
+Skipping the cold boot saves reloading data between runs; a cold boot
+between runs makes sure that one run cannot be affected by what the last
+one left behind <ref>UG61 pp. 71-72</ref>.</p>
+
+<p>The CM configuration file gives each machine&rsquo;s memory per
+processor. That size decides two things, both at attaching; the cold
+boot only checks it and warns
+<ref>ARC611 bin.sun4/cmattach, etc.sun4/coldboot-paris</ref>. A
+program that attaches through the run-time library may ask for at least,
+or exactly, 64K, 256K, 1M or 4M bits per processor
+<ref>UG61 pp. 91-92</ref>, and the request is matched against the
+configured size, not against a measured one. And an attach with
+exclusive access writes the configured size into a small shared record of
+the attachment, which <code>cmattach</code>, <code>coldboot-paris</code>
+and the user&rsquo;s program all open. When a program starts, it takes
+from that record its memory limit, the number of bits of memory each
+processor has, and its warm boot sets up the
+<a data-term="sprint-chip">SPRINT</a> chips from that limit. A cold boot
+that completes replaces the configured size in the record with the size
+it measured (<a data-chapter="cold-boot"></a>); <code>cmattach</code>
+gives up the attachment when its cold boot fails. An attach that shares
+the machine under <span data-forward>timesharing</span> leaves the record
+alone <ref>ARC611 bin.sun4/cmattach, etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="inference">After <code>cmattach -n</code> with exclusive access,
+then, programs run with the configured size as their memory limit, right
+or wrong, and the command&rsquo;s report on attaching gives that size. A
+configured size other than 64K, 256K or 1M bits then meets an error in
+the warm boot&rsquo;s setting up of SPRINT, which stops the program
+unless the program has arranged to handle the library&rsquo;s errors
+itself. This is read from the programs&rsquo; code; no run has shown it
+<ref>ARC611 bin.sun4/cmattach, etc.sun4/coldboot-paris</ref>.</p>
+
+<p data-forward>Under timesharing, the subject of the next section, the rules change. <code>cmcoldboot</code> then has no
+effect, because the system cold boots for every program itself
+<ref>UG61 p. 72</ref>; a program must be built with the same microcode
+version that the timesharing system runs, so the microcode option cannot be
+used <ref>UG61 pp. 38, 44, 46</ref>.</p>
+
+<p class="unknown">What that cold boot does to the other programs that
+share the sequencer is not described in any source consulted; reading
+the program that manages the sharing would settle it
+(<a data-manual="17"></a>).</p>
+
+<p>The guide names the microcode option <code>-u</code> in its table, in
+its description of <code>cmattach</code> and in its manual pages
+<ref>UG61 pp. 40, 44, 46, 234, 236</ref>, and prints <code>-U</code> once,
+where it says that <code>cmcoldboot</code> shares the option
+<ref>UG61 p. 72</ref>: a slip in the guide.</p>
+
+<p>Thinking Machines&rsquo; list of known problems for release 6.1.2
+names three ways a cold boot could fail when more than one interface
+board was involved
+<ref>BUG612 TMCaa01659, TMCaa01724, TMCaa01725</ref>:</p>
+
+<ul>
+<li>several cold boots at once, through the boards of one
+multiprocessor Sun all cabled to the same CM, could fail or time out on
+the bus; the advice was to run them one at a time;</li>
+<li>on a Sun 4/600-series front end with two of the boards the list
+calls VBIs (<a data-chapter="febi"></a>), the cold boot that
+<code>cmattach</code> runs failed with various errors, the examples
+quoted reporting that the attachment to sequencer 0 had been lost; the
+report&rsquo;s title calls it a problem with the Nexus lock;</li>
+<li>on a CM-2 with two interfaces and two or more sequencers, the cold
+boot failed the same way, with a Nexus error for a bus time-out on the
+Nexus&rsquo;s registers.</li>
+</ul>
+
+<p>The list gives no cure for the last two, and no cause for the first
+or the last.</p>
+
+<h2 id="timesharing">Timesharing</h2>
+
+<p>A program leaves the processors idle whenever it works on serial data,
+does I/O on the front end or waits for its user <ref>OS88 p. 8</ref>. That suggests
+letting several programs take turns on the same partition:
+<dfn data-term="timesharing" data-gloss="Sharing one CM-2 partition among several programs that take turns: each keeps its own part of the memory, and when its turn comes it has all the processors.">timesharing</dfn>.
+The 1988 paper describes a prototype. Each program receives a fraction of
+the memory, but when its turn comes it uses all the processors, and apart
+from the smaller memory it sees the same machine it would have alone
+<ref>OS88 p. 8</ref>. Only operations that need the processors ask whether
+it is the program&rsquo;s turn. Because parallel work comes in bursts, a turn
+can last as long as about a second <ref>OS88 p. 8</ref>. <a data-fig="os88-memory"></a> shows how the paper
+divides the memory.</p>
+
+<figure data-fig="os88-memory" data-crop="OS88" data-page="9"
+ data-box="0.10 0.10 0.81 0.335"
+ data-alt="A diagram from the 1988 paper. On the left, a column of small squares labelled 64K data processors. To their right, a long box labelled CM memory, 64K bits, divided from left to right into user 0 memory, user 1 memory, a gap marked with dots, user N memory, and scratch space.">
+<figcaption>The memory of every processor divided among the users of a
+timeshared machine, with scratch space, in the 1988 prototype
+<ref>OS88 p. 9</ref>.</figcaption>
+</figure>
+
+<p>In the prototype a daemon on the front end schedules the programs, and
+the programs talk to it through UNIX messages and a shared memory area
+<ref>OS88 p. 9</ref> (<a data-fig="os88-shared"></a>):</p>
+
+<ul>
+<li>A program registers with the daemon and receives its share of memory
+and the key to the shared area <ref>OS88 p. 9</ref>.</li>
+<li>Every CM operation first marks the program as inside an instruction,
+then checks that it is free to run. If it is not, it clears the mark and
+sleeps until the daemon signals it <ref>OS88 p. 9</ref>. Marking first
+closes a gap: a program that checked first could lose the machine between
+the check and the mark, a race in programmers&rsquo; words, which the paper
+says the order avoids <ref>OS88 p. 9</ref>.</li>
+<li>The daemon takes the machine away only from a program that is not
+inside an instruction, and gives it to the next program in turn, round
+robin <ref>OS88 pp. 9-10</ref>.</li>
+<li>A program may have caused an error it has not yet noticed, since
+errors show up only when results are read. So the daemon checks for errors
+before every switch, and marks an error found in the background for the
+program that caused it <ref>OS88 p. 9</ref>.</li>
+<li>The daemon unloads the program&rsquo;s state from the sequencer and
+loads the next one&rsquo;s; the sequencer&rsquo;s
+<a data-term="bounds-checking">bounds checking</a> keeps each program
+inside its own memory; and I/O is allowed to finish before a switch
+<ref>OS88 p. 10</ref>.</li>
+</ul>
+
+<figure data-fig="os88-shared" data-crop="OS88" data-page="10"
+ data-box="0.14 0.115 0.81 0.545"
+ data-alt="A diagram from the 1988 paper: a half disc divided into three sectors, each labelled user process, around a smaller circle labelled shared memory. The shared memory lists the flags inside-instruction, free-to-run, user-error and background-error, the start and end of the program's CM memory, and other accounting information. At the centre sits the timeshare daemon, which handles scheduling, allocation and error handling.">
+<figcaption>The shared area through which user processes and the
+timesharing daemon cooperate, in the 1988 prototype
+<ref>OS88 p. 10</ref>.</figcaption>
+</figure>
+
+<p>By 1990 timesharing was part of the product. A multi-user partition is
+a virtual machine only slightly smaller than the real one, run by a
+timesharing executive that shares out the memory, switches the whole CM
+context from one program to the next, and swaps programs out to disk,
+preferably to a DataVault at 25 megabytes a second. Administrators can set
+the largest number of programs, the shortest turn, the largest memory a
+program may take, the delay the scheduler aims for, the swap space and the
+logging <ref>TS90 p. 25</ref>. The 1992 software calls the executive the
+timesharing daemon <ref>ARC611 sys/cm.c</ref>. Its header file shows it divided into managers for
+memory, for I/O devices, for processes and for administration, and a
+manager of network sockets; programs reach it through message ports in
+the front end&rsquo;s file system <ref>ARC611 include/timeshare.h</ref>.</p>
+
+<p>The User&rsquo;s Guide tells a user what to expect
+<ref>UG61 pp. 45-47</ref>:</p>
+
+<ul>
+<li>on a Sun front end a program runs as fast as with exclusive access,
+apart from the time it waits for its turn; on a VAX it can be much
+slower;</li>
+<li>the number of programs is limited, and a program that finds no free
+slot waits, printing a dot every thirty seconds, unless the variable
+<code>CM_WAIT</code> says not to;</li>
+<li>timesharing costs about 6K bits of each processor&rsquo;s memory, so a
+program that only just fitted alone may not fit at all;</li>
+<li>only one program at a time can use the
+<a data-term="framebuffer">framebuffer</a>, but all can use the
+DataVault;</li>
+<li>signals report trouble: a 20-second warning when timesharing is shut
+down, <code>SIGILL</code> to a program that has corrupted another&rsquo;s
+memory or crashed the microcode, <code>SIGLOST</code> to its victim, and
+<code>SIGKILL</code> when a program cannot be swapped back in.</li>
+</ul>
+
+<p>The command <code>cmps</code> lists the programs sharing a sequencer:
+for each, the memory it takes in pages of 1,024 bits, its priority, the
+share of real time it has received, the &ldquo;activation cost&rdquo; the
+scheduler uses to choose the next program, and how long ago it last ran
+<ref>UG61 pp. 67-69</ref>. <code>cmnice</code> runs a program at low priority, and
+<code>cmrenice</code> changes the priority of one already running
+<ref>UG61 p. 63</ref>.</p>
+
+<p>Timesharing asks little of a program that keeps to Paris as the
+manuals describe it. In its chapter on the Lisp environment, the guide
+lists restrictions and workarounds for timesharing under
+<span data-forward>*Lisp</span>, the language of
+<a data-chapter="languages"></a>, and it puts them in context first: as
+a rule, a program that uses only documented Paris meets none of
+them <ref>UG61 p. 185</ref>.</p>
+
+<h2 id="context-switch">A context switch, step by step</h2>
+
+<p>Taking the machine from one program and giving it to another is a
+<dfn data-term="context-switch" data-gloss="Taking the CM-2 away from one timeshared program and giving it to another: stopping the first at a safe point, saving what is in flight for it, and setting up the second.">context switch</dfn>.
+The 1992 driver does the part that touches the hardware, at the request of
+the timesharing daemon, which alone may ask for it
+<ref>ARC611 sys/cm.c</ref>. Its partner on the sequencer is the microcode,
+which reports its state in bits 27 and 28 of
+<a data-term="ucsr0">UCSR0</a> (1 idle, 2 suspending, 3 looping) and reads
+the driver&rsquo;s requests in bits 29 and 30, as
+<a data-chapter="febi"></a> showed. Beforehand, a control request gives the
+driver three facts about the microcode that is loaded: its version, a
+command word for moving one word from the input FIFO to the output FIFO,
+and the range of micro-addresses within which a switch is safe
+<ref>ARC611 sys/cmioctl.h</ref>. The driver takes this request from any
+process connected to the board, though it takes suspend and resume only
+from the daemon <ref>ARC611 sys/cm.c</ref>.
+<span class="certainty inference">So, by our reading of the source, an
+ordinary program could change the facts the switch relies on.</span></p>
+
+<p>For a program that has mapped the FIFO page, with microcode of version
+6100 or later, a suspension runs like this <ref>ARC611 sys/cm.c</ref>:</p>
+
+<ol>
+<li>If an error is already pending, the driver marks the program as in
+error, removes its mapping and reports to the daemon, which deals with
+it.</li>
+<li>Otherwise the driver writes UCSR0 to keep the sequencer running with
+the suspend request set. The program keeps running too, until the
+microcode next comes round to its <a data-term="dispatch-cycle">dispatch cycle</a>.</li>
+<li>The driver polls, pausing briefly between looks, for the state
+&ldquo;suspending&rdquo; together with a micro-address, read from the
+control-store address register, inside the safe range, for as long as the
+daemon allowed. When it sees both, it stops the sequencer, reads them
+again to be sure, and lets it run on.</li>
+<li>Once the microcode has agreed, the program loses the machine: the
+driver removes its mapping. The next time it touches the registers, it
+will wait.</li>
+<li>The driver empties the output FIFO, keeping every word in a queue for
+this program.</li>
+<li>It sets the FIFO-loop request. The microcode, still reporting
+&ldquo;suspending&rdquo;, copies the words left in the input FIFO to the
+output FIFO, and once the input FIFO is empty it reports
+&ldquo;looping&rdquo; and waits to be released. Meanwhile the driver keeps
+reading the output FIFO into a second queue, until the microcode is
+looping and both FIFOs are empty.</li>
+<li>It clears the requests, leaving only &ldquo;run&rdquo;, and waits for
+the microcode to report &ldquo;idle&rdquo; in its dispatch cycle. The
+sequencer is ready for the next program.</li>
+</ol>
+
+<p>The words of the second queue are thus the commands the program had
+already written into the input FIFO but the microcode had not yet read,
+and the driver files them as the program&rsquo;s input words
+<ref>ARC611 sys/cm.c</ref>. The microcode&rsquo;s side of the exchange is
+in its source
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>,
+and the microcode companion describes it
+(<a data-microcode="2.10"></a>).</p>
+
+<p>If the time the daemon allowed runs out before the microcode agrees,
+the program has not cooperated. The driver drops it as the active
+program, marks it with a CM error, removes its mapping so that its next
+access to the registers meets that error, and wakes it if it is waiting.
+The program stays connected. The daemon&rsquo;s request fails with a
+time-out error, so that timesharing can move on
+<ref>ARC611 sys/cm.c</ref>.</p>
+
+<p>Resuming a program reverses the process <ref>ARC611 sys/cm.c</ref>. The
+daemon names the program, and no other may be active. For each word saved
+from the output FIFO, the driver writes the special command word into the
+input FIFO, followed by the saved word, so that the microcode puts it back
+into the output FIFO where the program expects to find it. Then it writes
+the saved input words back into the input FIFO, and the program may run.
+The driver counts on room for 500 words when the input FIFO reports
+itself empty, a little under the 512 its chips hold, and for 240 when it
+reports only that it is ready, which promises room for 256
+(<a data-chapter="febi"></a>).</p>
+
+<p>Meanwhile, a program that touched the registers while it was not its
+turn sits waiting in the driver. <span data-plain>With its mapping gone,
+its access is a page fault in the virtual-memory sense, an access to a
+page that is not mapped, not the DRAM page fault of
+<a data-chapter="memory"></a>; the front end&rsquo;s kernel passes it to
+the driver&rsquo;s handler for such faults.</span> The handler tells the daemon that the program wants the machine, and sleeps
+until the program is the active one again. If the program has been marked
+with a CM error, in any of the ways above, the handler does something more
+subtle instead: it maps substitute pages in place of the registers. At the
+start of the register block it puts a page that looks like the
+block&rsquo;s first page, with only the CM-exception bits of the
+control/status register and the HBUS status register set; at every other
+offset it puts a blank page. So the program&rsquo;s own error handling runs as if
+the machine had just reported the error, and a program that mapped only
+from the FIFO register up sees nothing but blank pages
+<ref>ARC611 sys/cm.c</ref>.</p>
+
+<p>The driver saves only the words of the two FIFOs; nothing in it saves
+the sequencer&rsquo;s registers or the program&rsquo;s memory
+<ref>ARC611 sys/cm.c</ref>.</p>
+
+<p>The 1988 paper has the daemon unload and reload the
+program&rsquo;s state in the sequencer <ref>OS88 p. 10</ref>, and in 1992 the state of the
+<a data-term="performance-monitor">performance monitor</a> was reloaded
+when a program was switched in <ref>RN611 p. 12</ref>, so some state was
+saved elsewhere. The microcode of 1991 has four routines made for this.
+Two, which only the front end may call, copy a sequencer&rsquo;s
+<a data-term="scratch-ram">scratch RAM</a> into the processors&rsquo;
+memory and back; the other two save and restore each processor
+chip&rsquo;s flags and the settings of its two
+<a data-term="flipper">flipper</a> registers and its cube-control register
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/time-sharing-uc.lisp</ref>,
+and the microcode shipped in 1992 has all four
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.
+The timesharing daemon of 1992 contains the library routines named after
+all four. Its debugging information gives each program a saved copy of
+the sequencer&rsquo;s registers: the 64 registers of its ALU, the Q
+register, the shift register, one more word and MADDR, in that order.
+Beside it are places for the program&rsquo;s scratch RAM and a mark for a
+page of chip state, and the daemon has routines named for reading and
+writing the saved registers and for copying the scratch RAM to memory and
+back <ref>ARC611 etc.sun4/ts-daemon</ref>. The routine behind trap 7
+(<a data-chapter="traps"></a>) sends the sequencer&rsquo;s registers to
+the front end through the output FIFO in the same order: the 64 ALU
+registers, Q, the shift register, the word read from the
+<a data-term="chip-select">chip select</a> register, which by the
+routine&rsquo;s comment also holds the I/O select and the odd flip-flop,
+and MADDR
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+The daemon also has routines named for setting a program&rsquo;s memory
+bounds and for switching a program in and out
+<ref>ARC611 etc.sun4/ts-daemon</ref>.</p>
+
+<p class="inference">So the one more word in the daemon&rsquo;s copy is
+most likely that chip select word. When it switches programs the daemon
+most likely saves and restores each program&rsquo;s sequencer registers,
+its scratch RAM and its chips&rsquo; flags and flipper settings, and sets
+the bounds of the program coming in from its own records instead of
+saving them. The names and the matching order show the means, but no
+source consulted shows the daemon making the calls.</p>
+
+<p class="unknown">Whether the sequencer&rsquo;s stack and its other
+registers, such as the page mode and the trap enable, are saved too is
+not shown in the sources consulted.</p>
+
+<h2 id="batch">Batch queues</h2>
+
+<p>Work that need not run at once can wait in a queue. The CM-2 used a
+standard UNIX batch system, NQS, the Network Queueing System
+<ref>TS90 p. 23; UG61 p. 48</ref>. A user submits a script with
+<code>qsub</code>, follows it with <code>qstat</code>, and can remove it with
+<code>qdel</code> <ref>UG61 p. 49</ref>. NQS has two kinds of queue
+<ref>TS90 p. 23</ref>:</p>
+
+<ul>
+<li>a
+<dfn data-term="batch-queue" data-gloss="A queue of jobs that the batch system runs one after another on a CM-2 partition assigned to the queue, at the times and under the rules the administrator sets.">batch queue</dfn>
+is tied to a partition and runs its jobs there;</li>
+<li>a pipe queue passes jobs on to whichever of its batch queues can take
+them.</li>
+</ul>
+
+<p>The administrator sets each queue&rsquo;s hours, its priority, who may
+use it, limits on time and size, the CM resources its jobs may use, whether
+it has its sequencers to itself and may detach other users, and whether it
+attaches and detaches for its jobs. A queue may accept jobs at times other
+than those at which it runs them: in the Technical Summary&rsquo;s example
+it accepts jobs from 8 in the morning to midnight and runs them from 8 in
+the evening to 8 in the morning <ref>TS90 pp. 23-24</ref>.</p>
+
+<p>Two settings decide how a queue gets along with interactive users
+<ref>UG61 pp. 61-62</ref>. With <strong>exclusive mode</strong> on, nobody
+else may attach to the queue&rsquo;s sequencer while a job runs, and
+timesharing there is turned off for the duration. With <strong>enforce
+mode</strong> on, the queue detaches whoever is attached when a job is
+ready, all the timeshared users included; with it off, the queue waits,
+perhaps for ever, for the sequencer to become free. A user who wants
+peace is advised to check the queues before attaching to a sequencer that
+one of them uses <ref>UG61 p. 48</ref>.</p>
+
+<p>A partition can thus be in one of three modes: multi-user, with
+timesharing and perhaps batch jobs alongside; batch, under a batch queue,
+with interactive users admitted only between jobs; or single-user. Changing
+the mode means starting or stopping a system process, and can be done on a
+timetable. The Technical Summary&rsquo;s example splits a 32K machine into
+a 16K multi-user and a 16K single-user partition by day, and runs it as one
+32K batch partition at night and at weekends <ref>TS90 p. 22</ref>. The
+1988 paper still knew only a simple batch system, with a single queue and a
+full reset between users <ref>OS88 p. 8</ref>.</p>
+
+<h2 id="accounting">Accounting and limits</h2>
+
+<p>Machine time was money, and the driver keeps the books. When a process
+opens a CM device for writing, the driver starts an accounting record
+holding the process number, the real and effective user and group, the
+command name and the front end&rsquo;s host name
+<ref>ARC611 sys/cm.c</ref>. By the time the record is written it also holds
+<ref>ARC611 sys/cmacct.h</ref>:</p>
+
+<ul>
+<li>the times of attaching and detaching;</li>
+<li>the total time the process held the machine, and whether it ran
+timeshared;</li>
+<li>how many times it was suspended;</li>
+<li>which sequencers and which interface it used;</li>
+<li>two counts of busy time, described below;</li>
+<li>the process&rsquo;s use of the front end, as UNIX records it.</li>
+</ul>
+
+<p>The busy counts come from sampling. A hundred times a second, a timer in
+the driver looks at each board. While the accounting daemon described
+below is running, the sequencer is counted busy for each tick in which
+the microcode is not reporting &ldquo;idle&rdquo; in UCSR0;
+if the interface board&rsquo;s activity flag, HBUS dirty
+(<a data-chapter="febi"></a>), has been set since the last
+look, the input FIFO is counted busy, which the record&rsquo;s own
+definition calls a tick in which the input FIFO had been used
+<ref>ARC611 sys/cm.c, sys/cmacct.h</ref>. On a VAX the driver takes the
+same count from the processor&rsquo;s record that the page holding the
+FIFO register has been written to <ref>ARC611 sys/cm.c, sys/cmreg.h</ref>.
+The &ldquo;idle&rdquo;
+state that the <a data-term="dispatch-cycle">dispatch cycle</a> reports
+(<a data-chapter="dispatch"></a>) thus doubles as the machine&rsquo;s
+meter. A busy count is set against the time the process was active: in
+the sample record of the accounting daemon&rsquo;s manual page, 3,850
+busy ticks of the sequencer in 80.84 seconds of activity make the
+utilization of 47.62 percent that it prints
+<ref>ARC611 man/CMOST/man8/cm-acctd.8</ref>.</p>
+
+<p>The records go to an accounting daemon, <code>cm-acctd</code>, which
+writes them to a file. By default it writes records of varying length, and
+an option makes it write fixed records of 512 bytes and force each one to
+disk, which is safer if the system crashes <ref>RN611 p. 9</ref>. Other
+commands summarize the file <ref>RN611 p. 9</ref>, and <code>cmtime</code>
+reports a program&rsquo;s elapsed time, CM time and front-end time from the
+same data <ref>UG61 pp. 72-73</ref>.</p>
+
+<p>The driver also enforces limits. An administrator sets, with
+<code>cmcountdown</code>, how many seconds of connect time a user or a group
+may have; a group&rsquo;s members share its allowance. Under timesharing a
+program is charged only while it is scheduled on the machine, not while it
+waits; with exclusive access, from attaching to detaching
+<ref>RN611 p. 8</ref>. Other control requests set an idle time-out for sessions
+and a time-out for the sequencer <ref>ARC611 sys/cmioctl.h</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>CMOST is UNIX on each computer of the installation plus a CM device
+driver, daemons, commands and libraries. Policy is made on the front
+ends.</li>
+<li>A program opens the generic device, an indirect device, which the
+driver connects to a FEBI. The program then maps the board&rsquo;s
+registers and sends commands as plain stores. Without exclusive access it
+can have only a <code>MAP_PRIVATE</code> mapping, writable only from the
+FIFO register up, so it cannot write the control registers.</li>
+<li><code>cmattach</code> attaches a user to a partition: it gets a FEBI from
+the driver, has the Nexus set and the sequencers cold booted (by a Lisp
+daemon in the plan of 1988, by the compiled program
+<code>coldboot-paris</code> in the software of 1992), and starts a
+subshell or the program.</li>
+<li>Two text files describe an installation: the CM configuration file
+describes the machines, and the base system configuration where one
+front end&rsquo;s software lies. The C programs read a compiled form of
+the first; a front end finds its machine by its own name and interface
+number in the list of hosts.</li>
+<li>Under timesharing several programs share a partition: each keeps part of
+the memory and gets all the processors in its turn.</li>
+<li>In a context switch the driver waits for the microcode to reach its
+dispatch cycle, then saves the words in both FIFOs for the program, and puts
+them back when the program resumes. A program that does not get there in
+time stays connected, marked with a CM error that its next access
+meets.</li>
+<li>NQS batch and pipe queues run jobs on assigned partitions at set
+times, with or without interactive users alongside.</li>
+<li>The driver checks access lists, records accounting data, measures busy
+time by sampling UCSR0, and enforces connect-time limits.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The design comes from the 1988 paper by Kahle, Nesheim and Isman on UNIX
+and the Connection Machine operating system, and the system as users met it
+from the 1991 User&rsquo;s Guide, the 1990 Technical Summary and the 1992
+release notes for CMOST 6.1.1. The mechanism comes from the SunOS driver of
+the 1992 system software, its header files and its script for making
+device files, read as text, with a run of the driver under emulation
+for its start-up. The configuration files come from the
+installation guide and the sample configuration of release 6.1 and from
+a static reading of the 1992 programs that read them; the known problems
+from Thinking Machines&rsquo; list for release 6.1.2. The reference manual covers
+the same ground in <a data-manual="16"></a> and
+<a data-manual="17"></a>; the microcode&rsquo;s side of the context switch
+is in <a data-microcode="2.10"></a>.</p>
+</section>

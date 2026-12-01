@@ -1,0 +1,3 @@
+cm2-array-test 1
+machine processors 2048 memory-bits 64 sections 2 chip beta
+loada flagr.1=carry flagr=test

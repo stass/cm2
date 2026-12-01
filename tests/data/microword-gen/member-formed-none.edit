@@ -1,0 +1,8 @@
+# A formed= member reading no field.
+# expect: member fp_ld_stat reads no field
+# research: member fp_ld_stat reads no field
+@@ old
+member cycle fp_ld_stat 1 formed=LIT-VERT
+@@ new
+member cycle fp_ld_stat 1 formed=
+@@ end

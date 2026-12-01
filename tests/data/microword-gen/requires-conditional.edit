@@ -1,0 +1,7 @@
+# A requires rule whose premise, IO-CNTL-SF, is conditional.
+# expect: requires rule names IO-CNTL-SF, which is not present in every word
+@@ old
+requires DBUS-SRC-SEL:11 => LIT-VERT:0,1,2 cite=S-UWDEFS:0x61e8
+@@ new
+requires IO-CNTL-SF:1 => LIT-VERT:2 cite=S-UWDEFS:0x61e8
+@@ end

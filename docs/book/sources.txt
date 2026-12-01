@@ -1,0 +1,37 @@
+# Documents that the book's figure crops come from.
+#
+# One line per document: KEY SHA256 PATH
+#
+#   KEY     the source key, as in the manual's References; a crop's
+#           data-crop names it
+#   SHA256  the edition the crops were measured on; a copy with another
+#           hash is not used, because its pages may differ
+#   PATH    where the copy lives in the local document store, relative to
+#           the store's root (by default .chipdocs/raw in the repository)
+#
+# A line is listed only while some crop uses it. The documents are
+# third-party material and are never committed to cm2's tree; only this
+# description of them is. tools/book/build-book.rb renders crops from the
+# reader's own copies into the gitignored build directory, and checks that
+# each hash here is also recorded in docs/research-survey.md.
+
+BETA      b1e05e1934a25132caa752358555864937943bc873078d258b5acdfaed5d4489  vendor_docs/tmc/CM-2/chip_spec/beta-139-1987-01-19/06Kahle001103.pdf
+HA88      27bfdc1f9b0fbe4334c533d7702c389d320643c77c13a2ae03132d3c7a8c5a28  vendor_docs/tmc/CM-2/tech_report/ha88-1/architectureofcm00davi.pdf
+TS90      7e6cb1335a4a30544811f6d6d9d9c1f28bfaaf17f684320c9d7ba55490f5a8e6  vendor_docs/tmc/CM-2/technical_summary/v6.0-1990-11/techsum1990.pdf
+TS87      189a71c2d73feb7deedd63176b3d3a75f19230dfb10d3aa36904dd491778c7c6  vendor_docs/tmc/CM-2/technical_summary/ha87-4-1987-04/techsum1987.pdf
+COMM      c418c00e78fef77cb2882a44357d6d46a53f3ceadda3a71482413ab54d82873f  vendor_docs/tmc/CM-2/paper/comms-arch/comms-arch.pdf
+RTR89     60b6faf22de4c8a9bd11823d20e66975a1e25bf0269e911a64dc66701cdca25b  vendor_docs/tmc/CM-2/paper/router-1989-04/KahleKuHi89.pdf
+CMIS      c0cc0bb0ae00d3ef78c16fd0232365f2d57a3de3b6334a3b1dc6904da75a2fe5  vendor_docs/tmc/CM-2/reference_manual/cmis-draft/cmis.pdf
+FPALG     a4cb51d0db8ccfccdfca67effa6b5d2f1eff59c27bb480422fc841ea6a521baa  vendor_docs/tmc/CM-2/design_notes/fp-algorithms-1987-07/alexfpalgorithms00unse.pdf
+WTL3132   0746b586270bd23522d619a1de64dd017d4e6142869562bf9fdcf8184cff55fd  vendor_docs/weitek/WTL3132/datasheet/1988-10/wtl3132-oct88.pdf
+WT3X64    27431bad5f5086fc0bc473fd2be2cc0c7e8cfe4baa9f69737ce22f1d9753e012  vendor_docs/weitek/WTL3164/presentation/torban-3x64-update/Stanley_Torban_Weitek_Business.pdf
+STEELE86  5c82705c4da5764dfeaeffda9591a81321b8dabc5b40d816b898d5d2ce220024  vendor_docs/tmc/CM-2/tech_report/steele-scan-1986-11/hypercubepipelin00guyl.pdf
+SEQSCH    e6df0ee2f60df9a2fc46ef449ce6529449acf4072e4a3a24afc4b514cc4273e7  vendor_docs/tmc/CM-2/schematic/sequencer-rev4-1987-07/thinkingmachines00unse_0.pdf
+AM2901    0022e3c2662cde66fc11e141c6c81a03c29fb7d5bebcd7b0c07553794d8a2ca2  vendor_docs/amd/Am2901C/datasheet/1985/am2901bc-1985.pdf
+IDT410    d21f724ca1ac13757f2ea579f664b5ab684e83566b4c05d23e6344cc3b4e6d02  vendor_docs/idt/IDT49C410A/datasheet/1990-04/idt49c410a-1990-04.pdf
+VMEPH:1   ef3b859f9d12d286f7a6e19eb1391b5869c894343d52cc95d1093856df4ca143  vendor_docs/tmc/CM-2/photo/vme-interface/01.JPG
+VMEPH:2   ac3ba4b26cfdc30108b4e1b962f2aa56070ba4e5d9413192097c7b2744180229  vendor_docs/tmc/CM-2/photo/vme-interface/02.JPG
+TGF       f59641f888226b73684e93d1b4aeafb7ab539d7a4b6283e69a91435ffc98d5dc  vendor_docs/tmc/CM-2/paper/pldi91-tengflops/tengflops.pdf
+PARIS60   dd5f2a13e33987c05687027072bf6109df009ff912e4139ef571b36f58b09c45  vendor_docs/tmc/CM-2/reference_manual/paris-6.0-1991-02/ParisReferenceManual.pdf
+IMP       38b3c2fff4b9202610ba7b653c23618a5b6ea28bdc705be89a9a9274717f9d8b  vendor_docs/tmc/CM-2/reference_manual/imp-5.2-1989-09/imp.pdf
+OS88      094bfcf58c33ae503983c2098eb14f1d99fb3000f6c929fe2440d5ab3e46d20a  vendor_docs/tmc/CM-2/paper/os88-1/unix-cmos.pdf

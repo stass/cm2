@@ -1,0 +1,7 @@
+# A field= member wider than the field it copies.
+# expect: member we_cntl is 3 bits wide, field WE-CNTL 2
+@@ old
+member cycle we_cntl 2 field=WE-CNTL
+@@ new
+member cycle we_cntl 3 field=WE-CNTL
+@@ end

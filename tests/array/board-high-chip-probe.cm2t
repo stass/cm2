@@ -1,0 +1,48 @@
+cm2-array-test 1
+# The last probe of cold boot's search for the highest chip on a machine
+# of 128 boards (manual 16.4), on a smaller machine of four sections
+# whose memory has 65,536 bits per processor; chip-select value 0x1000
+# names the same register on both. The search writes 0x88 into the
+# temporary bit, address 393, of each board's first chip and reads it
+# back. Its last board number, 128, gives chip-select value 0x1000, which
+# sets bit 12 and so names register 0, the status register, of matrix
+# board 0. EXECUTE-WRITE issues a LOADI of the data and then a STORE at
+# that value; EXECUTE-READ then reads at the same value.
+#
+# The LOADI changes nothing on the board (inference board-status-loadi)
+# and the chips take it with no chip selected: A takes the data and COND
+# clears on every chip, so the STORE writes no new value anywhere. The
+# search's earlier probes leave 0x0088 at address 393 of each probed
+# board's first chip; chips 0 and 64, the first chips of boards 0 and 2,
+# are seeded with it and stand in for the probed boards. The READ senses
+# the status word, 0x1000 for 65,536 bits per processor (inference
+# board-status), in section 0, which holds board 0, and the undriven bus
+# in the other sections, whose selection names nothing. The search's
+# limit does not depend on what the read answers: it is 4096 less the
+# offset either way.
+machine processors 4096 memory-bits 65536 sections 4 chip beta
+cite ARC611 etc.sun4/coldboot-paris, __CMI_find_high_chip_address, static analysis; ARC61 tape 2 cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp, EXECUTE-WRITE; manual 5.8, 16.4; research survey 55
+init written all
+init memory chip=0 row=393 data=0x0088
+init memory chip=64 row=393 data=0x0088
+init plane a chip=0 value=0x1234
+init plane a chip=255 value=0x1234
+init plane cond chip=0 value=0xffff
+init plane cond chip=255 value=0xffff
+loadi addr=393 data=0x88 chip-select=0x1000
+store addr=393 flagw=zero we-cntl=hi-lo chip-select=0x1000
+expect plane a chip=0 value=0x0088
+expect plane a chip=255 value=0x0088
+expect plane cond chip=0 value=0x0000
+expect plane cond chip=255 value=0x0000
+expect memory chip=0 row=393 data=0x0088
+expect memory chip=64 row=393 data=0x0088
+expect memory chip=255 row=393 data=0x0000
+read addr=393 chip-select=0x1000
+nop
+nop
+expect sense section=0 read=0x1000
+expect sense section=1 read=0xffff
+expect sense section=2 read=0xffff
+expect sense section=3 read=0xffff
+expect inferences board-status-loadi loadi-bit-order board-status chip-select-decode chip-select-unmatched undriven-bus-ones

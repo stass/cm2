@@ -1,0 +1,26 @@
+cm2-array-test 1
+# Cold boot's memory probe on a memory of 1,048,576 bits per processor
+# (manual 16.4). Under the 1-Mbit memory code the probe writes 0x400 at
+# address 0xE0000, 0x100 at 0x60000 and 0x40 at 0x20000, then reads
+# 0xE0000. Under that code the three addresses reach the boards as MADDR
+# lines 0xA8000, 0x28000 and 0x08000 (manual 5.3). A memory of 2^20 bits
+# decodes all twenty lines, so the three writes stay apart and the read
+# answers 0x400, the answer by which cold boot installs the 1M code; no
+# line lies above the memory, so nothing rests on memory-address-alias.
+# The LOADIs rest on loadi-bit-order, and the first, which loads C from a
+# row not yet written, on power-up-zero.
+# Each write is a LOADI of the word and a RUG-R-C that stores A, the read a
+# LOADI, which loads C with the chip's word.
+machine processors 32 memory-bits 1048576 chip beta
+cite manual 5.3, 16.4; ARC611 etc.sun4/coldboot-paris, static analysis
+loadi addr=0xa8000 data=0x0400		# 0xE0000
+rug-r-c reg=flip0 addr=0xa8000 we-cntl=hi-lo
+loadi addr=0x28000 data=0x0100		# 0x60000
+rug-r-c reg=flip0 addr=0x28000 we-cntl=hi-lo
+loadi addr=0x08000 data=0x0040		# 0x20000
+rug-r-c reg=flip0 addr=0x08000 we-cntl=hi-lo
+loadi addr=0xa8000			# read 0xE0000
+expect plane c chip=0 value=0x0400
+expect memory chip=0 row=0x28000 data=0x0100
+expect memory chip=0 row=0x08000 data=0x0040
+expect inferences loadi-bit-order power-up-zero

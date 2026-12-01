@@ -1,0 +1,7 @@
+# The writes option given twice.
+# expect: field option writes given twice
+@@ old
+field DP-B 17 6 reads=registers writes=registers
+@@ new
+field DP-B 17 6 reads=registers writes=registers writes=registers
+@@ end

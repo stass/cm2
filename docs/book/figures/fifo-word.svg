@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 400" width="780" height="400" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The first word of a command and the words that follow it</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+  </defs>
+
+  <!-- The first word -->
+  <text x="40" y="28" font-weight="bold">The first word</text>
+  <g font-family="Menlo, Consolas, monospace" font-size="12" fill="#4a5260" text-anchor="middle">
+    <text x="51" y="52">31</text>
+    <text x="291" y="52">20</text>
+    <text x="313" y="52">19</text>
+    <text x="729" y="52">0</text>
+  </g>
+  <rect x="40" y="58" width="262.5" height="52" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+  <rect x="302.5" y="58" width="437.5" height="52" fill="#e6f4ea" stroke="#2f855a" stroke-width="2"/>
+  <text x="171" y="82" text-anchor="middle" font-weight="bold">dispatch code</text>
+  <text x="171" y="100" text-anchor="middle" font-size="12" fill="#4a5260">12 bits: which routine</text>
+  <text x="521" y="82" text-anchor="middle" font-weight="bold">first argument</text>
+  <text x="521" y="100" text-anchor="middle" font-size="12" fill="#4a5260">20 bits: often a bit address in the processors&#8217; memory</text>
+
+  <!-- Where each part goes -->
+  <line x1="171" y1="110" x2="171" y2="150" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="521" y1="110" x2="521" y2="150" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="40" y="152" width="262.5" height="58" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+  <text x="171" y="176" text-anchor="middle" font-size="13">dispatch register</text>
+  <text x="171" y="196" text-anchor="middle" font-size="12" fill="#4a5260">a control-store address</text>
+  <rect x="391" y="152" width="260" height="58" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+  <text x="521" y="176" text-anchor="middle" font-size="13">register 1 of the sequencer</text>
+  <text x="521" y="196" text-anchor="middle" font-size="12" fill="#4a5260">where the routine finds it</text>
+
+  <!-- Later words -->
+  <text x="40" y="250" font-weight="bold">Each later word takes one of four shapes</text>
+  <g font-size="12">
+    <rect x="40" y="262" width="262.5" height="26" fill="#ffffff" stroke="#9aa3ae"/>
+    <rect x="302.5" y="262" width="437.5" height="26" fill="#e6f4ea" stroke="#2f855a"/>
+    <text x="171" y="280" text-anchor="middle" fill="#4a5260">unused</text>
+    <text x="521" y="280" text-anchor="middle">one 20-bit argument</text>
+
+    <rect x="40" y="296" width="262.5" height="26" fill="#e6f4ea" stroke="#2f855a"/>
+    <rect x="302.5" y="296" width="437.5" height="26" fill="#e6f4ea" stroke="#2f855a"/>
+    <text x="171" y="314" text-anchor="middle">12-bit argument, often a length</text>
+    <text x="521" y="314" text-anchor="middle">20-bit argument</text>
+
+    <rect x="40" y="330" width="350" height="26" fill="#e6f4ea" stroke="#2f855a"/>
+    <rect x="390" y="330" width="350" height="26" fill="#e6f4ea" stroke="#2f855a"/>
+    <text x="215" y="348" text-anchor="middle">second 16-bit argument</text>
+    <text x="565" y="348" text-anchor="middle">first 16-bit argument</text>
+
+    <rect x="40" y="364" width="700" height="26" fill="#e6f4ea" stroke="#2f855a"/>
+    <text x="390" y="382" text-anchor="middle">one 32-bit value</text>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+# A field the allowlist admits with any value gains a role: WCS-SP-1
+# gates the FPU instruction bus's read of the Y bus. The allowlist still
+# admits it, so the counting word's read sets must refuse a word with
+# WCS-SP-1 set and accept one with it clear
+# (tests/tools/seq-skip-allowlist.sh).
+# field: WCS-SP-1
+@@ old
+member cycle fp_instr 24 formed=LIT-VERT,LIT,FPARG-INSTR view=ybus@FPARG-INSTR cite=
+@@ new
+member cycle fp_instr 24 formed=LIT-VERT,LIT,FPARG-INSTR,WCS-SP-1 view=ybus@FPARG-INSTR+WCS-SP-1 cite=
+@@ end

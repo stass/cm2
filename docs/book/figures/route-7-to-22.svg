@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 380" width="780" height="380" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>Two routes from chip 7 to chip 22</title>
+  <defs>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c05621"/></marker>
+  </defs>
+  <path d="M228,166 L312,104" fill="none" stroke="#c05621" stroke-width="2.5" marker-end="url(#ao)"/>
+  <path d="M468,104 L552,166" fill="none" stroke="#c05621" stroke-width="2.5" marker-end="url(#ao)"/>
+  <path d="M228,214 L312,276" fill="none" stroke="#c05621" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#ao)"/>
+  <path d="M468,276 L552,214" fill="none" stroke="#c05621" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#ao)"/>
+  <text x="282" y="150" font-size="12" fill="#c05621">dimension 0</text>
+  <text x="498" y="150" text-anchor="end" font-size="12" fill="#c05621">dimension 4</text>
+  <text x="282" y="238" font-size="12" fill="#c05621">dimension 4</text>
+  <text x="498" y="238" text-anchor="end" font-size="12" fill="#c05621">dimension 0</text>
+  <rect x="72" y="154" width="156" height="72" rx="8" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="150" y="176" text-anchor="middle" font-weight="bold">chip 7</text>
+  <text x="150" y="194" text-anchor="middle" font-size="12" fill="#4a5260">address <tspan font-family="Menlo, Consolas, monospace">00111</tspan></text>
+  <text x="150" y="214" text-anchor="middle" font-size="12">message carries <tspan font-family="Menlo, Consolas, monospace" font-weight="bold">10001</tspan></text>
+  <rect x="312" y="44" width="156" height="72" rx="8" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="390" y="66" text-anchor="middle" font-weight="bold">chip 6</text>
+  <text x="390" y="84" text-anchor="middle" font-size="12" fill="#4a5260">address <tspan font-family="Menlo, Consolas, monospace">00110</tspan></text>
+  <text x="390" y="104" text-anchor="middle" font-size="12">message carries <tspan font-family="Menlo, Consolas, monospace" font-weight="bold">10000</tspan></text>
+  <rect x="312" y="264" width="156" height="72" rx="8" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="390" y="286" text-anchor="middle" font-weight="bold">chip 23</text>
+  <text x="390" y="304" text-anchor="middle" font-size="12" fill="#4a5260">address <tspan font-family="Menlo, Consolas, monospace">10111</tspan></text>
+  <text x="390" y="324" text-anchor="middle" font-size="12">message carries <tspan font-family="Menlo, Consolas, monospace" font-weight="bold">00001</tspan></text>
+  <rect x="552" y="154" width="156" height="72" rx="8" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="630" y="176" text-anchor="middle" font-weight="bold">chip 22</text>
+  <text x="630" y="194" text-anchor="middle" font-size="12" fill="#4a5260">address <tspan font-family="Menlo, Consolas, monospace">10110</tspan></text>
+  <text x="630" y="214" text-anchor="middle" font-size="12">message carries <tspan font-family="Menlo, Consolas, monospace" font-weight="bold">00000</tspan></text>
+  <text x="150" y="252" text-anchor="middle" font-size="12" fill="#4a5260">processor 117 sends</text>
+  <text x="150" y="268" text-anchor="middle" font-size="12" fill="#4a5260">(processor 5 of chip 7)</text>
+  <text x="630" y="252" text-anchor="middle" font-size="12" fill="#4a5260">delivered to processor 361</text>
+  <text x="630" y="268" text-anchor="middle" font-size="12" fill="#4a5260">(processor 9 of chip 22)</text>
+  <line x1="40" y1="350" x2="76" y2="350" stroke="#c05621" stroke-width="2.5"/>
+  <text x="84" y="354" font-size="12" fill="#4a5260">route when the dimension 0 wire is free</text>
+  <line x1="400" y1="350" x2="436" y2="350" stroke="#c05621" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <text x="444" y="354" font-size="12" fill="#4a5260">route when another message needs dimension 0</text>
+  <text x="40" y="28" font-size="12" fill="#4a5260">Only the low five bits of the twelve-bit chip addresses are shown; the other seven are 0 throughout.</text>
+</svg>

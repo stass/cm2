@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 420" width="780" height="420" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>How check bits locate one flipped bit</title>
+  <rect x="10" y="6" width="236" height="300" rx="10" fill="#fbfbf9" stroke="#d9dce1"/>
+  <text x="24" y="30" font-weight="bold">1. Writing</text>
+  <rect x="272" y="6" width="236" height="300" rx="10" fill="#fbfbf9" stroke="#d9dce1"/>
+  <text x="286" y="30" font-weight="bold">2. One bit flips</text>
+  <rect x="534" y="6" width="236" height="300" rx="10" fill="#fbfbf9" stroke="#d9dce1"/>
+  <text x="548" y="30" font-weight="bold">3. Reading</text>
+  <!-- panel 1: data and the check bits computed from it -->
+  <text x="24" y="52" font-size="12" fill="#4a5260">four data bits</text>
+  <rect x="24" y="74" width="40" height="40" rx="5" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="44" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D1</text>
+  <text x="44" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">1</text>
+  <rect x="76" y="74" width="40" height="40" rx="5" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="96" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D2</text>
+  <text x="96" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">0</text>
+  <rect x="128" y="74" width="40" height="40" rx="5" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="148" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D3</text>
+  <text x="148" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">1</text>
+  <rect x="180" y="74" width="40" height="40" rx="5" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="200" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D4</text>
+  <text x="200" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">1</text>
+  <text x="24" y="140" font-size="12">P1 = parity of D1, D2, D4</text>
+  <text x="24" y="158" font-size="12">P2 = parity of D1, D3, D4</text>
+  <text x="24" y="176" font-size="12">P3 = parity of D2, D3, D4</text>
+  <text x="24" y="204" font-size="12" fill="#4a5260">three check bits, stored too</text>
+  <rect x="24" y="226" width="40" height="40" rx="5" fill="#ffffff" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="44" y="220" text-anchor="middle" font-size="12" fill="#4a5260">P1</text>
+  <text x="44" y="253" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">0</text>
+  <rect x="76" y="226" width="40" height="40" rx="5" fill="#ffffff" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="96" y="220" text-anchor="middle" font-size="12" fill="#4a5260">P2</text>
+  <text x="96" y="253" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">1</text>
+  <rect x="128" y="226" width="40" height="40" rx="5" fill="#ffffff" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="148" y="220" text-anchor="middle" font-size="12" fill="#4a5260">P3</text>
+  <text x="148" y="253" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">0</text>
+  <!-- panel 2: D3 flips while the word sits in memory -->
+  <text x="286" y="52" font-size="12" fill="#4a5260">data bits in memory</text>
+  <rect x="286" y="74" width="40" height="40" rx="5" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="306" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D1</text>
+  <text x="306" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">1</text>
+  <rect x="338" y="74" width="40" height="40" rx="5" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="358" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D2</text>
+  <text x="358" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">0</text>
+  <rect x="390" y="74" width="40" height="40" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2.5"/>
+  <text x="410" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D3</text>
+  <text x="410" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">0</text>
+  <rect x="442" y="74" width="40" height="40" rx="5" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="462" y="68" text-anchor="middle" font-size="12" fill="#4a5260">D4</text>
+  <text x="462" y="101" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">1</text>
+  <text x="410" y="134" text-anchor="middle" font-size="12" fill="#c05621" font-weight="bold">D3 has flipped from 1 to 0</text>
+  <text x="286" y="204" font-size="12" fill="#4a5260">check bits, unchanged</text>
+  <rect x="286" y="226" width="40" height="40" rx="5" fill="#ffffff" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="306" y="220" text-anchor="middle" font-size="12" fill="#4a5260">P1</text>
+  <text x="306" y="253" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">0</text>
+  <rect x="338" y="226" width="40" height="40" rx="5" fill="#ffffff" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="358" y="220" text-anchor="middle" font-size="12" fill="#4a5260">P2</text>
+  <text x="358" y="253" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">1</text>
+  <rect x="390" y="226" width="40" height="40" rx="5" fill="#ffffff" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <text x="410" y="220" text-anchor="middle" font-size="12" fill="#4a5260">P3</text>
+  <text x="410" y="253" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold">0</text>
+  <!-- panel 3: recompute, compare, locate -->
+  <text x="548" y="52" font-size="12" fill="#4a5260">recompute each check from the</text>
+  <text x="548" y="68" font-size="12" fill="#4a5260">data read, compare with the stored one</text>
+  <g font-size="11" fill="#4a5260"><text x="548" y="94">check</text><text x="586" y="94">from</text><text x="694" y="94">new</text><text x="722" y="94">old</text></g>
+  <text x="548" y="116" font-size="13" font-weight="bold">P1</text>
+  <text x="586" y="116" font-size="12">D1, D2, D4 = 1 0 1</text>
+  <text x="700" y="116" font-family="Menlo, Consolas, monospace" font-size="13" text-anchor="middle">0</text>
+  <text x="728" y="116" font-family="Menlo, Consolas, monospace" font-size="13" text-anchor="middle">0</text>
+  <rect x="542" y="130" width="222" height="22" rx="3" fill="#fff4e5" stroke="#c05621" stroke-width="1"/>
+  <text x="548" y="146" font-size="13" font-weight="bold">P2</text>
+  <text x="586" y="146" font-size="12">D1, D3, D4 = 1 0 1</text>
+  <text x="700" y="146" font-family="Menlo, Consolas, monospace" font-size="13" text-anchor="middle">0</text>
+  <text x="728" y="146" font-family="Menlo, Consolas, monospace" font-size="13" text-anchor="middle">1</text>
+  <rect x="542" y="160" width="222" height="22" rx="3" fill="#fff4e5" stroke="#c05621" stroke-width="1"/>
+  <text x="548" y="176" font-size="13" font-weight="bold">P3</text>
+  <text x="586" y="176" font-size="12">D2, D3, D4 = 0 0 1</text>
+  <text x="700" y="176" font-family="Menlo, Consolas, monospace" font-size="13" text-anchor="middle">1</text>
+  <text x="728" y="176" font-family="Menlo, Consolas, monospace" font-size="13" text-anchor="middle">0</text>
+  <text x="548" y="226" font-size="12">P1 agrees; P2 and P3 disagree.</text>
+  <text x="548" y="248" font-size="12" font-weight="bold">Pattern: P1 no, P2 yes, P3 yes</text>
+  <text x="548" y="270" font-size="12">Only D3 is in P2 and P3 but not P1,</text>
+  <text x="548" y="288" font-size="12">so D3 is wrong: flip it back.</text>
+  <!-- every bit has its own pattern of checks -->
+  <rect x="10" y="318" width="760" height="94" rx="10" fill="#f1f4f8" stroke="#4a5568"/>
+  <text x="24" y="340" font-weight="bold" font-size="13">Which checks each bit takes part in</text>
+  <rect x="24" y="350" width="98" height="50" rx="5" fill="#ffffff" stroke="#c9ced6" stroke-width="1"/>
+  <text x="73" y="370" text-anchor="middle" font-size="13" font-weight="bold">D1</text>
+  <text x="73" y="390" text-anchor="middle" font-size="12">P1 P2</text>
+  <rect x="130" y="350" width="98" height="50" rx="5" fill="#ffffff" stroke="#c9ced6" stroke-width="1"/>
+  <text x="179" y="370" text-anchor="middle" font-size="13" font-weight="bold">D2</text>
+  <text x="179" y="390" text-anchor="middle" font-size="12">P1 P3</text>
+  <rect x="236" y="350" width="98" height="50" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/>
+  <text x="285" y="370" text-anchor="middle" font-size="13" font-weight="bold">D3</text>
+  <text x="285" y="390" text-anchor="middle" font-size="12">P2 P3</text>
+  <rect x="342" y="350" width="98" height="50" rx="5" fill="#ffffff" stroke="#c9ced6" stroke-width="1"/>
+  <text x="391" y="370" text-anchor="middle" font-size="13" font-weight="bold">D4</text>
+  <text x="391" y="390" text-anchor="middle" font-size="12">P1 P2 P3</text>
+  <rect x="448" y="350" width="98" height="50" rx="5" fill="#ffffff" stroke="#c9ced6" stroke-width="1"/>
+  <text x="497" y="370" text-anchor="middle" font-size="13" font-weight="bold">P1</text>
+  <text x="497" y="390" text-anchor="middle" font-size="12">P1</text>
+  <rect x="554" y="350" width="98" height="50" rx="5" fill="#ffffff" stroke="#c9ced6" stroke-width="1"/>
+  <text x="603" y="370" text-anchor="middle" font-size="13" font-weight="bold">P2</text>
+  <text x="603" y="390" text-anchor="middle" font-size="12">P2</text>
+  <rect x="660" y="350" width="98" height="50" rx="5" fill="#ffffff" stroke="#c9ced6" stroke-width="1"/>
+  <text x="709" y="370" text-anchor="middle" font-size="13" font-weight="bold">P3</text>
+  <text x="709" y="390" text-anchor="middle" font-size="12">P3</text>
+</svg>

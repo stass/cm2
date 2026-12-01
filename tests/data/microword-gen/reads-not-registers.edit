@@ -1,0 +1,8 @@
+# DP-A with a reads= option other than registers.
+# expect: reads=status: the only value is registers
+# research: reads=status: the only value is registers
+@@ old
+field DP-A 11 6 reads=registers
+@@ new
+field DP-A 11 6 reads=status
+@@ end

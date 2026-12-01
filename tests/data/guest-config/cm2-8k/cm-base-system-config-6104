@@ -1,0 +1,19 @@
+#! /bin/csh -f
+/home/cm-runtime-6104/bin.sun4/cm-config-lookup $1
+exit $status
+UCODE=6104
+CM2-UCODE-DIR = /home/cm-runtime-6104/microcode-cm2/
+BIN-DIR = /home/cm-runtime-6104/bin.sun4/
+ETC-DIR = /home/cm-runtime-6104/etc.sun4/
+COLDBOOT-PROGRAM = /home/cm-runtime-6104/etc.sun4/coldboot-paris
+CONFIG-FILE-COMPILER = /home/cm-runtime-6104/etc.sun4/cm-update-config
+INCLUDE-DIR = /home/cm-runtime-6104/include/
+LIBRARY-DIR = /home/cm-runtime-6104/lib.sun4/
+CM-CONFIGURATION-FILE = /cm/configuration/configuration.lisp
+TS-DAEMON-NOTIFY-USER = /home/cm-runtime-6104/etc.sun4/notify-user.sh
+TS-DAEMON = /home/cm-runtime-6104/etc.sun4/ts-daemon
+NQS-LIB-DIR = /home/cm-runtime-6104/nqslib.sun4/
+NQS-QMGR-HELPFILE = /home/cm-runtime-6104/nqslib.sun4/qmgr.hlp
+NQS-USR-DIR = /home/cm-runtime-6104/nqsbin.sun4/
+IMPASS-MACHINE-TYPE = CM2
+ONLINE-MANPAGE-DIRS = /home/cm-runtime-6104/man/CMFS:/home/cm-runtime-6104/man/CMOST:/home/cm-runtime-6104/man/PARIS

@@ -1,0 +1,881 @@
+<p class="lede">Chapter 6 brought 32 numbers out of memory, turned them
+sideways and handed them over the float bus one word per cycle. This
+chapter is about the chip at the other end of that bus. The CM-2 used one
+of two floating-point chips made by Weitek, a single-precision one and a
+double-precision one. Both are fast and both are simple-minded: they have
+no program of their own, so the sequencer has to tell them what to do in
+every cycle. The chapter describes the two chips, the two-part
+instructions that drive them, the tricks they use to multiply and add in
+one step and to divide, how closely they follow the floating-point standard, and how the
+machine finds out which chip it has.</p>
+
+<h2 id="two-chips">Two chips from Weitek</h2>
+
+<p>A node of the CM-2 has either no floating-point unit at all or one of
+two chips made by the Weitek company <ref>CMIS p. 9</ref>. The User&rsquo;s
+Guide offers them as a single-precision and a double-precision
+floating-point accelerator, each of which makes floating-point arithmetic
+more than 20 times faster <ref>UG61 p. 22</ref>.</p>
+
+<p>The
+<dfn data-term="wtl3132" data-gloss="Weitek's single-precision floating-point chip, one of the two FPUs a CM-2 node can have: a multiplier feeding an adder, 32 registers of 32 bits, and division by a seed table and two refinement steps.">WTL3132</dfn>
+works only in single precision <ref>CMIS p. 9</ref>. Inside it a
+multiplier feeds an adder, which Weitek calls the ALU, so one operation
+can multiply two numbers and add a third <ref>WTL3132 p. 10</ref>. It has 32 registers of 32 bits, a table that gives a rough first
+value, a seed, for division, and a single 32-bit port through which all its data comes and
+goes <ref>WTL3132 p. 3</ref>. A result is ready three cycles after its
+operation starts, and a new operation can start in every cycle
+<ref>WTL3132 p. 3; CMIS p. 9</ref>. Weitek rated it for cycles of 100 or
+120 nanoseconds <ref>WTL3132 p. 3</ref>, shorter than the CM-2&rsquo;s:
+the machine&rsquo;s clock runs at 7 megahertz, a cycle of about 143
+nanoseconds <ref>RN611 p. 12; TGF p. 11</ref>. The 1991 compiler paper
+also calls it &ldquo;about 8 MHz&rdquo; <ref>TGF p. 4</ref>, and the
+figures of the 1988 report assume 6.5 megahertz <ref>HA88 p. 12</ref>.</p>
+
+<p>The
+<dfn data-term="wtl3164" data-gloss="Weitek's 64-bit floating-point chip, the double-precision FPU of the CM-2: a separate adder, multiplier and divide and square-root unit, 32 registers of 64 bits, and, by its makers' account, full IEEE 754 arithmetic.">WTL3164</dfn>
+works in both single and double precision. It has three separate
+arithmetic units, an adder, a multiplier and a unit for division and
+square root, which can work at the same time on different operations. Its
+32 registers are 64 bits wide <ref>WTL3164 pp. 1-5; WT3X64 p. 14</ref>. A
+result is ready two cycles after its operation starts, and a new
+operation can start in every cycle <ref>WTL3164 pp. 50-53; WT3X64 p. 16</ref>. Besides
+floating-point arithmetic it converts between single precision, double
+precision and 32-bit integers, and does integer addition, subtraction,
+multiplication and some logical operations <ref>CMIS p. 9</ref>.</p>
+
+<table>
+<caption>The two floating-point chips of the CM-2</caption>
+<thead>
+<tr><th></th><th>WTL3132</th><th>WTL3164</th></tr>
+</thead>
+<tbody>
+<tr><td>Precision</td><td>single (32 bits)</td><td>single and double (64 bits)</td></tr>
+<tr><td>Arithmetic units</td><td>a multiplier feeding an adder</td><td>an adder, a multiplier, and a divide and square-root unit, working side by side</td></tr>
+<tr><td>Registers</td><td>32 of 32 bits</td><td>32 of 64 bits</td></tr>
+<tr><td>Result ready after</td><td>3 cycles</td><td>2 cycles</td></tr>
+<tr><td>Division</td><td>a seed from a table, then two refinement steps by program</td><td>a divide instruction</td></tr>
+<tr><td>Square root</td><td>none</td><td>a square-root instruction</td></tr>
+<tr><td>IEEE 754</td><td>in most respects</td><td>in full, by the maker&rsquo;s account</td></tr>
+</tbody>
+</table>
+
+<p>The table draws on the data sheet, Weitek&rsquo;s product slides and
+the low-level programmers&rsquo; manual
+<ref>WTL3132 pp. 3, 40, 43; WT3X64 pp. 14, 16, 18; CMIS p. 9</ref>. The
+start-up program of the 1992 system software describes the two chips in
+the same terms to the user: one for &ldquo;single precision only&rdquo;,
+the other for single or double precision
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>Weitek sold both parts as floating-point data paths
+<ref>WTL3132 p. 3; NS32580 p. 20</ref>. A data path computes, but it does
+not fetch instructions of its own. Some other device must present it with
+an instruction in every cycle, naming the operation and the registers to
+use. Weitek suggested the WTL3132 as a coprocessor beside a
+general-purpose processor, or as a building block for designers who write
+their own microcode <ref>WTL3132 p. 3</ref>. The CM-2 used it the second
+way: the sequencer&rsquo;s microcode drives every floating-point unit in
+the machine at once, alongside the processors <ref>TGF p. 4; TS90 p. 93</ref>.</p>
+
+<figure data-fig="wtl3132-block" data-crop="WTL3132" data-page="7"
+ data-box="0.088 0.172 0.925 0.957"
+ data-alt="A block diagram inside a frame. At the top left, a 32-bit data port leads down into a block of 32 registers of 32 bits, flanked by small holding registers. At the top right, a 34-bit instruction input feeds a code register whose outputs, labelled with register addresses, run to the register block. Three inputs labelled NEUT, ABORT and STALL feed two gates whose outputs say no operation now or no operation next. Below the registers, three buses carry operands down to a multiplier in two stages, then to an adder stage and a rounding stage; two constant inputs, 0 and 2, feed the adder's multiplexer. A separate lookup ROM sits beside the adder. Results return up to the register block on a result bus. Three outputs at the lower left are labelled FPEX, FPCN and ZERO.">
+<figcaption>Inside the WTL3132, as Weitek drew it. The multiplier (left)
+feeds the adder (middle); the lookup table for division stands beside them
+(right). The instruction enters at the top right <ref>WTL3132 p. 7</ref>.</figcaption>
+</figure>
+
+<p>The diagram shows the parts this chapter returns to. The instruction
+input at the top right is separate from the data port at the top left. The
+three inputs beside it, one of them named STALL, can cancel an
+instruction&rsquo;s effect. The adder can take the constants 0 and 2
+instead of a register, and the table beside it serves division. The three
+outputs at the lower left report on each result
+<ref>WTL3132 pp. 7, 30</ref>.</p>
+
+<figure data-fig="wt3x64-block" data-crop="WT3X64" data-page="13"
+ data-box="0.05 0.07 0.965 0.997"
+ data-alt="A dense block diagram titled WTL 3164 / 3364 block diagram. Across the top, three 32-bit data ports named X, Y and Z and a 42-bit instruction input named C. In the middle, a block of 32 registers of 64 bits with six ports, fed from an X register and a Y register. Below it, three columns of stages: a multiplier in three stages, an adder in three stages, and a separate divide and square-root block clocked by its own input. Outputs at the left are labelled FPCN, with equal, less, greater and unordered, and FPEX. At the lower right, inputs named NEUT, ABORT and STALL feed gates for no operation now and next.">
+<figcaption>The WTL3164 and its three-port sibling, the WTL3364, from
+Weitek&rsquo;s product slides. Multiplier, adder and the divide and
+square-root unit sit side by side <ref>WT3X64 p. 13</ref>.</figcaption>
+</figure>
+
+<p>The second diagram covers two chips. The WTL3364 has three data ports,
+X, Y and Z; the WTL3164 has only the X port, through which data both
+enters and leaves <ref>WT3X64 pp. 10, 15</ref>. The CM-2 used the
+WTL3164, with its one port joined to the 32-bit float bus. A 64-bit number
+therefore crosses in two halves, in two cycles <ref>CMIS p. 9</ref>.</p>
+
+<p>Weitek&rsquo;s data sheet for the WTL3164 and the WTL3364, of November
+1989, describes the chips in detail: the instruction word, the registers,
+the timing of every unit, and what the chip does at the edges of the
+floating-point standard <ref>WTL3164 pp. 1-2</ref>. What this chapter says
+about the WTL3164 follows it. Weitek&rsquo;s slides and the data sheet of
+National Semiconductor&rsquo;s NS32580, a controller built around the same
+chip, describe it from outside, and Thinking Machines&rsquo; own documents
+show how the CM-2 used it (<a data-manual="6.3"></a>).</p>
+
+<h2 id="two-parts">An instruction in two parts</h2>
+
+<p>The CM-2 does not send a floating-point instruction in one piece. It
+splits it into two parts, which travel in different cycles
+<ref>CMIS p. 9; TGF p. 4</ref>.</p>
+
+<ul>
+<li>The
+<dfn data-term="static-part" data-gloss="The 9-bit half of a CM-2 floating-point instruction that chooses the kind of operation. It is latched on the processor boards and stays in force until the next static part.">static instruction part</dfn>,
+9 bits, chooses the kind of operation: an addition, say, or a
+multiply-and-add.</li>
+<li>The
+<dfn data-term="dynamic-part" data-gloss="The 24-bit half of a CM-2 floating-point instruction that names the registers and the data transfer for one operation. Each dynamic part starts one operation, of the kind the latched static part chose.">dynamic instruction part</dfn>,
+24 bits, names the registers for one operation: where its operands come
+from and where its result goes. Sending a dynamic part starts the
+operation.</li>
+</ul>
+
+<p>The static part is latched on the processor boards and stays in force.
+A program sends one static part and then as many dynamic parts as it
+needs: 32 additions take one static part and 32 dynamic parts
+<ref>CMIS p. 9; TGF p. 4</ref>. In the cycle that carries the static
+part, the floating-point units do nothing <ref>TGF p. 4</ref>.</p>
+
+<figure data-fig="weitek-pipeline" data-svg="weitek-pipeline.svg"
+ data-alt="A timeline of ten cycles, numbered 0 to 9, with three lanes. In the top lane, what the sequencer sends: a static part in cycle 0, then dynamic parts 1 to 6 in cycles 1 to 6. In the middle lane, a long bar from cycle 1 onwards: the FPU holds the static part. In the bottom lane, the word idle in cycle 0, then operations 1 to 6, each two cycles long, starting in cycles 1 to 6, drawn in two staggered rows so that two operations overlap at any time.">
+<figcaption>One static part, then one dynamic part per cycle. Each dynamic
+part starts an operation of the kind the static part chose. The cycle
+that carries the static part starts nothing.</figcaption>
+</figure>
+
+<p>Why split the instruction at all? The 1991 compiler paper explains it
+as a saving in wiring. Splitting the instruction means fewer separate
+signals on the backplane, the wiring between the sequencer board and the
+processor boards. The price is one idle cycle for each static part. The
+floating-point units were meant to work on 32 numbers at a time, one for
+each processor of a node, and against such a batch the idle cycle costs
+about 3 percent <ref>TGF p. 4</ref>.</p>
+
+<p>The definitions of the sequencer&rsquo;s instruction fields show the
+arrangement from the other side. The two parts are alternative uses of the
+same group of bits in the sequencer&rsquo;s instruction, so a single
+instruction can carry one or the other but never both
+<ref>rev-4-uwdefs, LIT VERT; rev-4-uwdefs, FP DYNAMIC</ref>. An instruction
+that carries the static part raises a signal that latches it on the
+processor boards. Any instruction that does not carry a dynamic part
+raises a signal named STALL, which tells the boards that this cycle has no
+valid dynamic part and its operation must be cancelled
+<ref>rev-4-uwdefs, LIT VERT</ref>. Both Weitek chips have an input of
+that name <ref>WTL3132 p. 7; WT3X64 p. 13</ref>. Weitek meant it for an
+instruction word that is late or missing: the chip samples it at the
+moment an instruction word arrives, and it cancels the effect of that
+instruction, which the data sheet calls the next one
+<ref>WTL3132 p. 30</ref>.</p>
+
+<p>Thinking Machines&rsquo; 1987 user&rsquo;s manual for the two chips
+describes the signal from the board&rsquo;s side. The instruction that
+latches a static part raises STALL, which cancels the chip&rsquo;s
+instruction in that cycle, while the last dynamic part stays in its
+latch on the board <ref>VAS87 p. 22</ref>. The same page warns of a
+fault in the WTL3132 of the day: STALL did not cancel an instruction that loads or stores a
+number, so a static part sent just after a load would make the chip carry
+out the latched load a second time. The manual&rsquo;s cure is one more
+dynamic part, one that moves nothing, at the end of a run of loads
+<ref>VAS87 p. 22</ref>.</p>
+
+<p>The microcode of 1991 ends every run of dynamic parts with such a
+part, but only for the WTL3132. Its comments call the timing a bug of the
+processor boards and say that the extra part clears the dynamic latch;
+the routines written for the WTL3164 say that they run on boards without
+the bug
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/ucmacros.lisp; ARC61 tape 2, cm-optional cmis/uc/f6101/mi-fpu-pipes.lisp; ARC61 tape 2, cm-optional cmis/uc/f6101/mi-w64-pipes.lisp</ref>.</p>
+
+<p>The microcode of the 1992 system software shows that the rule in the
+manuals is not the whole story on the WTL3132&rsquo;s boards. Under that
+rule, the extra part at the end of a run of multiplications would
+overwrite the first product. Nor can a cycle&rsquo;s STALL cancel the
+instruction of the cycle after it: the start-up program&rsquo;s test of
+the floating-point chips, described at the end of this chapter, stores
+numbers in cycles that follow cycles without a dynamic part
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<p class="inference">What fits the microcode is this: the instruction
+formed in one cycle goes ahead only if the next cycle carries a dynamic
+part, and is cancelled otherwise, and the dynamic latch keeps its last
+value through every cycle that carries none. One other timing fits the
+same microcode: the rule of the manuals, with the static part reaching
+the chip one cycle ahead of the dynamic part.</p>
+
+<p class="unknown">Which of the two the boards follow is not known. No surviving
+microcode tells them apart; the logic equations of the processor board,
+or a recording of its signals when a static part is followed by a
+dynamic one, would (<a data-manual="6.3"></a>).</p>
+
+<p>The bits that carry a dynamic part are also the bits that, in other
+instructions, hold the address of the next instruction. So the microcode
+cannot make a conditional jump in a cycle that issues a dynamic part
+<ref>TGF p. 4; rev-4-uwdefs, LIT VERT</ref>.</p>
+
+<p>The dynamic parts need not be written into the microcode. They can be
+kept in a small memory on the sequencer board and fed to the
+floating-point units one per cycle. A compiler can then choose which
+registers each operation uses, and fixed microcode can run the result
+<ref>TGF p. 4</ref>. <a data-chapter="microword"></a> describes the
+sequencer&rsquo;s instruction in full, these shared bits included.</p>
+
+<h3 id="fields">What the parts contain</h3>
+
+<p>The low-level programmers&rsquo; manual lists the fields of both parts for
+each chip. For the WTL3132 the static part chooses one of seven function
+groups, among them add, subtract, multiply-and-add and two forms of
+multiply with negation; the dynamic part names three registers and sets
+the multiplier&rsquo;s second input, whether the chip&rsquo;s condition
+register is enabled, the adder&rsquo;s second input (one of the operands,
+a temporary register, or the constant 0 or 2), where the adder&rsquo;s
+result goes, and whether a word is loaded from the port, stored to it, or neither
+<ref>CMIS p. 24</ref>. The register field of the second operand doubles as
+a choice of special operations: the division table, conversions between
+integers and floating point, the absolute value, reading or loading the
+chip&rsquo;s status register, and loading its mode register
+<ref>CMIS p. 24</ref>. The mode register is a set of switches, loaded by
+the program, that change how the chip behaves <ref>WTL3132 p. 37</ref>.
+The microcode of 1991 loads it when it sets the chip up. It turns
+on two bypass modes, one that feeds a number arriving at the port
+straight into the arithmetic and one that sends a result straight out
+to the port; it turns on the exception output, active high; it sets the
+two reserved bits that the data sheet says must be 1; and it leaves
+every other switch off
+<ref>ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/wtl3132-init-uc.lisp; WTL3132 pp. 18, 37</ref>.
+One of those switches decides how numbers are rounded to integers, a
+point the section on the standard returns to.</p>
+
+<p>The list has no plain multiplication. None is needed: a multiply-and-add
+whose added number is the constant 0 is an ordinary multiplication,
+rounded as the standard requires <ref>WTL3132 p. 43</ref>.</p>
+
+<p>For the WTL3164 the static part holds a function code and four
+selectors <ref>CMIS p. 30</ref>. The selectors choose, for each input of
+the adder and of the multiplier, between a register and a holding
+register, X or Y, where data from the port arrives
+<ref>WTL3164 p. 152; NS32580 p. 20</ref>. The dynamic part names four register addresses
+and gives the port&rsquo;s transfer <ref>CMIS pp. 29-30</ref>. The
+transfer code says whether to store the low half, the high half or an
+integer from a register to the port, or to load one of them from the port
+into a register, into the X register, or into both at the same time, or
+into the Y register <ref>WTL3164 p. 15; NS32580 p. 21</ref>; the
+examples in the low-level programmers&rsquo; manual load the Y register
+this way <ref>CMIS p. 30</ref>.</p>
+
+<p>The chip itself takes a wider instruction. The WTL3164&rsquo;s is 38
+bits: the five-bit function code, the four selectors, five five-bit
+register addresses and the four-bit transfer code; the WTL3364 adds four
+more bits for its extra ports, 42 in all <ref>WTL3164 pp. 6-7</ref>.
+The register file has six ports, three that read registers and three that
+write them. One address, A, B, C or D, goes with each of four of the
+ports, and the fifth, E/F, serves both the register a word is stored
+from and the register a word is loaded into
+<ref>WTL3164 pp. 6-7, 42-43</ref>. National&rsquo;s NS32580 drives the
+chip with a 33-bit control word, wiring the C and D addresses to one
+field <ref>NS32580 pp. 16, 20-21</ref>.</p>
+
+<p class="inference">The CM-2&rsquo;s two parts are probably that same
+33-bit word, split in two: 5 + 4 = 9 bits of static part, and four
+five-bit addresses with the four-bit transfer code make the 24 bits of the
+dynamic part. The CM-2&rsquo;s field names point the same way, with one
+name for the C and D addresses and one for E and F <ref>CMIS p. 29</ref>.
+How the CM-2 orders the four selectors within the static part is its
+own wiring, which the data sheet cannot show.</p>
+
+<p>Double precision on the WTL3164 needs two dynamic parts for each
+number, because each part moves one 32-bit half across the port. The
+first loads the low half into the X or Y register, and the second loads
+the high half and starts the real operation, the order Weitek&rsquo;s own
+examples use <ref>CMIS p. 30; WTL3164 pp. 19, 23-28</ref>. The first also starts an
+operation, a dummy whose result is aimed at the register the real one
+will overwrite <ref>CMIS p. 30</ref>. For division and square root that
+is not allowed: there the first part of each pair must be a true
+no-operation, a rule the manual says was &ldquo;verified
+experimentally&rdquo; <ref>CMIS p. 32</ref>.</p>
+
+<h2 id="multiply-add">Multiply-add</h2>
+
+<p>Much numerical work comes down to sums of products: the value of a polynomial
+<ref>CMIS p. 9</ref>, or a new value at each point of a grid computed from
+its neighbours <ref>TGF p. 1</ref>. An instruction that does both steps
+at once is a
+<dfn data-term="multiply-add" data-gloss="A floating-point operation that multiplies two numbers and adds a third to the product, in one instruction.">multiply-add</dfn>:
+it multiplies two numbers and adds a third to the product. Both Weitek
+chips have one, in different forms.</p>
+
+<p>On the WTL3132 the multiplier feeds the adder directly
+<ref>WTL3132 p. 10</ref>, and a multiply-add takes three cycles
+<ref>CMIS p. 9</ref>. It is fast but not exact: the chip does not round
+the product before adding, and the standard asks for a rounding after each
+operation. The error is under three units in the last bit, according to
+the data sheet <ref>WTL3132 p. 43</ref>; the low-level programmers&rsquo;
+manual says up to two <ref>CMIS p. 9</ref>. Both chips also hold a
+few extra temporary registers so that a polynomial can be evaluated at
+full speed, one multiply-add per cycle <ref>CMIS p. 9</ref>; on the
+WTL3132 there are three of them <ref>WTL3132 p. 7</ref>, and on the
+WTL3164 two, which Weitek calls T0 and T1 <ref>WTL3164 pp. 61-63</ref>.</p>
+
+<p>The WTL3164 has a separate adder and multiplier, and normally starts
+one operation per cycle. A few special instructions start an addition and
+a multiplication together <ref>TGF p. 4</ref>. Chained this way, the
+product of one becomes an input of the other, and the low-level
+programmers&rsquo; manual says that the result is the one the standard asks
+for <ref>CMIS p. 9</ref>. A
+multiplication started in cycle <var>k</var> feeds the addition started in
+cycle <var>k</var>&nbsp;+&nbsp;2, and the sum is written to its register
+in cycle <var>k</var>&nbsp;+&nbsp;4 <ref>TGF p. 4</ref>.</p>
+
+<p>Weitek&rsquo;s data sheet shows how the chip arranges this. A chained
+instruction does two jobs at once. Its multiplier forms a product and
+puts it into one of the two temporary registers, as well as into an
+ordinary register. Its adder, meanwhile, adds a register to whatever the
+temporary register holds at the moment the instruction starts, and that
+is the product of the chained instruction started two cycles earlier.
+Each addition therefore uses the product of an earlier instruction, not
+its own, and one multiply-add of a sum is carried by two chained
+instructions started two cycles apart. Weitek&rsquo;s example sums six
+products. Two ordinary multiplications start it; six chained
+instructions follow, whose first two additions only fill scratch
+registers and whose last two products go unused; the two temporary
+registers take turns <ref>WTL3164 pp. 61-63, 119-121</ref>. Thinking
+Machines&rsquo; stencil microcode works the same way, and its comments warn that a pause of one
+cycle breaks the chain
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-general-stencil-2.lisp</ref>.
+The data sheet also has a second kind of multiply-add, the concurrent
+one, in which one instruction multiplies two numbers into one register
+and adds two others into another <ref>WTL3164 pp. 116-118</ref>.</p>
+
+<figure data-fig="multiply-add-chain" data-svg="multiply-add-chain.svg"
+ data-alt="A timeline with cycles k to k+9 and three rows, one per multiply-add. Multiply-add 1: multiply in cycles k and k+1, add in k+2 and k+3, write in k+4. Multiply-add 2 is the same shifted one cycle later, and multiply-add 3 two cycles later. In cycles k+2 and k+3 a multiplication and an addition are under way at the same time.">
+<figcaption>Chained multiply-adds on the WTL3164, one started per cycle.
+Each row is one multiply-add, carried by two chained instructions
+started two cycles apart: the first forms the product, the second adds
+it. Each takes four cycles from start to sum; with one starting in every
+cycle, the chip does two floating-point operations per cycle
+<ref>TGF p. 4; WTL3164 p. 61</ref>.</figcaption>
+</figure>
+
+<p>A 1991 compiler for such grid computations used chained multiply-adds
+exclusively, to get those two operations per cycle. It had to live with
+one restriction: one operand of each multiplication must come
+from off the chip, through the port, and not from a register
+<ref>TGF p. 4</ref>. <a data-chapter="languages"></a> returns to that
+compiler.</p>
+
+<h2 id="division">Division by guessing and improving</h2>
+
+<p>The WTL3132 has no divide instruction. It divides
+<var>b</var> by <var>a</var> in three steps: look up a rough value of
+1/<var>a</var> in a table, improve it twice, and multiply <var>b</var> by
+the result <ref>WTL3132 p. 41; CMIS p. 9</ref>.</p>
+
+<p>The improvement is Newton&rsquo;s method, also known as the
+Newton-Raphson method <ref>CMIS p. 9; WTL3132 p. 41</ref>. If
+<var>x</var> is a guess at 1/<var>a</var>, then
+<var>x</var>&nbsp;&times;&nbsp;(2&nbsp;&minus;&nbsp;<var>a</var>&nbsp;&times;&nbsp;<var>x</var>)
+is a better one <ref>WTL3132 p. 40</ref>. Each step uses only
+multiplication and subtraction, which the chip does well, and each step
+roughly doubles the number of correct digits <ref>WTL3132 p. 41</ref>.
+Here it is in decimal. <span class="synthetic">Synthetic example</span>
+We want 1/3, starting from the guess 0.33.</p>
+
+<table>
+<caption>Two Newton steps towards 1/3</caption>
+<thead>
+<tr><th>Step</th><th>Guess <var>x</var></th><th>3&nbsp;&times;&nbsp;<var>x</var></th><th>2&nbsp;&minus;&nbsp;3<var>x</var></th><th>Correct digits</th></tr>
+</thead>
+<tbody>
+<tr><td>start</td><td>0.33</td><td>0.99</td><td>1.01</td><td>2</td></tr>
+<tr><td>1</td><td>0.33 &times; 1.01 = 0.3333</td><td>0.9999</td><td>1.0001</td><td>4</td></tr>
+<tr><td>2</td><td>0.3333 &times; 1.0001 = 0.33333333</td><td></td><td></td><td>8</td></tr>
+</tbody>
+</table>
+
+<p>The guess is off by 1 percent at the start, by 0.01 percent after one
+step, and by a millionth of a percent after two: the error is squared at
+every step.</p>
+
+<p>The WTL3132&rsquo;s table is a read-only memory beside the adder. Its
+operation, called <code>flut</code>, takes <var>a</var> and in its fourth
+cycle delivers 1/<var>a</var> with the first seven bits of the fraction
+correct <ref>WTL3132 p. 40</ref>. Two Newton steps take seven correct bits to
+about 14 and then about 28, more than the 24 bits of a single-precision
+significand. In theory two steps are enough; in practice rounding along
+the way leaves about 22 correct bits <ref>WTL3132 p. 41</ref>. Weitek&rsquo;s
+recommended sequence takes about 20 cycles, using the adder&rsquo;s
+constant 2 for the subtraction <ref>WTL3132 p. 40</ref>. The low-level
+programmers&rsquo; manual ends with the same six steps as a worked
+example <ref>CMIS p. 57</ref>.</p>
+
+<p>The table has two edge cases. Asked for the reciprocal of infinity it
+gives 0. Asked for the reciprocal of 0 it gives a pattern with the largest
+exponent and all fraction bits set, a NaN, which the refinement steps then
+turn into infinity <ref>WTL3132 pp. 40, 43</ref>.</p>
+
+<p>Thinking Machines&rsquo; floating-point design note of July 1987 plans
+division on the WTL3132 in exactly this way and gives its cost: about 256
+cycles for each virtual processor, that is for one division in each of a
+node&rsquo;s 32 processors, plus 32 cycles of overhead <ref>FPALG p. 67</ref>.</p>
+
+<figure data-fig="fpalg-divide" data-crop="FPALG" data-page="67"
+ data-box="0.05 0.035 0.79 0.456"
+ data-alt="A page of typewritten text, dated 27 July 1987. It describes single-precision division, with one, two or three addresses, conditional or always. Under the heading Algorithm on WTL-3132 it says the Newton-Raphson method is used, and gives a short formula in Lisp: a register receives the seed of 1/b, a first iteration and a second iteration follow. It remarks that the pipelined flowchart is hard to describe on paper. Below are the microcode space used and the performance: 300 cycles without virtual processors; with them, 256 cycles per virtual processor plus 32 cycles of overhead, and less for division by a constant.">
+<figcaption>Division on the WTL3132 as planned in the design note of July
+1987: a seed, two Newton steps, and the cost
+<ref>FPALG p. 67</ref>.</figcaption>
+</figure>
+
+<p>The same page proposes a faster double-precision division for machines
+with WTL3132s: a 16-bit first value looked up in a table through SPRINT,
+then five double-precision multiplications and two subtractions, using a
+double-precision multiplication routine already written for that chip.
+It compares this with the method then in use, of which it gives only a
+speed, 70 MFLOPS &ldquo;on Beta&rdquo; <ref>FPALG p. 67</ref>.</p>
+
+<p class="unknown">How the WTL3132, a single-precision chip, was made to
+multiply double-precision numbers is not described on that page, and no
+other source consulted explains it.</p>
+
+<p>The WTL3164 divides by itself. Its divide and square-root unit works
+beside the adder and the multiplier, and Weitek gives it 10 cycles for a
+single-precision division and 17 for a double-precision one, 16 and 30
+for square roots <ref>WTL3164 p. 60; WT3X64 p. 16</ref>. The low-level programmers&rsquo;
+manual tells programmers to wait 8 or 14 cycles between successive
+single-precision divisions or square roots, and 14 or 28 between
+double-precision ones <ref>CMIS pp. 31-32</ref>. It notes that these
+instructions work only on boards with the hardware changes made for the
+WTL3164 <ref>CMIS p. 30</ref>.</p>
+
+<p>The two sets of numbers need not measure the same thing. The
+low-level programmers&rsquo; manual describes its delay as the time an
+instruction spends inside the divide and square-root unit
+<ref>CMIS p. 31</ref>. Weitek&rsquo;s figures are latencies, the time
+from the start of the instruction until another can use the result, and
+they include the trips into and out of the unit: one cycle to take the
+operands in, and two to send the result out through the multiplier,
+which waits for a cycle when the multiplier is free
+<ref>WTL3164 pp. 58, 60</ref>. The unit has a clock of its own, at the
+chip&rsquo;s clock or twice it. The WTL3164 has two timing modes: in
+one most operations take two cycles, and the divide unit may run at
+twice the chip&rsquo;s clock; in the other integer and double-precision
+multiplications take three, and the divide unit runs at the chip&rsquo;s
+own clock <ref>WTL3164 pp. 7, 52, 58; NS32580 p. 21</ref>. Weitek&rsquo;s
+figures above are those at twice the clock; at the chip&rsquo;s own clock
+they would be 17, 31, 28 and 57 cycles <ref>WTL3164 p. 60</ref>. The CM-2
+uses the two-cycle mode: the microcode&rsquo;s set-up of the chip,
+described below, clears the switch that would choose the other
+<ref>ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/wtl3164-init-uc.lisp; WTL3164 p. 67</ref>.
+The chip does not wait for a busy unit: a second division or square root
+started too soon after the first is simply ignored
+<ref>WTL3164 p. 60</ref>.</p>
+
+<p>Thinking Machines&rsquo; own source for these routines states the
+rule behind its single-precision waits: the latency less two cycles,
+for latencies of 10, 16, 17 and 30, Weitek&rsquo;s figures
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-w64-pipes.lisp</ref>.
+The rule gives 8, 14, 15 and 28. The Paris code of 1991 waits the
+low-level programmers&rsquo; manual&rsquo;s 8, 14, 14 and 28 cycles, and
+15 for a double-precision division by a constant
+<ref>ARC61 tape 2, cm-optional paris/hardware/fp/wtl3164/f6101/defs.lisp; ARC61 tape 2, cm-optional paris/hardware/fp/wtl3164/f6101/constants.lisp</ref>.</p>
+
+<p>Counting the microcode&rsquo;s cycles one by one explains the 14 for
+a double-precision division. Each routine waits its count of cycles
+after an operation and then goes on. A routine that needs one
+instruction per operation starts the next operation at the latency less
+one, the earliest cycle the chip accepts, and collects the
+operation&rsquo;s status a cycle after its result can first be used. The
+double-precision division needs three more instructions before each
+operation, to bring in the first half of the next number without
+starting anything, so it waits three cycles less than the latency. It
+starts the next division at the latency plus one, two cycles after the
+earliest the chip accepts, and collects the status then, at the same
+moment as the other routines
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional cmis/uc/f6101/mi-w64-pipes.lisp; CMIS p. 32</ref>.
+Paris&rsquo;s tangent and logarithm routines start their four divisions
+at the latency less one too, 9 cycles apart in single precision and 16
+in double, or a cycle more where the microcode&rsquo;s loop that steps
+through the routine starts over between two of them
+<ref>ARC611 microcode-cm2/math-library.ilb; ARC61 tape 2, cm-optional paris/hardware/transcendentals/f6101/trig-imps.lisp; ARC61 tape 2, cm-optional paris/hardware/transcendentals/f6101/scaling-imps.lisp</ref>.</p>
+
+<p class="inference">The CM-2&rsquo;s boards probably run the divide
+unit at twice the chip&rsquo;s clock: the waits and the spacings fit the
+latencies at that speed exactly, and at the chip&rsquo;s own clock each
+division would start while the one before was still in the unit
+(<a data-manual="6.3"></a>).</p>
+
+<p>The data sheet ends with the one fault Weitek knew of in the chip. A
+division can give a wrong quotient, rarely, when its divisor comes
+straight, through the shortcut called bypass, from the result of an
+instruction of the same precision started two cycles before. One more empty cycle between the two avoids it, at the cost of
+a cycle <ref>WTL3164 p. 207</ref>.</p>
+
+<h2 id="ieee">How closely they follow the standard</h2>
+
+<p>The WTL3132 data sheet says that the chip follows IEEE 754 in most
+respects and lists the exceptions <ref>WTL3132 p. 43</ref>:</p>
+
+<ul>
+<li>It has no denormals. A result smaller than the smallest normalized
+number becomes zero, and a denormal operand is quietly treated as zero
+of the same sign.</li>
+<li>So an underflow cannot be told apart from an exact zero by looking
+at the result.</li>
+<li>It does not recognize NaNs or infinities as operands; given one, an
+operation may do anything. Only the division table can produce a NaN.</li>
+<li>A result too large for the format does become infinity, as the
+standard asks, and the chip records that it happened.</li>
+<li>It rounds only to the nearest number, ties to even.</li>
+<li>Its multiply-add skips the rounding between the multiplication and
+the addition.</li>
+</ul>
+
+<p>The rounding rule has one exception of its own. The conversion from
+floating point to integer, which Weitek calls fix, rounds down, toward
+minus infinity, when one bit of the mode register is 0, and to the nearest
+integer when it is 1 <ref>WTL3132 pp. 37, 43</ref>. Paris&rsquo;s
+microcode clears that bit when it sets the chip up, so fix rounds toward
+minus infinity, and a comment beside it says that the system does not use
+fix at all
+<ref>ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/wtl3132-init-uc.lisp</ref>.
+The low-level programmers&rsquo; manual warns that no arithmetic may be in
+progress while the mode register is written <ref>CMIS p. 25</ref>. Its
+example of changing the rounding contradicts itself: it claims to switch
+fix from nearest to minus infinity by setting the bit to 0, the value its
+own list of defaults already gives <ref>CMIS p. 25</ref>. By the data
+sheet, 0 means minus infinity in both places, so the example changes
+nothing <ref>WTL3132 p. 37</ref>.</p>
+
+<p>For the WTL3164, Weitek&rsquo;s slides claim full IEEE
+support, division and square root included: all four rounding rules,
+denormals (with a faster mode for programs that do not need them) and the
+standard&rsquo;s exceptions <ref>WT3X64 p. 18</ref>. The low-level
+programmers&rsquo; manual calls it &ldquo;fully IEEE compliant&rdquo;
+<ref>CMIS p. 9</ref>. The data sheet shows that the claim leans on
+software. The chip never computes with a denormal: it either reads one
+as zero or raises an exception so that a program can deal with it. In
+its IEEE mode, the mode other than the faster one described below, a
+result too small to normalize comes out, unless a switch asks for it to
+be rounded, in a special wrapped form that a program must turn into the
+denormal the standard asks for <ref>WTL3164 pp. 67, 71, 73, 159</ref>. One conversion breaks the
+rule outright, by the data sheet&rsquo;s own account: an integer converted
+to single precision is cut short rather than rounded, whatever the
+rounding rule <ref>WTL3164 pp. 130, 133</ref>.</p>
+
+<p>How much of this the CM-2 uses is set by the program. The WTL3164
+keeps its modes, and its record of exceptions, in twelve small status
+registers of eight bits each <ref>WTL3164 pp. 66-67; WT3X64 pp. 13, 24</ref>. When the
+microcode of 1991 sets the chip up, it first clears them with a reset,
+an instruction that touches only these registers <ref>WTL3164 p. 140</ref>.
+It then loads three of them, and clears the others and every data
+register. It numbers these steps as Weitek&rsquo;s suggested start-up
+does, though it takes them in another order
+<ref>ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/wtl3164-init-uc.lisp; WTL3164 p. 156</ref>.
+Read against Weitek&rsquo;s table of the registers, its values give the
+CM-2&rsquo;s settings <ref>WTL3164 pp. 67, 71-73</ref>:</p>
+
+<ul>
+<li>rounding to the nearest number, ties to even;</li>
+<li>the faster mode, in which a result too small to normalize becomes
+zero;</li>
+<li>a denormal operand read as zero, without any report;</li>
+<li>the exception signal raised for only two of the eight exceptions,
+division by zero and overflow;</li>
+<li>operand bypass on, so that a result can go straight to the next
+operation that needs it;</li>
+<li>the two-cycle timing mode of the last section.</li>
+</ul>
+
+<p>Weitek&rsquo;s slides and the controller&rsquo;s data sheet read some
+of these switches differently. Both take two bits of the third register,
+which the data sheet makes choices of how to treat denormal operands and
+results too small to normalize, for switches that report those events.
+The controller&rsquo;s data sheet also calls a bit the microcode leaves
+off the interlocks, which would hold an operation back until the result
+it needs is ready, where Weitek&rsquo;s data sheet marks the bit unused
+<ref>WT3X64 p. 24; NS32580 p. 22; WTL3164 p. 67</ref>. The data sheet is
+the maker&rsquo;s own and the most detailed, and this book follows it.
+The chip has no
+interlocks: an instruction that reads a register before a result arrives
+gets the old value <ref>WTL3164 pp. 102-103</ref>. The microcode&rsquo;s
+fixed waits, such as those after a division, are what keep it from
+reading a result too early.</p>
+
+<p>The start-up program checks these same three values when it looks for
+a WTL3164, as the last section of this chapter shows.</p>
+
+<p><a data-chapter="floating-point"></a> listed what Paris did not support:
+denormals, NaNs, the other rounding rules and the five flags of the
+standard <ref>PRN51 p. 14; PARIS60 p. 707</ref>. Paris did not make the
+two chips look alike, either: the value it stores after an overflow
+depends on which floating-point hardware the machine has
+<ref>PRN51 p. 14; PARIS60 p. 707</ref>.</p>
+
+<p class="inference">Several items on that list match the WTL3132&rsquo;s
+own limits, so part of the list probably comes from the chip. The
+reference manual draws the same connection (<a data-manual="19.5"></a>).</p>
+
+<p>Accuracy differed too. The 1991 Paris manual says that rounding to
+nearest is correct in every case <ref>PARIS60 p. 35</ref>. The Paris
+release notes of January 1992 take that back for one kind of machine. With
+the single-precision accelerator, single-precision division and square
+root are not IEEE compliant, and sine and cosine are less accurate, off by
+one or two bits in each case, which the notes call a permanent restriction
+of the chip. With the double-precision accelerator or with none, every
+operation is accurate. A program that needs the better answer can use
+double precision, or clear a variable named after the WTL3132 around the
+call, so that Paris leaves the chip out <ref>PARIS60 p. 702</ref>.</p>
+
+<p class="inference">The shortfall in division is the one the seed and
+two Newton steps leave: about 22 correct bits instead of 24
+<ref>WTL3132 p. 41</ref>.</p>
+
+<p class="unknown">Whether Paris uses the WTL3132&rsquo;s multiply-add,
+which skips a rounding, is not known (<a data-manual="19.5"></a>).</p>
+
+<h2 id="reporting">Reporting what happened</h2>
+
+<p>Each chip reports on every result through a few output pins. SPRINT
+collects five of them for each operation into its status transposer
+(<a data-chapter="sprint"></a>): an exception pin,
+called FPEX, and four status bits <ref>CMIS pp. 9, 37</ref>. The
+signals come out some cycles after an operation starts, so SPRINT takes
+them a fixed number of cycles later. The WTL3132 puts out its flags in
+an operation&rsquo;s fourth cycle, as it writes the result
+<ref>WTL3132 p. 28</ref>, and Thinking Machines&rsquo; routines for it
+collect status four cycles after each dynamic part
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-fpu-pipes.lisp</ref>;
+its routines for the WTL3164 collect it three cycles after an operation,
+and two cycles after the next dynamic part when the operation is a
+division or a square root
+<ref>ARC61 tape 2, cm-optional paris/hardware/fp/wtl3164/f6101/defs.lisp; ARC61 tape 2, cm-optional cmis/uc/f6101/mi-w64-pipes.lisp</ref>.</p>
+
+<p>The WTL3132 uses only two of the four. One gives the result of a
+comparison and the other says whether the result was zero. Its exception
+pin has a catch: it fires on overflow, but also on an underflow in an
+addition or subtraction. The low-level programmers&rsquo; manual suggests
+looking at the result to tell the two apart: an underflow leaves a zero
+exponent, an overflow does not <ref>CMIS p. 37</ref>.</p>
+
+<p>Which of the two is which is less certain than it looks. The
+low-level programmers&rsquo; manual and the 1987 user&rsquo;s manual both
+put the comparison result on the first status pin and the zero signal on
+the second, and leave the other two pins unconnected
+<ref>CMIS p. 37; VAS87 p. 3</ref>. The microcode of 1991 reads them the
+other way round. It takes the zero signal from the slice of the status
+transposer that follows the exception bit&rsquo;s, and the comparison
+result from the slice after that, and Paris&rsquo;s comparisons depend on
+that order
+<ref>ARC61 tape 2, cm-optional paris/hardware/fp/wtl3132/f6101/wtl3132-vp-macros.lisp; ARC61 tape 2, cm-optional paris/hardware/fp/wtl3132/f6101/wtl3132-uc.lisp</ref>.
+For the WTL3164 the same microcode reads the four status bits in the
+order of the pins <ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-w64-pipes.lisp</ref>.</p>
+
+<p class="unknown">In what order the status transposer takes the pins,
+and so whether the two manuals or the WTL3132 boards that ran the 1991
+microcode have the two signals the other way round. The microcode&rsquo;s
+reading is the one its comparisons need (<a data-manual="6.3"></a>).</p>
+
+<p>The WTL3164 reports more. A comparison gives equal, less, greater or
+unordered (one operand a NaN). It can report problems with the operands,
+such as a NaN, a denormal, a division by zero or an invalid operation,
+and with the result, such as overflow, integer overflow, underflow and an
+inexact (rounded) result. Its exception pin fires for the ones a program
+has enabled <ref>WTL3164 pp. 64, 67; WT3X64 p. 18</ref>; on the CM-2, as the last section
+showed, those are division by zero and overflow. On its four status
+pins each result gives one of sixteen codes, which the data sheet and
+Thinking Machines&rsquo; definitions list in the same order: plus and
+minus zero, plus and minus infinity, exact and inexact results of either
+sign, integer overflow, overflow, two kinds of unrounded result (the
+wrapped form of the last section), a denormal operand, division by zero,
+an invalid operation and a NaN
+<ref>WTL3164 p. 64; ARC61 tape 2, cm-optional defs/beta/f6101/wtl3164-spec.sbin4</ref>.
+When more than one applies, the code with the higher number wins
+<ref>WTL3164 p. 64</ref>. The comparisons in the microcode test the
+codes a comparison gives: 0 for equal, 4 for greater, 5 for less and 15
+for unordered
+<ref>WTL3164 p. 64; ARC61 tape 2, cm-optional cmis/uc/f6101/mi-w64-pipes.lisp</ref>.</p>
+
+<p>The data sheet also gives the timing. The code of an operation started
+in cycle <var>w</var> is on the pins from the middle of cycle
+<var>w</var>&nbsp;+&nbsp;2 to the middle of the next, and a cycle whose
+instruction was cancelled by the stall signal shows code 4. The exception
+signal for a problem with an operand comes earlier, at the end of the
+cycle the operation starts in, because the chip finds such problems
+first; for a problem with the result it comes with the code
+<ref>WTL3164 pp. 64-65, 74-75, 84</ref>. It settles most of what is
+needed at the edges of the standard as well. A result counts as too
+small after it is rounded. An invalid operation, such as zero divided
+by zero, gives a NaN of a fixed pattern. A result too large becomes
+infinity or the largest number, as the rounding rule chooses
+<ref>WTL3164 pp. 159, 161</ref>.</p>
+
+<p class="unknown">Some details remain open. Paris says that on a machine
+with the double-precision chip an overflow leaves what the standard
+calls a &ldquo;biased&rdquo; result, the true one scaled down into range
+<ref>PARIS60 p. 707</ref>, and the data sheet
+describes no such result. Paris&rsquo;s own routines of 1991 copy the
+chip&rsquo;s result to memory untouched and only note the overflow in a
+flag, so if Paris is right the chip itself makes the scaled result
+<ref>ARC61 tape 2, cm-optional paris/hardware/fp/wtl3164/f6101/basics.lisp; ARC61 tape 2, cm-optional paris/hardware/fp/wtl3164/f6101/defs.lisp</ref>;
+which of the two the chip does is not known. The data sheet lists an operation on a NaN among
+the invalid operations, but the chip also reports NaN operands as an
+exception of their own, and which of the two such an operation records
+is not settled <ref>WTL3164 pp. 64, 67-68, 115, 161</ref>. Nor is the sign
+of the zero that the faster mode gives a result too small to normalize,
+or the value a conversion to integer gives when the number does not fit
+(<a data-manual="6.3"></a>, <a data-manual="22"></a>).</p>
+
+<p>The design note of July 1987 planned four ways of handling such events
+<ref>FPALG p. 75</ref>: record the serious ones, overflow and division by
+zero, or stop the program at them with a
+<a data-term="trap" data-forward>trap</a>
+(<a data-chapter="traps"></a>); or record every exception the standard
+defines, or stop at every one. Recording an overflow was to be cheap. The
+exception bit goes into the status transposer, and after each virtual
+processor it is combined, by an OR, into that virtual processor&rsquo;s
+overflow flag in memory, at a cost of about 4 cycles. Division by zero on
+the WTL3132 was to be caught before dividing: the microcode checks the
+divisor&rsquo;s exponent for zero, flags those processors and leaves them
+out of the division, at a cost of about 20 cycles
+<ref>FPALG p. 75</ref>.</p>
+
+<h2 id="finding-the-fpu">Which chip is in this machine?</h2>
+
+<p>The microcode must know which chip it is driving, since the two take
+different instructions. The program that starts the machine
+(<a data-chapter="cold-boot"></a>) finds out, and reaches one of four
+answers: the WTL3132, the WTL3164, &ldquo;none&rdquo;, or
+&ldquo;mixed&rdquo;
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The reference manual, reading
+the program&rsquo;s machine code without running it, describes two
+different tests, made once SPRINT has been set up
+(<a data-chapter="sprint#start-up"></a>):</p>
+
+<ul>
+<li>The first sets the nodes up as WTL3132s, sends two numbers from
+memory out through SPRINT&rsquo;s bypass register and back in from the
+float bus, and checks that they return unchanged.</li>
+<li>The second sets the nodes up as WTL3164s, with the three
+status-register values given earlier, has each chip store those
+registers, and compares what comes back with the three values.</li>
+</ul>
+
+<p>A failure of the second test alone gives the answer WTL3132; a
+failure of the first alone, WTL3164; no failure, &ldquo;none&rdquo;; and
+two failures, &ldquo;mixed&rdquo;
+<ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/wtl3164-init-uc.lisp</ref>
+(<a data-manual="6.3"></a>, <a data-manual="16.4"></a>).
+<span class="certainty inference">&ldquo;Mixed&rdquo; is the answer of
+a machine whose nodes have chips of both kinds.</span></p>
+
+<p class="unknown">What a node without a floating-point chip returns to
+the two tests is not known, and so neither is which answer a machine
+without them gets. The answer &ldquo;none&rdquo; needs such a node to
+return the
+WTL3164&rsquo;s settings exactly, <span class="certainty inference">which
+is unlikely</span>; if a node without a
+chip passes the first test, the machine is taken for a WTL3132 machine,
+and otherwise it is reported as &ldquo;mixed&rdquo; (<a data-manual="6.3"></a>,
+<a data-manual="22"></a>).</p>
+
+<p>After the tests the program resets SPRINT and sets it up again. On a
+machine found to have WTL3132s it then sets the chips up again too. The
+matching step for WTL3164s checks the WTL3132&rsquo;s answer a second
+time instead of its own, so it is never taken, and a WTL3164 machine
+gets no new set-up of its chips after the reset
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="unknown">Whether the set-up the WTL3164s received during their
+test survives the reset of SPRINT is not known
+(<a data-manual="16.4"></a>).</p>
+
+<p>A mixed machine gets no floating-point hardware at all. The
+program&rsquo;s message for that case says that a mix of types
+&ldquo;prevents the CM software from using the FPU&rdquo; and that Paris
+then does its floating-point arithmetic by software emulation
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. A setting named
+<code>CM_FORCE_WTL3164</code> makes the program assume WTL3164s whatever
+it finds, with a warning that shows the configuration it actually found
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="inference">The software emulation is presumably done by the
+bit-serial routines of <a data-chapter="floating-point"></a>.</p>
+
+<p>The program&rsquo;s symbols, the names it keeps for its own variables
+and routines, also name a third kind of chip, the AMD29326
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="unknown">No other source consulted mentions an AMD29326 in a
+CM-2. Whether it was a planned alternative to the Weitek parts, a part used
+in a later machine, or something else is not known
+(<a data-manual="6.3"></a>).</p>
+
+<p>The answer also decides which microcode is loaded. The microcode file
+of the 1992 system software holds two builds of the floating-point and
+transposer routines, one written for each chip. After the tests the
+start-up program makes sure that the WTL3164 build is in place if it
+found WTL3164s, and the other build for any other answer, with one
+exception: a CM-2 that started with the WTL3164 build keeps it when the
+answer is &ldquo;none&rdquo; or &ldquo;mixed&rdquo;. The whole rule also depends on a test of
+the sequencer
+<ref>ARC611 microcode-cm2/paris-ucode.mis; ARC611 etc.sun4/coldboot-paris</ref>.
+<a data-chapter="cold-boot"></a> describes how the microcode is loaded
+and gives the whole rule (<a data-manual="10.3"></a>,
+<a data-manual="15.2"></a>, <a data-manual="16.4"></a>).</p>
+
+<p>This ends the part on floating point. A floating-point unit works on
+the numbers of one node. To combine numbers held in different nodes, the
+machine must move data between them, and that is the subject of Part IV,
+beginning with the wiring that joins the nodes in
+<a data-chapter="hypercube"></a>.</p>
+
+<section class="in-short">
+<ul>
+<li>A CM-2 node has no FPU, a Weitek WTL3132 (single precision only) or
+a Weitek WTL3164 (single and double precision). Both are data paths with
+32 registers and no program of their own; the sequencer drives them every
+cycle.</li>
+<li>An instruction comes in two parts: a 9-bit static part, latched on the
+boards, that chooses the kind of operation, and a 24-bit dynamic part that
+names the registers and starts one operation. One static part serves any
+number of dynamic parts. On the WTL3132&rsquo;s boards a stall signal
+cancels unwanted instructions, with a timing the microcode works around
+by ending each run of dynamic parts with an extra one.</li>
+<li>The WTL3132&rsquo;s multiply-add skips a rounding; the WTL3164 chains
+its adder and multiplier into a correctly rounded multiply-add, two
+operations per cycle.</li>
+<li>The WTL3132 divides by a seven-bit seed from a table and two Newton
+steps, giving about 22 correct bits; the WTL3164 has a divide and
+square-root unit.</li>
+<li>The WTL3132 lacks denormals, NaN and infinity handling and the other
+rounding rules; the WTL3164 is described as fully IEEE compliant, with
+software handling denormals, but the CM-2 sets it to turn denormals and
+results too small to normalize into zero and to raise its exception
+signal only for division by zero and overflow.</li>
+<li>The start-up program tells the two chips apart with two different
+tests; a machine with mixed chips falls back to software floating
+point.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The WTL3132 comes from Weitek&rsquo;s data sheet of October 1988, and
+the WTL3164 from Weitek&rsquo;s data sheet of November 1989, with its
+WTL3164/3364 product slides and the data sheet of National
+Semiconductor&rsquo;s NS32580, a controller that drives it. How the CM-2
+uses the two chips comes from the low-level programmers&rsquo; manual of
+1989, the 1991 compiler paper by Bromley, Heller, McNerney and Steele,
+Thinking Machines&rsquo; floating-point design note and its user&rsquo;s
+manual for the SPRINT and Weitek chips, both of July 1987, the 1991
+User&rsquo;s Guide, and the Paris manual and release notes. The
+instruction fields, the start-up program and the microcode file come from
+the recovered 1992 system software, and the set-up of both chips, the
+waits after a division, the extra dynamic parts, the names of the status
+codes and the reading of the status bits from the microcode sources of
+1991. The reference manual covers the same ground in
+<a data-manual="6.3"></a> and <a data-manual="19.5"></a>, and the tests
+for the kind of chip in <a data-manual="16.4"></a>.</p>
+</section>

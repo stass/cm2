@@ -1,0 +1,8 @@
+# A view member that is not a lowercase C member name.
+# expect: bad view member Ybus
+# research: bad view member Ybus
+@@ old
+view=ybus@FPARG-INSTR
+@@ new
+view=Ybus@FPARG-INSTR
+@@ end

@@ -1,0 +1,8 @@
+# NA-SF, 18 bits wide, made a register address: the register set has
+# one bit for each of 64 registers.
+# expect: field NA-SF reads registers but is wider than 6 bits
+@@ old
+field NA-SF 32 18
+@@ new
+field NA-SF 32 18 reads=registers
+@@ end

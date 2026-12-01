@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cm2 front panel</title>
+<link rel="stylesheet" href="panel.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module" src="panel.js"></script>
+</head>
+<body>
+<div id="scene"></div>
+<p id="banner" class="layer banner" role="alert" hidden></p>
+
+<header id="topbar" class="layer">
+<div class="identity">
+<h1 id="title">cm2</h1>
+<div class="identity-lines">
+<p id="identity"></p>
+<p id="identity-more"></p>
+</div>
+</div>
+<div class="state"><span id="badge" class="badge">connecting</span></div>
+<div class="speed">
+<div class="speed-row">
+<span id="mhz" class="mhz">-</span>
+<canvas id="spark" class="spark" width="160" height="32"
+ aria-label="the effective clock over the last minute"></canvas>
+</div>
+<p id="caption" class="caption"></p>
+</div>
+<div class="buttons">
+<button id="drawer-button" class="icon" type="button" aria-expanded="false"
+ aria-controls="drawer" title="Details: machine, activity, microcode,
+evidence and diagnostics">&#9432;</button>
+<button id="view-button" class="icon" type="button" aria-expanded="false"
+ aria-controls="viewpop" title="View settings">&#9881;</button>
+</div>
+</header>
+
+<div id="viewpop" class="layer popover" hidden>
+<h2>View</h2>
+<label><input type="checkbox" id="glow" checked> Glow around the lit
+lights</label>
+<label><input type="checkbox" id="tint"> Tint each section's lights</label>
+<p class="note">Drag to orbit, use the wheel to zoom, double-click to reset
+the camera.</p>
+<p class="note">The room, the DataVault, the display and the front end are
+decoration and show nothing of the machine; only the lights and the Status
+panel's lamps do.</p>
+</div>
+
+<aside id="drawer" class="layer drawer" hidden>
+<div class="drawer-head">
+<div class="tabs" role="tablist">
+<button type="button" role="tab" id="tab-machine" aria-controls="panel-machine"
+ aria-selected="true">Machine</button>
+<button type="button" role="tab" id="tab-activity" aria-controls="panel-activity"
+ aria-selected="false">Activity</button>
+<button type="button" role="tab" id="tab-microcode"
+ aria-controls="panel-microcode" aria-selected="false">Microcode</button>
+<button type="button" role="tab" id="tab-evidence" aria-controls="panel-evidence"
+ aria-selected="false">Evidence</button>
+<button type="button" role="tab" id="tab-diagnostics"
+ aria-controls="panel-diagnostics" aria-selected="false">Diagnostics</button>
+</div>
+<button id="drawer-close" class="icon" type="button"
+ title="Close">&#10005;</button>
+</div>
+<div class="drawer-body">
+<section id="panel-machine" role="tabpanel" aria-labelledby="tab-machine">
+<h2 id="machine-heading"></h2>
+<dl id="configuration" class="pairs"></dl>
+<h3>Microcode</h3>
+<dl id="machine-microcode" class="pairs"></dl>
+<h3>Sequencers</h3>
+<table id="machine-sequencers" class="figures"></table>
+</section>
+<section id="panel-activity" role="tabpanel" aria-labelledby="tab-activity"
+ hidden>
+<table id="activity" class="figures"></table>
+<dl id="activity-lights" class="pairs"></dl>
+<p id="activity-note" class="note"></p>
+</section>
+<section id="panel-microcode" role="tabpanel" aria-labelledby="tab-microcode"
+ hidden>
+<p class="note">Sampled four times a second where cm2 answers the front
+end: a glimpse, not a trace.</p>
+<div id="glimpses"></div>
+<p class="note">Macroinstructions are the requests the front end sends this
+sequencer. One Paris call sends none, one or several, and an IMP runs inside
+one EXECUTE-IMP. Each glimpse brings up to the last eight; the others are
+counted, not shown.</p>
+</section>
+<section id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence"
+ hidden>
+<h2>Readings not established</h2>
+<ul id="readings" class="readings"></ul>
+<h3>Layout knobs (unknown)</h3>
+<dl id="knobs" class="pairs"></dl>
+<h3>The run's evidence</h3>
+<table id="evidence-figures" class="figures"></table>
+<h3>Where the figures come from</h3>
+<dl class="pairs">
+<dt>no tag</dt><dd>the modeled machine's own state</dd>
+<dt><span class="tag">counted by cm2</span></dt><dd>modeled work that cm2
+counts and the real machine did not; the same with every fast path on or
+off</dd>
+<dt><span class="tag">emulator</span></dt><dd>a figure about cm2
+itself</dd>
+</dl>
+<p class="note">The room, the DataVault, the display and the front end are
+decoration and show nothing of the machine; only the lights and the Status
+panel's lamps do.</p>
+</section>
+<section id="panel-diagnostics" role="tabpanel"
+ aria-labelledby="tab-diagnostics" hidden>
+<dl id="diagnostics" class="pairs"></dl>
+<h3>The emulator</h3>
+<table id="emulator-figures" class="figures"></table>
+</section>
+</div>
+</aside>
+
+<footer id="strip" class="layer">
+<div id="cards" class="cards"></div>
+<div class="machine-card">
+<p id="machine-figures" class="machine-figures"></p>
+<button id="evidence-link" class="evidence-link" type="button"></button>
+</div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The test schema: owners that between them use every kind, role, form
+# and attribute of the state schema, so the tests of state-gen's output
+# and of core/schema.c (tests/test_state_schema.c) exercise each. Its
+# hooks are tests/support/schema_hooks.c and, for the private owners,
+# tests/support/schema_box.c, the owning file.
+output tests/support/state_types_gen.h tests/support/state_gen.h tests/support/state_gen.c tests/support/state_private_gen.inc
+owning tests/support/schema_box.c
+include support/schema_sample.h
+uses support/schema_context.h
+context schema_context_t
+
+enum sample_mode prefix=SAMPLE_MODE_
+value off
+value slow
+value fast
+
+owner sample_pair struct=declared
+	means Two bytes that a hand-written header declares.
+reset power_up
+field low u8 role=canonical reset.power_up=0
+field high u8 role=canonical reset.power_up=SAMPLE_PAIR_HIGH_POWER_UP
+
+owner sample_config
+	means The configuration a sample keeps a copy of, for its checks.
+field limit u16 role=parameter
+	means the largest value of per_section the configuration allows
+field digest bytes:8 ctype=sample_digest_t role=parameter
+	means the configuration's digest
+
+owner sample_scratch hooks=relations
+	means State a restore does not read, which a run still observes, with
+	means a relation of its own: no cache byte above the context's cache
+	means limit.
+reset power_up
+reset soft
+field busy bool role=transient restore=0 reset.power_up=0 reset.soft=keep
+	means whether the scratch is in use
+field cache u8 count=2 role=transient restore=SAMPLE_CACHE_EMPTY reset.power_up=SAMPLE_CACHE_EMPTY reset.soft=keep
+	means two cached bytes, SAMPLE_CACHE_EMPTY when empty
+field recent record role=transient restore=0 reset.power_up=0 reset.soft=keep
+	means the first cycles of the inferences the cache rests on, empty
+	means after a restore
+
+owner sample_inner hooks=relations
+	means An element nested in a sample, with a relation of its own: a
+	means fast mode needs the level armed.
+reset power_up
+reset soft
+field level u4 role=canonical check reset.power_up=0 reset.soft=keep
+	means a level, at most the context's level limit
+field armed bool role=canonical reset.power_up=0 reset.soft=0
+	means whether the level counts
+field mode enum:sample_mode role=canonical reset.power_up=slow reset.soft=keep
+	means the element's mode
+
+owner sample hooks=relations,reset,live restore
+	means The test owner, with a field of every kind, role and attribute,
+	means and a relation of its own: valid needs a word in use.
+reset power_up
+reset soft
+field tick u64 role=canonical check reset.power_up=0 reset.soft=keep
+	means a tick, below the context's tick limit
+field sections u8 ctype=uint32_t max=4 role=parameter
+	means the sections in use, a copy of the context's
+field used u3 max=5 role=canonical reset.power_up=0 reset.soft=0
+	means how many words are in use
+field words u12 count=SAMPLE_WORDS length=used role=canonical reset.power_up=0 reset.soft=keep
+	means the words in use, oldest first
+field flags u8 mask=0x0f role=canonical reset.power_up=5 reset.soft=keep
+	means four flag bits
+field mode enum:sample_mode ctype=uint8_t max=1 role=canonical reset.power_up=off reset.soft=keep
+	means the mode, never fast
+field valid bool role=canonical reset.power_up=0 reset.soft=0
+	means whether data and tag hold a value
+field data u32 unless=valid role=canonical reset.power_up=0 reset.soft=0
+	means a value, zero unless valid
+field tag bytes:4 unless=valid role=canonical reset.power_up=0 reset.soft=0
+	means the value's tag, zero unless valid
+field marks prov role=canonical check reset.power_up=hook reset.soft=0
+	means what the value rests on, never power-up-zero, and
+	means nexus-power-up after power-up
+field history prov count=2 role=canonical reset.power_up=0 reset.soft=keep
+	means what the last two values rested on
+field firsts record unless=valid role=canonical check reset.power_up=0 reset.soft=0
+	means the first cycle of each inference the value rests on, empty
+	means unless valid, and never power-up-zero
+field inner owner:sample_inner count=2 role=canonical check reset.power_up=nested reset.soft=nested
+	means two nested elements, the second never fast
+field pair owner:sample_pair role=canonical reset.power_up=nested reset.soft=keep
+	means a declared pair
+field per_section u16 count=SAMPLE_SECTIONS_MAX live max=SAMPLE_PER_SECTION_MAX mask=0x3ff role=canonical reset.power_up=0 reset.soft=keep
+	means one value per section in use
+field config owner:sample_config role=parameter
+	means the configuration's copy
+field scratch owner:sample_scratch role=transient reset.power_up=nested reset.soft=nested
+	means the scratch state
+field dirty bool role=transient restore=1 reset.power_up=0 reset.soft=keep
+	means whether the state changed since it was last saved
+
+owner sample_cell struct=private
+	means One cell of a box, which the owning file stores in its own way.
+member slot_words type=uint16_t count=SAMPLE_CELL_SLOTS
+	means storage of the field slots
+member used type=uint8_t
+	means storage of the field size
+member stamp_bytes type=uint8_t count=4
+	means storage of the field stamp
+member provenance type=febi_prov_t
+	means storage of the field marks
+member written type=bool
+	means storage of the field fresh
+member seen_cycles type=cm2_inference_record_t
+	means storage of the field seen
+member pending_marks type=febi_prov_t
+	means storage of the field pending
+member noted_cycles type=cm2_inference_record_t
+	means storage of the field noted
+member note_bytes type=uint8_t count=2
+	means storage of the field note
+member uncounted type=bool
+	means not state: a fault a test plants, under which the slots set
+	means hook stores a word without counting it
+field size u3 max=SAMPLE_CELL_SLOTS role=canonical
+	means how many slots hold a word
+field slots u16 count=SAMPLE_CELL_SLOTS length=size role=canonical check
+	means the words, oldest first, never 0xffff
+field stamp bytes:4 role=canonical
+	means the cell's stamp
+field marks prov role=canonical
+	means what the words rest on
+field seen record role=canonical
+	means the first cycle of each inference the words rest on
+field fresh bool role=transient restore=1
+	means whether a word was stored since the cell was made
+field pending prov role=transient restore=0
+	means what the next word stored will rest on, empty after a restore
+field note bytes:2 role=transient restore=0
+	means a note on the cell, zero after a restore
+field noted record role=transient restore=0
+	means the inferences noted since the cell was made, empty after a
+	means restore
+
+owner sample_box struct=private hooks=relations,live
+	means A box of cells, private to its owning file, with a relation of
+	means its own: a cell in use holding a word needs a nonzero generation.
+member cell_storage type=sample_cell_t count=SAMPLE_BOX_CELLS
+	means storage of the field cells
+member pair_storage type=sample_pair_t count=SAMPLE_BOX_CELLS
+	means storage of the field pairs
+member generation_storage type=uint64_t
+	means storage of the field generation
+member cell_count type=uint32_t
+	means storage of the field cells_in_use
+member mode_storage type=sample_mode_t
+	means storage of the field mode
+member key_bytes type=uint8_t count=4
+	means storage of the field key
+member config_storage type=sample_config_t
+	means storage of the field config
+member sealed_storage type=bool
+	means storage of the field sealed
+member seal_storage type=uint16_t
+	means storage of the field seal
+member seal_tag_bytes type=uint8_t count=2
+	means storage of the field seal_tag
+member restoring type=bool
+	means not state: whether a restore is open, which the set and mut
+	means hooks require
+field cells_in_use u8 max=SAMPLE_BOX_CELLS role=parameter
+	means the cells in use, a copy of the context's
+field generation u64 role=canonical
+	means how many times the box changed
+field cells owner:sample_cell count=SAMPLE_BOX_CELLS live role=canonical
+	means the cells in use
+field pairs owner:sample_pair count=SAMPLE_BOX_CELLS live role=canonical
+	means a declared pair per cell in use
+field mode enum:sample_mode role=parameter
+	means the box's mode, a copy of the configuration's
+field key bytes:4 role=parameter
+	means the box's key, a copy of the configuration's
+field config owner:sample_config role=parameter
+	means the configuration's copy
+field sealed bool role=canonical
+	means whether the box is sealed
+field seal u16 unless=sealed role=canonical
+	means the seal's number, zero unless sealed
+field seal_tag bytes:2 unless=sealed role=canonical
+	means the seal's tag, zero unless sealed

@@ -1,0 +1,10 @@
+# NA-SF, 18 bits wide, made an enum.
+# expect: enum field NA-SF is wider than 8 bits
+@@ old
+field NA-SF 32 18
+  kind number
+@@ new
+field NA-SF 32 18
+  kind enum
+  code 0 ZERO  address 0
+@@ end

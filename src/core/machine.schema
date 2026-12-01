@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The machine's own state, the snapshot's identity and machine roots
+# (docs/design-snapshot.md 5.4). The identity names the machine a
+# snapshot describes, from which a restore builds it; the machine root
+# holds the state no part holds, the budget's totals and the inference
+# record, which the array owns, and says of every other member of struct
+# cm2_machine why it is not state here. The hooks are in
+# src/core/machine.c, the owning file: the identity's check of the cost
+# model's version, and the machine's relations and access hooks. The
+# machine's rules read no
+# configuration, so its functions take none: the context pointer is
+# NULL.
+output src/core/machine_state_types_gen.h src/core/machine_state_gen.h src/core/machine_state_gen.c src/core/machine_state_gen.inc
+owning src/core/machine.c
+uses cm2/config.h
+context cm2_config_t
+
+owner machine_identity restore
+	means The machine a snapshot describes, which its restore builds.
+field config_sha256 bytes:32 role=canonical
+	means the SHA-256 of the configuration's canonical text
+field config_text bytes:1024 role=canonical
+	means the configuration's canonical text, 1 to 1,023 bytes, then zero
+	means bytes to the field's end
+field cost_model_version u32 role=canonical check
+	means the cost model the machine ran; 0 names none
+field strict bool role=canonical
+	means the strict switch, under which an unknown or mismatched input
+	means file is refused instead of drawing a warning
+field febi_eeprom_sha256 bytes:32 role=canonical
+	means the initial FEBI EEPROM digest, as a recording names it
+
+owner cm2_machine struct=private hooks=relations
+	means The machine: its parts, its configuration and the state no part
+	means holds.
+member config type=cm2_config_t
+	means not state: the configuration; the identity root names it by its
+	means hash and carries its canonical text, from which a restore builds
+	means it
+member identity type=cm2_machine_identity_t
+	means not state: the cost model and the initial FEBI EEPROM digest the
+	means machine was built with, which the identity root records
+member fastpaths type=cm2_fastpath_set_t
+	means not state: the caller's
+member strict type=bool
+	means not state: the strict switch the machine was built with, which
+	means the identity root records
+member budget type=cm2_budget_t
+	means storage of budget_totals; its limits are the caller's and its
+	means levels follow from construction
+member warnings type=cm2_warning_log_t
+	means not state: the warning log, which reports what this process
+	means loaded and identified
+member chip_kinds type=cm2_chip_kind_t*
+	means not state: the array's chip kinds, derived from the configuration
+member array type=cm2_array_t*
+	means not state here: the array root; also storage of inferences, the
+	means record the array owns, read through cm2_array_inferences()
+member board type=array_board_t
+	means not state: the matrix boards' bounded model, whose status word
+	means follows from the memory size
+member net type=net_parts_t
+	means not state here: the router and the cube wires, parts of the array
+	means root
+member sprint type=sprint_t*
+	means not state here: SPRINT, a part of the array root, or NULL
+member io type=io_part_t*
+	means not state here: the I/O system, a part of the array root, or
+	means NULL
+member profile type=machine_profile_ref_t
+	means not state: the cost model's profile, derived from the cost model
+member timing type=cm2_timing_state_t
+	means not state here: the timing root
+member reach_ns type=uint64_t
+	means not state: the FEBI's longest wait, derived from the cost model
+member route type=cm2_nexus_route_t
+	means not state: the route of committed R0, derived at each advance's
+	means start
+member seq type=seq_t*
+	means not state here: the sequencer root
+member env type=seq_env_t
+	means not state: wiring lent to every slot
+member seq_port type=seq_febi_t
+	means not state: wiring, the FEBI's context
+member febi type=febi_t*
+	means not state here: the FEBI root
+member funnel type=fe_funnel_t*
+	means not state here: the funnel root
+member native type=bool
+	means not state: whether the native API drives the stream, which the
+	means restoring caller decides
+member port_stamp_ns type=uint64_t
+	means not state: the latest stamp a port operation named, set by each
+	means operation before it is read
+member stop type=cm2_machine_stop_t
+	means not state: the stop record, valid when stopped; a stopped machine
+	means is never saved
+member stopped type=bool
+	means not state: whether the stop record holds a stop
+member periods_skipped type=uint64_t
+	means not state: a count for the engine pairs
+member active_periods_skipped type=uint64_t
+	means not state: the periods of active summaries among them, a count
+	means for the engine pairs
+member active_refusals type=uint64_t
+	means not state: the applications of active summaries that named a
+	means refusal, a count for cm2-bench
+member restoring type=bool
+	means not state: set while machine_restore_state() parses, which the
+	means set hooks check
+member parsed_inferences type=cm2_inference_record_t
+	means not state: the record a restore's parse read, which
+	means machine_restore_state() applies and the restore requires the
+	means machine to hold once every row has restored
+field budget_totals u64 count=CM2_RESOURCE_TOTALS role=canonical
+	means the use of each budget resource that is never released
+field inferences record role=canonical
+	means the first cycle of each inference the machine has exercised

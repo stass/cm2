@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 400" width="780" height="400" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The true microword layout and seven wrong ones under the first three criteria</title>
+  <text x="20" y="40" font-weight="bold">Layout of the 128 bits</text>
+  <text x="290" y="26" text-anchor="middle" font-size="11" font-weight="bold">1. overlay</text>
+  <text x="290" y="42" text-anchor="middle" font-size="11" font-weight="bold">selector defined</text>
+  <text x="392" y="26" text-anchor="middle" font-size="11" font-weight="bold">2. only</text>
+  <text x="392" y="42" text-anchor="middle" font-size="11" font-weight="bold">defined codes</text>
+  <text x="494" y="26" text-anchor="middle" font-size="11" font-weight="bold">3. branches land</text>
+  <text x="494" y="42" text-anchor="middle" font-size="11" font-weight="bold">on used addresses</text>
+  <text x="572" y="26" font-size="12" font-weight="bold">Used words reached by</text>
+  <text x="572" y="42" font-size="12" font-weight="bold">following branches</text>
+  <line x1="20" y1="54" x2="760" y2="54" stroke="#4a5568"/>
+  <rect x="14" y="60" width="752" height="34" rx="6" fill="#fffaf2" stroke="#c05621" stroke-width="1"/>
+  <text x="20" y="82" font-weight="bold">the true layout</text>
+  <rect x="262" y="67" width="56" height="20" rx="10" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="290" y="81" text-anchor="middle" font-size="12" font-weight="bold">pass</text>
+  <rect x="364" y="67" width="56" height="20" rx="10" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="392" y="81" text-anchor="middle" font-size="12" font-weight="bold">pass</text>
+  <rect x="466" y="67" width="56" height="20" rx="10" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="494" y="81" text-anchor="middle" font-size="12" font-weight="bold">pass</text>
+  <rect x="572" y="68" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="68" width="149.0" height="18" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="730" y="82" font-size="12">99.3%</text>
+  <text x="20" y="118">turned right by 1 bit</text>
+  <rect x="262" y="103" width="56" height="20" rx="10" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="290" y="117" text-anchor="middle" font-size="12" font-weight="bold">pass</text>
+  <rect x="364" y="103" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="392" y="117" text-anchor="middle" font-size="12">fail</text>
+  <rect x="466" y="103" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="494" y="117" text-anchor="middle" font-size="12">fail</text>
+  <rect x="572" y="104" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="104" width="18.5" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="730" y="118" font-size="12">12.3%</text>
+  <text x="20" y="154">turned left by 1 bit</text>
+  <rect x="262" y="139" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="290" y="153" text-anchor="middle" font-size="12">fail</text>
+  <rect x="364" y="139" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="392" y="153" text-anchor="middle" font-size="12">fail</text>
+  <rect x="466" y="139" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="494" y="153" text-anchor="middle" font-size="12">fail</text>
+  <rect x="572" y="140" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="140" width="60.2" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="730" y="154" font-size="12">40.1%</text>
+  <text x="20" y="190">bits in reverse order</text>
+  <rect x="262" y="175" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="290" y="189" text-anchor="middle" font-size="12">fail</text>
+  <rect x="364" y="175" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="392" y="189" text-anchor="middle" font-size="12">fail</text>
+  <rect x="466" y="175" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="494" y="189" text-anchor="middle" font-size="12">fail</text>
+  <rect x="572" y="176" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="176" width="17.6" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="730" y="190" font-size="12">11.7%</text>
+  <text x="20" y="226">32-bit words in reverse order</text>
+  <rect x="262" y="211" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="290" y="225" text-anchor="middle" font-size="12">fail</text>
+  <rect x="364" y="211" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="392" y="225" text-anchor="middle" font-size="12">fail</text>
+  <rect x="466" y="211" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="494" y="225" text-anchor="middle" font-size="12">fail</text>
+  <rect x="572" y="212" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="212" width="69.6" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="730" y="226" font-size="12">46.4%</text>
+  <text x="20" y="262">halves of each word swapped</text>
+  <rect x="262" y="247" width="56" height="20" rx="10" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="290" y="261" text-anchor="middle" font-size="12" font-weight="bold">pass</text>
+  <rect x="364" y="247" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="392" y="261" text-anchor="middle" font-size="12">fail</text>
+  <rect x="466" y="247" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="494" y="261" text-anchor="middle" font-size="12">fail</text>
+  <rect x="572" y="248" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="248" width="16.5" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="730" y="262" font-size="12">11.0%</text>
+  <text x="20" y="298">turned by 16 bits</text>
+  <rect x="262" y="283" width="56" height="20" rx="10" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="290" y="297" text-anchor="middle" font-size="12" font-weight="bold">pass</text>
+  <rect x="364" y="283" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="392" y="297" text-anchor="middle" font-size="12">fail</text>
+  <rect x="466" y="283" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="494" y="297" text-anchor="middle" font-size="12">fail</text>
+  <rect x="572" y="284" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="284" width="16.4" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="730" y="298" font-size="12">10.9%</text>
+  <text x="20" y="334">turned by 64 bits</text>
+  <rect x="262" y="319" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="290" y="333" text-anchor="middle" font-size="12">fail</text>
+  <rect x="364" y="319" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="392" y="333" text-anchor="middle" font-size="12">fail</text>
+  <rect x="466" y="319" width="56" height="20" rx="10" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="494" y="333" text-anchor="middle" font-size="12">fail</text>
+  <rect x="572" y="320" width="150" height="18" fill="none" stroke="#d9dce1"/>
+  <rect x="572" y="320" width="20.4" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="730" y="334" font-size="12">13.6%</text>
+  <line x1="20" y1="356" x2="760" y2="356" stroke="#d9dce1"/>
+  <text x="20" y="374" font-size="12" fill="#4a5260">Primary layout of the CMOST 6.1.04 microcode image. Each wrong layout moves the bits of every microword the same way;</text>
+  <text x="20" y="390" font-size="12" fill="#4a5260">the wrong layouts were tested on the first three criteria.</text>
+</svg>

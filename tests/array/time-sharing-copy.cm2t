@@ -1,0 +1,24 @@
+cm2-array-test 1
+# The scratch-RAM copy for time sharing: each section's chip select at
+# its own offset, and LOADIs whose INSTR comes from each sequencer's own
+# scratch RAM, so the records differ between sections in INSTR and chip
+# select; each LOADI and STORE pair stores each section's own word into
+# its own chip. The sections' cycles diverge and agree again.
+machine processors 4096 memory-bits 64 sections 4 chip beta
+cite ARC61 tape 2 cm-optional paris/hardware/common/f6101/time-sharing-uc.lisp; design-array 5.1, 6.8
+loadi addr=20 data.0=0x1000 data.1=0x1001 data.2=0x1002 data.3=0x1003 chip-select.0=0 chip-select.1=64 chip-select.2=128 chip-select.3=192
+store addr=20 flagw=zero we-cntl=hi-lo chip-select.0=0 chip-select.1=64 chip-select.2=128 chip-select.3=192
+loadi addr=21 data.0=0x2000 data.1=0x2001 data.2=0x2002 data.3=0x2003 chip-select.0=1 chip-select.1=65 chip-select.2=129 chip-select.3=193
+store addr=21 flagw=zero we-cntl=hi-lo chip-select.0=1 chip-select.1=65 chip-select.2=129 chip-select.3=193
+expect memory chip=0 row=20 data=0x1000
+expect memory chip=64 row=20 data=0x1001
+expect memory chip=128 row=20 data=0x1002
+expect memory chip=192 row=20 data=0x1003
+expect memory chip=1 row=21 data=0x2000
+expect memory chip=65 row=21 data=0x2001
+expect memory chip=129 row=21 data=0x2002
+expect memory chip=193 row=21 data=0x2003
+expect memory chip=1 row=20 data=0x0000
+expect memory chip=0 row=21 data=0x0000
+expect machine section=0 alu-sum=0xf0
+expect machine section=3 alu-sum=0xf0

@@ -1,0 +1,8 @@
+# A source whose ID is not a name: lowercase letters.
+# expect: bad name s-clc
+# research: bad name s-clc
+@@ old
+source S-CLC
+@@ new
+source s-clc
+@@ end

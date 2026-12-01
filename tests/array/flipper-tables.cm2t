@@ -1,0 +1,494 @@
+cm2-array-test 1
+# Flipper permutations of both tables: BETA's Table III (25 rows), the
+# seven settings the 1991 table names differently, and its IFLIP-0 to
+# IFLIP-15, one per chip. Four STOREs of the sum A, with A holding bit
+# k of each processor's index, write to memory pin p bit k of the
+# processor the setting sends to pin p. Chip c's setting is listed in
+# the comment on its init line.
+machine processors 768 memory-bits 64 chip beta
+cite BETA pp. 19-20; ARC61 tape 2 cm-optional defs/beta/f6101/chip-specification.sbin4; design-array 6.5
+init chip chip=0 flip0=0x0000 flip1=0x0000	# BETA identity
+init chip chip=1 flip0=0xaaff flip1=0x8088	# BETA backward
+init chip chip=2 flip0=0xff00 flip1=0xc0cc	# BETA rotate-14
+init chip chip=3 flip0=0x55ff flip1=0xe0ee	# BETA rotate-13
+init chip chip=4 flip0=0x0000 flip1=0xf0ff	# BETA rotate-12
+init chip chip=5 flip0=0xaaff flip1=0xf877	# BETA rotate-11
+init chip chip=6 flip0=0xff00 flip1=0xfc33	# BETA rotate-10
+init chip chip=7 flip0=0x55ff flip1=0xfe11	# BETA rotate-9
+init chip chip=8 flip0=0x0000 flip1=0xff00	# BETA rotate-8
+init chip chip=9 flip0=0xaaff flip1=0x7f88	# BETA rotate-7
+init chip chip=10 flip0=0xff00 flip1=0x3fcc	# BETA rotate-6
+init chip chip=11 flip0=0x55ff flip1=0x1fee	# BETA rotate-5
+init chip chip=12 flip0=0x0000 flip1=0x0fff	# BETA rotate-4
+init chip chip=13 flip0=0xaaff flip1=0x0777	# BETA rotate-3
+init chip chip=14 flip0=0xff00 flip1=0x0333	# BETA rotate-2
+init chip chip=15 flip0=0x55ff flip1=0x0111	# BETA forward
+init chip chip=16 flip0=0x66ff flip1=0x0000	# BETA west
+init chip chip=17 flip0=0x99ff flip1=0x0000	# BETA east
+init chip chip=18 flip0=0xffff flip1=0xf0ff	# BETA north
+init chip chip=19 flip0=0xffff flip1=0x0fff	# BETA south
+init chip chip=20 flip0=0x00ff flip1=0x0000	# BETA w
+init chip chip=21 flip0=0xffff flip1=0x0000	# BETA x
+init chip chip=22 flip0=0xffff flip1=0x00ff	# BETA y
+init chip chip=23 flip0=0xffff flip1=0xffff	# BETA z
+init chip chip=24 flip0=0xffff flip1=0xffff	# BETA reverse
+init chip chip=25 flip0=0xaaff flip1=0x0000	# 1991 west
+init chip chip=26 flip0=0x55ff flip1=0x0000	# 1991 east
+init chip chip=27 flip0=0x0000 flip1=0xf0ff	# 1991 north
+init chip chip=28 flip0=0x0000 flip1=0x0fff	# 1991 south
+init chip chip=29 flip0=0xff00 flip1=0x0000	# 1991 x
+init chip chip=30 flip0=0x0000 flip1=0x00ff	# 1991 y
+init chip chip=31 flip0=0x0000 flip1=0xff00	# 1991 z
+init chip chip=32 flip0=0x0000 flip1=0x0000	# 1991 iflip-0
+init chip chip=33 flip0=0x00ff flip1=0x0000	# 1991 iflip-1
+init chip chip=34 flip0=0xff00 flip1=0x0000	# 1991 iflip-2
+init chip chip=35 flip0=0xffff flip1=0x0000	# 1991 iflip-3
+init chip chip=36 flip0=0x0000 flip1=0x00ff	# 1991 iflip-4
+init chip chip=37 flip0=0x00ff flip1=0x00ff	# 1991 iflip-5
+init chip chip=38 flip0=0xff00 flip1=0x00ff	# 1991 iflip-6
+init chip chip=39 flip0=0xffff flip1=0x00ff	# 1991 iflip-7
+init chip chip=40 flip0=0x0000 flip1=0xff00	# 1991 iflip-8
+init chip chip=41 flip0=0x00ff flip1=0xff00	# 1991 iflip-9
+init chip chip=42 flip0=0xff00 flip1=0xff00	# 1991 iflip-10
+init chip chip=43 flip0=0xffff flip1=0xff00	# 1991 iflip-11
+init chip chip=44 flip0=0x0000 flip1=0xffff	# 1991 iflip-12
+init chip chip=45 flip0=0x00ff flip1=0xffff	# 1991 iflip-13
+init chip chip=46 flip0=0xff00 flip1=0xffff	# 1991 iflip-14
+init chip chip=47 flip0=0xffff flip1=0xffff	# 1991 iflip-15
+init machine alu-sum=0xf0
+init plane cond chip=0 value=0xffff
+init plane cond chip=1 value=0xffff
+init plane cond chip=2 value=0xffff
+init plane cond chip=3 value=0xffff
+init plane cond chip=4 value=0xffff
+init plane cond chip=5 value=0xffff
+init plane cond chip=6 value=0xffff
+init plane cond chip=7 value=0xffff
+init plane cond chip=8 value=0xffff
+init plane cond chip=9 value=0xffff
+init plane cond chip=10 value=0xffff
+init plane cond chip=11 value=0xffff
+init plane cond chip=12 value=0xffff
+init plane cond chip=13 value=0xffff
+init plane cond chip=14 value=0xffff
+init plane cond chip=15 value=0xffff
+init plane cond chip=16 value=0xffff
+init plane cond chip=17 value=0xffff
+init plane cond chip=18 value=0xffff
+init plane cond chip=19 value=0xffff
+init plane cond chip=20 value=0xffff
+init plane cond chip=21 value=0xffff
+init plane cond chip=22 value=0xffff
+init plane cond chip=23 value=0xffff
+init plane cond chip=24 value=0xffff
+init plane cond chip=25 value=0xffff
+init plane cond chip=26 value=0xffff
+init plane cond chip=27 value=0xffff
+init plane cond chip=28 value=0xffff
+init plane cond chip=29 value=0xffff
+init plane cond chip=30 value=0xffff
+init plane cond chip=31 value=0xffff
+init plane cond chip=32 value=0xffff
+init plane cond chip=33 value=0xffff
+init plane cond chip=34 value=0xffff
+init plane cond chip=35 value=0xffff
+init plane cond chip=36 value=0xffff
+init plane cond chip=37 value=0xffff
+init plane cond chip=38 value=0xffff
+init plane cond chip=39 value=0xffff
+init plane cond chip=40 value=0xffff
+init plane cond chip=41 value=0xffff
+init plane cond chip=42 value=0xffff
+init plane cond chip=43 value=0xffff
+init plane cond chip=44 value=0xffff
+init plane cond chip=45 value=0xffff
+init plane cond chip=46 value=0xffff
+init plane cond chip=47 value=0xffff
+init plane a chip=0 value=0xaaaa
+init plane a chip=1 value=0xaaaa
+init plane a chip=2 value=0xaaaa
+init plane a chip=3 value=0xaaaa
+init plane a chip=4 value=0xaaaa
+init plane a chip=5 value=0xaaaa
+init plane a chip=6 value=0xaaaa
+init plane a chip=7 value=0xaaaa
+init plane a chip=8 value=0xaaaa
+init plane a chip=9 value=0xaaaa
+init plane a chip=10 value=0xaaaa
+init plane a chip=11 value=0xaaaa
+init plane a chip=12 value=0xaaaa
+init plane a chip=13 value=0xaaaa
+init plane a chip=14 value=0xaaaa
+init plane a chip=15 value=0xaaaa
+init plane a chip=16 value=0xaaaa
+init plane a chip=17 value=0xaaaa
+init plane a chip=18 value=0xaaaa
+init plane a chip=19 value=0xaaaa
+init plane a chip=20 value=0xaaaa
+init plane a chip=21 value=0xaaaa
+init plane a chip=22 value=0xaaaa
+init plane a chip=23 value=0xaaaa
+init plane a chip=24 value=0xaaaa
+init plane a chip=25 value=0xaaaa
+init plane a chip=26 value=0xaaaa
+init plane a chip=27 value=0xaaaa
+init plane a chip=28 value=0xaaaa
+init plane a chip=29 value=0xaaaa
+init plane a chip=30 value=0xaaaa
+init plane a chip=31 value=0xaaaa
+init plane a chip=32 value=0xaaaa
+init plane a chip=33 value=0xaaaa
+init plane a chip=34 value=0xaaaa
+init plane a chip=35 value=0xaaaa
+init plane a chip=36 value=0xaaaa
+init plane a chip=37 value=0xaaaa
+init plane a chip=38 value=0xaaaa
+init plane a chip=39 value=0xaaaa
+init plane a chip=40 value=0xaaaa
+init plane a chip=41 value=0xaaaa
+init plane a chip=42 value=0xaaaa
+init plane a chip=43 value=0xaaaa
+init plane a chip=44 value=0xaaaa
+init plane a chip=45 value=0xaaaa
+init plane a chip=46 value=0xaaaa
+init plane a chip=47 value=0xaaaa
+store addr=0 flagw=zero we-cntl=hi-lo
+init plane a chip=0 value=0xcccc
+init plane a chip=1 value=0xcccc
+init plane a chip=2 value=0xcccc
+init plane a chip=3 value=0xcccc
+init plane a chip=4 value=0xcccc
+init plane a chip=5 value=0xcccc
+init plane a chip=6 value=0xcccc
+init plane a chip=7 value=0xcccc
+init plane a chip=8 value=0xcccc
+init plane a chip=9 value=0xcccc
+init plane a chip=10 value=0xcccc
+init plane a chip=11 value=0xcccc
+init plane a chip=12 value=0xcccc
+init plane a chip=13 value=0xcccc
+init plane a chip=14 value=0xcccc
+init plane a chip=15 value=0xcccc
+init plane a chip=16 value=0xcccc
+init plane a chip=17 value=0xcccc
+init plane a chip=18 value=0xcccc
+init plane a chip=19 value=0xcccc
+init plane a chip=20 value=0xcccc
+init plane a chip=21 value=0xcccc
+init plane a chip=22 value=0xcccc
+init plane a chip=23 value=0xcccc
+init plane a chip=24 value=0xcccc
+init plane a chip=25 value=0xcccc
+init plane a chip=26 value=0xcccc
+init plane a chip=27 value=0xcccc
+init plane a chip=28 value=0xcccc
+init plane a chip=29 value=0xcccc
+init plane a chip=30 value=0xcccc
+init plane a chip=31 value=0xcccc
+init plane a chip=32 value=0xcccc
+init plane a chip=33 value=0xcccc
+init plane a chip=34 value=0xcccc
+init plane a chip=35 value=0xcccc
+init plane a chip=36 value=0xcccc
+init plane a chip=37 value=0xcccc
+init plane a chip=38 value=0xcccc
+init plane a chip=39 value=0xcccc
+init plane a chip=40 value=0xcccc
+init plane a chip=41 value=0xcccc
+init plane a chip=42 value=0xcccc
+init plane a chip=43 value=0xcccc
+init plane a chip=44 value=0xcccc
+init plane a chip=45 value=0xcccc
+init plane a chip=46 value=0xcccc
+init plane a chip=47 value=0xcccc
+store addr=1 flagw=zero we-cntl=hi-lo
+init plane a chip=0 value=0xf0f0
+init plane a chip=1 value=0xf0f0
+init plane a chip=2 value=0xf0f0
+init plane a chip=3 value=0xf0f0
+init plane a chip=4 value=0xf0f0
+init plane a chip=5 value=0xf0f0
+init plane a chip=6 value=0xf0f0
+init plane a chip=7 value=0xf0f0
+init plane a chip=8 value=0xf0f0
+init plane a chip=9 value=0xf0f0
+init plane a chip=10 value=0xf0f0
+init plane a chip=11 value=0xf0f0
+init plane a chip=12 value=0xf0f0
+init plane a chip=13 value=0xf0f0
+init plane a chip=14 value=0xf0f0
+init plane a chip=15 value=0xf0f0
+init plane a chip=16 value=0xf0f0
+init plane a chip=17 value=0xf0f0
+init plane a chip=18 value=0xf0f0
+init plane a chip=19 value=0xf0f0
+init plane a chip=20 value=0xf0f0
+init plane a chip=21 value=0xf0f0
+init plane a chip=22 value=0xf0f0
+init plane a chip=23 value=0xf0f0
+init plane a chip=24 value=0xf0f0
+init plane a chip=25 value=0xf0f0
+init plane a chip=26 value=0xf0f0
+init plane a chip=27 value=0xf0f0
+init plane a chip=28 value=0xf0f0
+init plane a chip=29 value=0xf0f0
+init plane a chip=30 value=0xf0f0
+init plane a chip=31 value=0xf0f0
+init plane a chip=32 value=0xf0f0
+init plane a chip=33 value=0xf0f0
+init plane a chip=34 value=0xf0f0
+init plane a chip=35 value=0xf0f0
+init plane a chip=36 value=0xf0f0
+init plane a chip=37 value=0xf0f0
+init plane a chip=38 value=0xf0f0
+init plane a chip=39 value=0xf0f0
+init plane a chip=40 value=0xf0f0
+init plane a chip=41 value=0xf0f0
+init plane a chip=42 value=0xf0f0
+init plane a chip=43 value=0xf0f0
+init plane a chip=44 value=0xf0f0
+init plane a chip=45 value=0xf0f0
+init plane a chip=46 value=0xf0f0
+init plane a chip=47 value=0xf0f0
+store addr=2 flagw=zero we-cntl=hi-lo
+init plane a chip=0 value=0xff00
+init plane a chip=1 value=0xff00
+init plane a chip=2 value=0xff00
+init plane a chip=3 value=0xff00
+init plane a chip=4 value=0xff00
+init plane a chip=5 value=0xff00
+init plane a chip=6 value=0xff00
+init plane a chip=7 value=0xff00
+init plane a chip=8 value=0xff00
+init plane a chip=9 value=0xff00
+init plane a chip=10 value=0xff00
+init plane a chip=11 value=0xff00
+init plane a chip=12 value=0xff00
+init plane a chip=13 value=0xff00
+init plane a chip=14 value=0xff00
+init plane a chip=15 value=0xff00
+init plane a chip=16 value=0xff00
+init plane a chip=17 value=0xff00
+init plane a chip=18 value=0xff00
+init plane a chip=19 value=0xff00
+init plane a chip=20 value=0xff00
+init plane a chip=21 value=0xff00
+init plane a chip=22 value=0xff00
+init plane a chip=23 value=0xff00
+init plane a chip=24 value=0xff00
+init plane a chip=25 value=0xff00
+init plane a chip=26 value=0xff00
+init plane a chip=27 value=0xff00
+init plane a chip=28 value=0xff00
+init plane a chip=29 value=0xff00
+init plane a chip=30 value=0xff00
+init plane a chip=31 value=0xff00
+init plane a chip=32 value=0xff00
+init plane a chip=33 value=0xff00
+init plane a chip=34 value=0xff00
+init plane a chip=35 value=0xff00
+init plane a chip=36 value=0xff00
+init plane a chip=37 value=0xff00
+init plane a chip=38 value=0xff00
+init plane a chip=39 value=0xff00
+init plane a chip=40 value=0xff00
+init plane a chip=41 value=0xff00
+init plane a chip=42 value=0xff00
+init plane a chip=43 value=0xff00
+init plane a chip=44 value=0xff00
+init plane a chip=45 value=0xff00
+init plane a chip=46 value=0xff00
+init plane a chip=47 value=0xff00
+store addr=3 flagw=zero we-cntl=hi-lo
+expect memory chip=0 row=0 data=0xaaaa
+expect memory chip=0 row=1 data=0xcccc
+expect memory chip=0 row=2 data=0xf0f0
+expect memory chip=0 row=3 data=0xff00
+expect memory chip=1 row=0 data=0x5555
+expect memory chip=1 row=1 data=0x6666
+expect memory chip=1 row=2 data=0x7878
+expect memory chip=1 row=3 data=0x7f80
+expect memory chip=2 row=0 data=0xaaaa
+expect memory chip=2 row=1 data=0x3333
+expect memory chip=2 row=2 data=0x3c3c
+expect memory chip=2 row=3 data=0x3fc0
+expect memory chip=3 row=0 data=0x5555
+expect memory chip=3 row=1 data=0x9999
+expect memory chip=3 row=2 data=0x1e1e
+expect memory chip=3 row=3 data=0x1fe0
+expect memory chip=4 row=0 data=0xaaaa
+expect memory chip=4 row=1 data=0xcccc
+expect memory chip=4 row=2 data=0x0f0f
+expect memory chip=4 row=3 data=0x0ff0
+expect memory chip=5 row=0 data=0x5555
+expect memory chip=5 row=1 data=0x6666
+expect memory chip=5 row=2 data=0x8787
+expect memory chip=5 row=3 data=0x07f8
+expect memory chip=6 row=0 data=0xaaaa
+expect memory chip=6 row=1 data=0x3333
+expect memory chip=6 row=2 data=0xc3c3
+expect memory chip=6 row=3 data=0x03fc
+expect memory chip=7 row=0 data=0x5555
+expect memory chip=7 row=1 data=0x9999
+expect memory chip=7 row=2 data=0xe1e1
+expect memory chip=7 row=3 data=0x01fe
+expect memory chip=8 row=0 data=0xaaaa
+expect memory chip=8 row=1 data=0xcccc
+expect memory chip=8 row=2 data=0xf0f0
+expect memory chip=8 row=3 data=0x00ff
+expect memory chip=9 row=0 data=0x5555
+expect memory chip=9 row=1 data=0x6666
+expect memory chip=9 row=2 data=0x7878
+expect memory chip=9 row=3 data=0x807f
+expect memory chip=10 row=0 data=0xaaaa
+expect memory chip=10 row=1 data=0x3333
+expect memory chip=10 row=2 data=0x3c3c
+expect memory chip=10 row=3 data=0xc03f
+expect memory chip=11 row=0 data=0x5555
+expect memory chip=11 row=1 data=0x9999
+expect memory chip=11 row=2 data=0x1e1e
+expect memory chip=11 row=3 data=0xe01f
+expect memory chip=12 row=0 data=0xaaaa
+expect memory chip=12 row=1 data=0xcccc
+expect memory chip=12 row=2 data=0x0f0f
+expect memory chip=12 row=3 data=0xf00f
+expect memory chip=13 row=0 data=0x5555
+expect memory chip=13 row=1 data=0x6666
+expect memory chip=13 row=2 data=0x8787
+expect memory chip=13 row=3 data=0xf807
+expect memory chip=14 row=0 data=0xaaaa
+expect memory chip=14 row=1 data=0x3333
+expect memory chip=14 row=2 data=0xc3c3
+expect memory chip=14 row=3 data=0xfc03
+expect memory chip=15 row=0 data=0x5555
+expect memory chip=15 row=1 data=0x9999
+expect memory chip=15 row=2 data=0xe1e1
+expect memory chip=15 row=3 data=0xfe01
+expect memory chip=16 row=0 data=0x5555
+expect memory chip=16 row=1 data=0x9696
+expect memory chip=16 row=2 data=0xf0f0
+expect memory chip=16 row=3 data=0xff00
+expect memory chip=17 row=0 data=0x5555
+expect memory chip=17 row=1 data=0x6969
+expect memory chip=17 row=2 data=0xf0f0
+expect memory chip=17 row=3 data=0xff00
+expect memory chip=18 row=0 data=0x5555
+expect memory chip=18 row=1 data=0x3333
+expect memory chip=18 row=2 data=0x0f0f
+expect memory chip=18 row=3 data=0x0ff0
+expect memory chip=19 row=0 data=0x5555
+expect memory chip=19 row=1 data=0x3333
+expect memory chip=19 row=2 data=0x0f0f
+expect memory chip=19 row=3 data=0xf00f
+expect memory chip=20 row=0 data=0x5555
+expect memory chip=20 row=1 data=0xcccc
+expect memory chip=20 row=2 data=0xf0f0
+expect memory chip=20 row=3 data=0xff00
+expect memory chip=21 row=0 data=0x5555
+expect memory chip=21 row=1 data=0x3333
+expect memory chip=21 row=2 data=0xf0f0
+expect memory chip=21 row=3 data=0xff00
+expect memory chip=22 row=0 data=0x5555
+expect memory chip=22 row=1 data=0x3333
+expect memory chip=22 row=2 data=0x0f0f
+expect memory chip=22 row=3 data=0xff00
+expect memory chip=23 row=0 data=0x5555
+expect memory chip=23 row=1 data=0x3333
+expect memory chip=23 row=2 data=0x0f0f
+expect memory chip=23 row=3 data=0x00ff
+expect memory chip=24 row=0 data=0x5555
+expect memory chip=24 row=1 data=0x3333
+expect memory chip=24 row=2 data=0x0f0f
+expect memory chip=24 row=3 data=0x00ff
+expect memory chip=25 row=0 data=0x5555
+expect memory chip=25 row=1 data=0x6666
+expect memory chip=25 row=2 data=0xf0f0
+expect memory chip=25 row=3 data=0xff00
+expect memory chip=26 row=0 data=0x5555
+expect memory chip=26 row=1 data=0x9999
+expect memory chip=26 row=2 data=0xf0f0
+expect memory chip=26 row=3 data=0xff00
+expect memory chip=27 row=0 data=0xaaaa
+expect memory chip=27 row=1 data=0xcccc
+expect memory chip=27 row=2 data=0x0f0f
+expect memory chip=27 row=3 data=0x0ff0
+expect memory chip=28 row=0 data=0xaaaa
+expect memory chip=28 row=1 data=0xcccc
+expect memory chip=28 row=2 data=0x0f0f
+expect memory chip=28 row=3 data=0xf00f
+expect memory chip=29 row=0 data=0xaaaa
+expect memory chip=29 row=1 data=0x3333
+expect memory chip=29 row=2 data=0xf0f0
+expect memory chip=29 row=3 data=0xff00
+expect memory chip=30 row=0 data=0xaaaa
+expect memory chip=30 row=1 data=0xcccc
+expect memory chip=30 row=2 data=0x0f0f
+expect memory chip=30 row=3 data=0xff00
+expect memory chip=31 row=0 data=0xaaaa
+expect memory chip=31 row=1 data=0xcccc
+expect memory chip=31 row=2 data=0xf0f0
+expect memory chip=31 row=3 data=0x00ff
+expect memory chip=32 row=0 data=0xaaaa
+expect memory chip=32 row=1 data=0xcccc
+expect memory chip=32 row=2 data=0xf0f0
+expect memory chip=32 row=3 data=0xff00
+expect memory chip=33 row=0 data=0x5555
+expect memory chip=33 row=1 data=0xcccc
+expect memory chip=33 row=2 data=0xf0f0
+expect memory chip=33 row=3 data=0xff00
+expect memory chip=34 row=0 data=0xaaaa
+expect memory chip=34 row=1 data=0x3333
+expect memory chip=34 row=2 data=0xf0f0
+expect memory chip=34 row=3 data=0xff00
+expect memory chip=35 row=0 data=0x5555
+expect memory chip=35 row=1 data=0x3333
+expect memory chip=35 row=2 data=0xf0f0
+expect memory chip=35 row=3 data=0xff00
+expect memory chip=36 row=0 data=0xaaaa
+expect memory chip=36 row=1 data=0xcccc
+expect memory chip=36 row=2 data=0x0f0f
+expect memory chip=36 row=3 data=0xff00
+expect memory chip=37 row=0 data=0x5555
+expect memory chip=37 row=1 data=0xcccc
+expect memory chip=37 row=2 data=0x0f0f
+expect memory chip=37 row=3 data=0xff00
+expect memory chip=38 row=0 data=0xaaaa
+expect memory chip=38 row=1 data=0x3333
+expect memory chip=38 row=2 data=0x0f0f
+expect memory chip=38 row=3 data=0xff00
+expect memory chip=39 row=0 data=0x5555
+expect memory chip=39 row=1 data=0x3333
+expect memory chip=39 row=2 data=0x0f0f
+expect memory chip=39 row=3 data=0xff00
+expect memory chip=40 row=0 data=0xaaaa
+expect memory chip=40 row=1 data=0xcccc
+expect memory chip=40 row=2 data=0xf0f0
+expect memory chip=40 row=3 data=0x00ff
+expect memory chip=41 row=0 data=0x5555
+expect memory chip=41 row=1 data=0xcccc
+expect memory chip=41 row=2 data=0xf0f0
+expect memory chip=41 row=3 data=0x00ff
+expect memory chip=42 row=0 data=0xaaaa
+expect memory chip=42 row=1 data=0x3333
+expect memory chip=42 row=2 data=0xf0f0
+expect memory chip=42 row=3 data=0x00ff
+expect memory chip=43 row=0 data=0x5555
+expect memory chip=43 row=1 data=0x3333
+expect memory chip=43 row=2 data=0xf0f0
+expect memory chip=43 row=3 data=0x00ff
+expect memory chip=44 row=0 data=0xaaaa
+expect memory chip=44 row=1 data=0xcccc
+expect memory chip=44 row=2 data=0x0f0f
+expect memory chip=44 row=3 data=0x00ff
+expect memory chip=45 row=0 data=0x5555
+expect memory chip=45 row=1 data=0xcccc
+expect memory chip=45 row=2 data=0x0f0f
+expect memory chip=45 row=3 data=0x00ff
+expect memory chip=46 row=0 data=0xaaaa
+expect memory chip=46 row=1 data=0x3333
+expect memory chip=46 row=2 data=0x0f0f
+expect memory chip=46 row=3 data=0x00ff
+expect memory chip=47 row=0 data=0x5555
+expect memory chip=47 row=1 data=0x3333
+expect memory chip=47 row=2 data=0x0f0f
+expect memory chip=47 row=3 data=0x00ff

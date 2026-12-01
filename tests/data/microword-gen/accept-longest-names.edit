@@ -1,0 +1,43 @@
+# The longest names and value lists the table allows: field, code and
+# member names of 48 bytes, a 5-bit selector, a field present under all
+# 32 of its values, a requires rule whose premise lists all 32, and a view
+# read gated by both of the longest fields. The generator must accept the
+# table and emit C that compiles, with no name or condition cut short.
+# accept
+# holds: if (w->selector_with_a_name_of_the_most_bytes_allowed_x == 0 ||
+# holds: == 30 || w->selector_with_a_name_of_the_most_bytes_allowed_x == 31) w->overlay_field_with_the_most_bytes_a_name_may_hol = (uint8_t)((raw->word[1] >> 5) & 0x1fu);
+# holds: .selector_values = 0xffffffffu,
+# holds: == 31) && !(w->dp_source == 0 ||
+# holds: .name = "OVERLAY-FIELD-WITH-THE-MOST-BYTES-A-NAME-MAY-HOL",
+# holds: #define MICROWORD_SELECTOR_WITH_A_NAME_OF_THE_MOST_BYTES_ALLOWED_X_CODE_WITH_THE_MOST_BYTES_A_CODE_NAME_MAY_HOLD_YY 31
+# holds: #define CM2_MEMBER_WITH_THE_MOST_BYTES_A_NAME_MAY_HOLD_XXXXX_SECOND_BIT_NAME_WITH_THE_MOST_BYTES_A_NAME_HOLDS 0x00000002u
+# holds: record->fields.member_with_the_most_bytes_a_name_may_hold_xxxxx = form_member_with_the_most_bytes_a_name_may_hold_xxxxx(w, dp) & 0xffffffffu;
+# holds: } microword_form_member_with_the_most_bytes_a_name_may_hold_xxxxx_in_t;
+# holds: uint32_t microword_form_member_with_the_most_bytes_a_name_may_hold_xxxxx( const microword_form_member_with_the_most_bytes_a_name_may_hold_xxxxx_in_t *in);
+# holds: if (w->overlay_field_with_the_most_bytes_a_name_may_hol != 0 || w->selector_with_a_name_of_the_most_bytes_allowed_x != 0) in.ybus = dp->ybus;
+# holds: .offset = offsetof(cm2_section_record_t, fields.member_with_the_most_bytes_a_name_may_hold_xxxxx),
+# holds: if (w->overlay_field_with_the_most_bytes_a_name_may_hol != 0 || w->selector_with_a_name_of_the_most_bytes_allowed_x != 0) reads->view |= MICROWORD_VIEW_YBUS;
+# holds: static const microword_field_id_t member_with_the_most_bytes_a_name_may_hold_xxxxx_view_0_gates[] = { MICROWORD_FIELD_OVERLAY_FIELD_WITH_THE_MOST_BYTES_A_NAME_MAY_HOL, MICROWORD_FIELD_SELECTOR_WITH_A_NAME_OF_THE_MOST_BYTES_ALLOWED_X, };
+@@ old
+field LIT-VERT 64 3 show=always
+@@ new
+field SELECTOR-WITH-A-NAME-OF-THE-MOST-BYTES-ALLOWED-X 32 5
+  kind enum
+  cite S-UWDEFS
+  code 0 CODE-WITH-THE-MOST-BYTES-A-CODE-NAME-MAY-HOLD-XX  first
+  code 31 CODE-WITH-THE-MOST-BYTES-A-CODE-NAME-MAY-HOLD-YY  last
+
+field OVERLAY-FIELD-WITH-THE-MOST-BYTES-A-NAME-MAY-HOL 37 5 when=SELECTOR-WITH-A-NAME-OF-THE-MOST-BYTES-ALLOWED-X:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
+  kind number
+  cite S-UWDEFS
+
+requires SELECTOR-WITH-A-NAME-OF-THE-MOST-BYTES-ALLOWED-X:31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0 => DP-SOURCE:0,1,2,3,4,5,6,7 cite=S-UWDEFS
+
+field LIT-VERT 64 3 show=always
+@@ end
+@@ old
+member timing clk_cntl 4 field=CLK-CNTL
+@@ new
+member cycle member_with_the_most_bytes_a_name_may_hold_xxxxx 32 formed=SELECTOR-WITH-A-NAME-OF-THE-MOST-BYTES-ALLOWED-X,OVERLAY-FIELD-WITH-THE-MOST-BYTES-A-NAME-MAY-HOL view=ybus@OVERLAY-FIELD-WITH-THE-MOST-BYTES-A-NAME-MAY-HOL+SELECTOR-WITH-A-NAME-OF-THE-MOST-BYTES-ALLOWED-X bits=BIT-NAME-WITH-THE-MOST-BYTES-A-BIT-NAME-MAY-HOLD,SECOND-BIT-NAME-WITH-THE-MOST-BYTES-A-NAME-HOLDS cite=S-UWDEFS a member whose name, sources and bit names are as long as names may be
+member timing clk_cntl 4 field=CLK-CNTL
+@@ end

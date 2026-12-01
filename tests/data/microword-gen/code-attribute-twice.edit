@@ -1,0 +1,8 @@
+# A code attribute given twice.
+# expect: code ADDR-ZERO: attribute reads given twice
+# research: code ADDR-ZERO: attribute reads given twice
+@@ old
+  code 8  ADDR-ZERO     reads=status
+@@ new
+  code 8  ADDR-ZERO     reads=status reads=status
+@@ end

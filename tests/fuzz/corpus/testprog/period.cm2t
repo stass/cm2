@@ -1,0 +1,24 @@
+cm2-array-test 1
+machine processors 32 memory-bits 1048576 chip beta
+repeat 3 period=3
+loadi addr=0xa8000 data=0x0400
+rug-r-c reg=flip0 addr=0xa8000 we-cntl=hi-lo
+nop addr=0xfffff
+repeat 1000 period=16
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop
+nop addr=0x1
+expect counter cycle=16009

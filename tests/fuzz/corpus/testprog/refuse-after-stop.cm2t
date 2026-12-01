@@ -1,0 +1,5 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta
+loada flagr=flag4
+expect stop reserved-flag
+nop

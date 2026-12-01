@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The sequencers' state, in saved-form order (docs/design-sequencer.md
+# sections 5.1 and 5.9): a core's registers, its memories, and the root
+# owner seq, which holds every core, every core's memories and the host
+# generation. The registers keep the order and the C types of section
+# 5.1, which the slot computation reads. Their hooks are in src/seq/seq.c,
+# the owning file of the private owners: the checks of the scratch
+# counter against the scratch RAM and of the host's trap request, the
+# relations between registers that no bound or unless rule states, the
+# live counts of the cores and the scratch words, and the access hooks
+# through which the private owners reach their storage.
+output src/seq/seq_state_types_gen.h src/seq/seq_state_gen.h src/seq/seq_state_gen.c src/seq/seq_state_gen.inc
+owning src/seq/seq.c
+include cm2/microcode.h
+include seq/seq_limits.h
+uses seq/seq.h
+context seq_params_t
+
+# A control-store word as cm2/microcode.h declares it: four 32-bit words.
+owner cm2_microword struct=declared
+	means A raw microword, as the control store and the loader hold it.
+reset power_up
+field word u32 count=4 role=canonical reset.power_up=0
+
+# The performance monitor's sticky mode (rev-4-uwdefs, PERF MON).
+enum seq_pm_mode prefix=SEQ_PM_
+value none		# no sticky count
+value real_time		# LS edges
+value cycles		# microcycles
+value page_faults	# slots whose word signalled NEW PAGE
+value refreshes		# refresh cycles
+
+# The monitor's one-slot count, which the previous word's PERF-MON code
+# set for this slot (rev-4-uwdefs, PERF MON): at most one, never both, so
+# no core can hold both.
+enum seq_pm_next prefix=SEQ_PM_NEXT_
+value none
+value slot		# INCREMENT COUNTER: count this slot
+value fault		# COUNT PAGE FAULTS: count its page fault
+
+# Which output half register waits for its partner (companion 2.10;
+# reading seq-ofifo-model): a load of the other half pushes the word, so
+# both never wait at once.
+enum seq_ofifo_held prefix=SEQ_OFIFO_HELD_
+value none
+value low		# ofifo_lo waits for the high half
+value high		# ofifo_hi waits for the low half
+
+# The page mode ENC-FLD-A codes 6, 7 and 8 select (companion 3.9).
+enum seq_page_mode prefix=SEQ_PAGE_MODE_
+value normal		# NEW PAGE when a row line changes
+value fault_always	# NEW PAGE on every MADDR load
+value fault_never	# never NEW PAGE
+
+# The ALU status the branch conditions read, latched from the previous
+# word's ALU on every microcode clock (companion 2.3). The shift ends are
+# defined only after a word that shifts the register file, and are 0
+# otherwise. carry_from_logic is no wire: it says that the latched carry
+# came from one of the five logic functions, whose carry rests on a
+# reading, so that a word testing it marks that reading. The relation
+# hook refuses zero and negative together, which no 32-bit F gives.
+owner seq_alu_status hooks=relations
+	means The ALU status a word latches for the next word's branch test.
+reset power_up
+field zero bool role=canonical reset.power_up=0
+	means F == 0
+field carry bool role=canonical reset.power_up=0
+	means the ALU's carry out
+field negative bool role=canonical reset.power_up=0
+	means F bit 31
+field ram0 bool unless=ram_ends_valid role=canonical reset.power_up=0
+	means RAM0: the bit shifted out down, or the fill
+field ram31 bool unless=ram_ends_valid role=canonical reset.power_up=0
+	means RAM31: the bit shifted out up, or the fill
+field ram_ends_valid bool role=canonical reset.power_up=0
+	means the last word shifted the register file
+field carry_from_logic bool role=canonical reset.power_up=0
+	means the carry is a logic function's
+
+# One sequencer's registers: everything a slot reads or writes except the
+# control store, the scratch RAM and the FIFO chips. Small and copyable.
+# The run state is not stored: it follows from UCSR0's RUN and RESET and
+# breakpoint_held (seq_core_running()). The power-up reset is a core as
+# seq_create() makes it, every register 0 but the reset word next; the
+# host reset is the reset image of design-sequencer.md 6.5 (reading
+# seq-reset-effects), which keeps every register it does not name;
+# slots_running is the stop transition's to clear.
+owner seq_core hooks=relations
+	means One sequencer's registers (design-sequencer.md 5.1).
+reset power_up
+reset host
+# 2901 ALU
+field reg u32 count=SEQ_REGISTERS role=canonical reset.power_up=0 reset.host=keep
+	means the register file
+field q u32 role=canonical reset.power_up=0 reset.host=keep
+	means the Q register
+field status owner:seq_alu_status role=canonical reset.power_up=nested reset.host=keep
+	means the latched ALU status
+# 2910 sequencer and the bank bits
+field next_address u16 role=canonical reset.power_up=0 reset.host=keep
+	means UA<15:0>: the next word
+field stack u16 count=SEQ_STACK_DEPTH role=canonical reset.power_up=0 reset.host=keep
+	means the 2910 stack
+field stack_depth u6 max=SEQ_STACK_DEPTH role=canonical reset.power_up=0 reset.host=keep
+	means the entries on the stack, 0 to 33
+field counter u16 role=canonical reset.power_up=0 reset.host=keep
+	means the 2910's register/counter R
+field bank u2 role=canonical reset.power_up=0 reset.host=keep
+	means UA<17:16>, for the host
+# datapath registers
+field sr u32 role=canonical reset.power_up=0 reset.host=keep
+	means the shift register
+field maddr_lines u20 role=canonical reset.power_up=0 reset.host=keep
+	means the twenty MADDR lines driven (design-sequencer.md 6.7)
+field bound u16 count=4 role=canonical reset.power_up=0 reset.host=keep
+	means bits 19:4 of user low, user high, scratch low and scratch high
+field dispatch u16 role=canonical reset.power_up=0 reset.host=keep
+	means the dispatch register
+field chip_select u13 role=canonical reset.power_up=0 reset.host=keep
+	means the chip-select register
+field io_select u16 role=canonical reset.power_up=0 reset.host=keep
+	means the I/O-select register
+field scratch_counter u16 role=canonical check reset.power_up=0 reset.host=keep
+	means the scratch counter, below the scratch RAM's size
+field static_fp u20 role=canonical reset.power_up=0 reset.host=keep
+	means the FP static field
+# the previous word's OP, which acts in this slot
+field pipe_op u6 role=canonical reset.power_up=0 reset.host=0
+	means the OP pipeline register, for D-bus source 12
+field time_share u3 role=canonical reset.power_up=0 reset.host=keep
+	means the time-share code (companion 2.10)
+field page_mode enum:seq_page_mode ctype=uint8_t role=canonical reset.power_up=normal reset.host=keep
+	means the page mode
+field odd bool role=canonical reset.power_up=0 reset.host=keep
+	means the odd flip-flop
+field saved_global bool role=canonical reset.power_up=0 reset.host=keep
+	means the saved global
+field global_from_sr bool role=canonical reset.power_up=0 reset.host=keep
+	means the GLOBAL-OUT source latch: the shift register, not the array
+# performance monitor
+field pm_count u40 role=canonical reset.power_up=0 reset.host=keep
+	means the monitor's 40-bit count
+field pm_mode enum:seq_pm_mode role=canonical reset.power_up=none reset.host=keep
+	means the monitor's sticky mode
+field pm_next enum:seq_pm_next role=canonical reset.power_up=none reset.host=keep
+	means the monitor's count for this slot
+# traps and errors
+field trap_enable bool role=canonical reset.power_up=0 reset.host=0
+	means traps are enabled
+field trap_vector u3 role=canonical reset.power_up=0 reset.host=0
+	means the vector decided for the next slot
+field trap_pending bool role=canonical reset.power_up=0 reset.host=0
+	means a trap is decided for the next slot
+field trap_address u18 role=canonical reset.power_up=0 reset.host=0
+	means the deciding word's 18-bit address, for a vector 0 or 3 image
+field ucsr1_latched u32 mask=SEQ_UCSR1_LATCHES role=canonical reset.power_up=0 reset.host=keep
+	means the status register 1 latches
+field saved_address u18 role=canonical reset.power_up=0 reset.host=keep
+	means the 18-bit trap image (design-sequencer.md 6.8)
+field saved_word owner:cm2_microword role=canonical reset.power_up=nested reset.host=keep
+	means the trapped word's image
+# output FIFO half registers
+field ofifo_lo u16 role=canonical reset.power_up=0 reset.host=0
+	means the output FIFO's low half register
+field ofifo_hi u16 role=canonical reset.power_up=0 reset.host=0
+	means the output FIFO's high half register
+field ofifo_held enum:seq_ofifo_held role=canonical reset.power_up=none reset.host=none
+	means which half register waits for its partner
+# a push to full output chips; all 0 while not valid
+field ofifo_pending u32 unless=ofifo_pending_valid role=canonical reset.power_up=0 reset.host=0
+	means the word a push to full output chips holds
+field ofifo_pending_valid bool role=canonical reset.power_up=0 reset.host=0
+	means a word is pending
+field ofifo_pending_parity_ok bool unless=ofifo_pending_valid role=canonical reset.power_up=0 reset.host=0
+	means the pending word's parity is good
+field ofifo_pending_quarter u2 unless=ofifo_pending_valid role=canonical reset.power_up=0 reset.host=0
+	means the pending word's quarter tag
+# input FIFO holding register
+field ififo_head u32 role=canonical reset.power_up=0 reset.host=keep
+	means the input FIFO's holding register
+field ififo_head_full bool role=canonical reset.power_up=0 reset.host=0
+	means the holding register holds a word: IFOR
+field ififo_head_parity_ok bool role=canonical reset.power_up=0 reset.host=keep
+	means the holding register's parity is good
+# host-written controls
+field ucsr0_written u32 mask=SEQ_UCSR0_WRITTEN_BITS role=canonical reset.power_up=0 reset.host=keep
+	means the UCSR0 bits a write stores and a read returns
+field host_trap u3 role=canonical check reset.power_up=0 reset.host=0
+	means the host's trap request, UCSR0 12:10: 0 for none, else 4 to 7
+field reg2 u11 ctype=uint32_t role=canonical reset.power_up=0 reset.host=keep
+	means register 2's bits 10:0; register 3 is not kept (5.3)
+field uccsa u18 role=canonical reset.power_up=0 reset.host=keep
+	means the host's 18-bit control-store address
+field uccsd_cursor u2 role=canonical reset.power_up=0 reset.host=keep
+	means the next UCCSD word, 0 to 3
+field uccsd_word owner:cm2_microword role=canonical reset.power_up=nested reset.host=keep
+	means the word UCCSD writes are assembling
+field breakpoint_held bool role=canonical reset.power_up=0 reset.host=0
+	means the core is held at a BREAKPOINT word
+field reset_word_next bool role=canonical reset.power_up=1 reset.host=1
+	means the next slot runs the reset word
+field breakpoint_released bool role=canonical reset.power_up=0 reset.host=keep
+	means the next slot runs the held word
+field slots_running u2 role=canonical reset.power_up=0 reset.host=keep
+	means the slots run since the core last ran none, up to 3
+
+# One FIFO word as it crosses the GBUS.
+owner cm2_seq_word
+	means One FIFO word: 32 data bits and whether its parity is good.
+field data u32 role=canonical
+	means the data
+field parity_ok bool role=canonical
+	means the transfer's parity check passes
+
+# An output word as the output chips hold it: the word and the quarter
+# tag latched beside it, the section, modulo 4, of the chip or board the
+# pushing core's chip select addressed. Its two bits make restore refuse a
+# tag above 3.
+owner seq_ofifo_word
+	means One output FIFO word: 32 data bits, whether its parity is good,
+	means and its quarter tag.
+field data u32 role=canonical
+	means the data
+field parity_ok bool role=canonical
+	means the transfer's parity check passes
+field quarter u2 role=canonical
+	means the quarter tag, 0 to 3
+
+# A scratch-RAM word, which has good parity at power-up.
+owner seq_scratch_word
+	means One scratch-RAM word: 32 data bits and whether its parity is good.
+reset power_up
+field data u32 role=canonical reset.power_up=0
+	means the data
+field parity_ok bool role=canonical reset.power_up=1
+	means the word's parity is good
+
+# A core's memories, private to seq.c, which hands them out for writing
+# only inside a commit batch. The control store's words go in through
+# seq_store_write(), which rebuilds their decode and marks the store
+# dirty, and a FIFO's words come out oldest first wherever its ring
+# begins, the rings being storage private to seq_fifo.c.
+owner seq_memories struct=private hooks=live
+	means A core's memories: its control store, scratch RAM and FIFO chips.
+member control_store type=seq_store_t*
+	means storage of the fields store and store_dirty, in seq_store.c
+member scratch_ram type=seq_scratch_word_t*
+	means storage of the field scratch: as many words as the parameters give
+member ififo_ring type=seq_fifo_t*
+	means storage of the fields ififo_count and ififo, in seq_fifo.c
+member ofifo_ring type=seq_ofifo_t*
+	means storage of the fields ofifo_count and ofifo, in seq_fifo.c
+member writable type=bool
+	means not state: the restore's mut hook handed the memories out, which
+	means their set hooks require
+field store owner:cm2_microword count=CM2_CONTROL_STORE_WORDS role=canonical
+	means the control store's raw words
+field store_dirty bool role=transient restore=1
+	means the store was written since its identity check, so the next slot
+	means of its core identifies it (design-sequencer.md 6.11)
+field scratch owner:seq_scratch_word count=SEQ_SCRATCH_WORDS_MAX live role=canonical
+	means the scratch RAM's words
+field ififo_count u10 max=SEQ_FIFO_DEPTH role=canonical
+	means the words in the input chips
+field ififo owner:cm2_seq_word count=SEQ_FIFO_DEPTH length=ififo_count role=canonical
+	means the input chips' words, oldest first
+field ofifo_count u10 max=SEQ_FIFO_DEPTH role=canonical
+	means the words in the output chips
+field ofifo owner:seq_ofifo_word count=SEQ_FIFO_DEPTH length=ofifo_count role=canonical
+	means the output chips' words and their tags, oldest first
+
+# The root: struct seq of seq.c. Its members beside the fields' storage
+# are not state: the batch and entry state and the failure, the stop
+# record, which seq_save() refuses to drop, the error marks, which decide
+# only whether a slot inspects a section's error lines, never a value
+# (design-sequencer.md 6.14), the skipper's loop summary, a cache an
+# observation rebuilds, the budget's charge, the parameters, and the
+# cores' observed records, which only observers read.
+owner seq struct=private hooks=live
+	means The machine's sequencers: every core's registers and memories and
+	means the host generation, which the derived epoch and the host batch
+	means keys build on.
+member cores type=seq_core_t count=CM2_ARRAY_MAX_SECTIONS
+	means storage of the field core
+member core_memories type=seq_memories_t count=CM2_ARRAY_MAX_SECTIONS
+	means storage of the field memories
+member generation type=uint64_t
+	means storage of the field host_generation
+member batch type=seq_batch_t
+	means not state: the open commit batch
+member state type=seq_entry_state_t
+	means not state: where the sequencer stands between and inside its
+	means entry points, and its first failure
+member stop type=cm2_seq_stop_t
+	means not state: the run's stop record, valid when stopped is set
+member stop_text type=char count=CM2_MICROWORD_TEXT_MAX
+	means not state: the message of the stop record, written with it
+member stopped type=bool
+	means not state: a slot or a host operation raised a stop
+member error_marks type=uint8_t count=CM2_ARRAY_MAX_SECTIONS
+	means not state: whether each section's error lines need inspecting
+member skipper type=seq_skipper_t
+	means not state: idle skipping's loop summary, which a run rebuilds
+member active type=seq_active_t
+	means not state: active skipping's log and evaluation, which a run
+	means rebuilds; allocated and charged with the sequencer
+member charged type=uint64_t
+	means not state: the bytes of host memory charged to the budget
+member params type=seq_params_t
+	means not state: the parameters the sequencers were made with
+member section_shift type=uint8_t
+	means not state: log2 of params.section_chips, for the quarter tags
+member observed type=seq_observed_t count=CM2_ARRAY_MAX_SECTIONS
+	means not state: each core's counts of the work its committed slots
+	means did, its newest macroinstructions and its store's last
+	means identification, for observers; written only at the slot commit
+	means and at the store's identification
+field core owner:seq_core count=CM2_ARRAY_MAX_SECTIONS live role=canonical
+	means each core's registers
+field memories owner:seq_memories count=CM2_ARRAY_MAX_SECTIONS live role=canonical
+	means each core's memories, after every core's registers
+field host_generation u64 role=canonical
+	means the host generation, advanced by each host operation and R0 commit

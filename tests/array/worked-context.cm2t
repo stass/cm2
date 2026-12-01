@@ -1,0 +1,35 @@
+cm2-array-test 1
+# The context example of design-array 6.16 and the conditional forms:
+# a in row 0, b in row 1, a third address in row 2; the context flag
+# (flag 1) is set in processors 0-7 of chip 0. A conditional STORE writes
+# the sum where COND is set and the C latch elsewhere, and writes flag 0
+# only where COND is set, so a processor whose context flag is clear
+# changes neither its destination nor its flag. In the two-address form
+# C holds a's word, which the LOADA read at the STORE's address; in the
+# three-address form a RUG-W-A to the sink at the destination loads C
+# from it first.
+# sum = a ^ b ^ carry = 0x6666, carry out = majority = 0x1818.
+machine processors 32 memory-bits 64 chip beta
+cite CMIS pp. 8, 14, 17-18; BETA pp. 8, 11; HA88 p. 15; cm2-manual 4.2; design-array 6.16
+init memory chip=0 row=0 data=0x3c3c
+init memory chip=0 row=1 data=0x5a5a
+init memory chip=0 row=2 data=0xffff
+init plane flag1 chip=0 value=0x00ff
+init plane flag0 chip=0 value=0x0000
+# Two-address: a <- a + b where the context flag is set.
+loadb addr=1 cond=context alus=0x96
+loada addr=0 flagr=carry aluc=0xe8
+store addr=0 flagw=carry we-cntl=hi-lo
+expect memory chip=0 row=0 data=0x3c66
+expect plane flag0 chip=0 value=0x0018
+expect memory chip=1 row=0 data=0x0000
+# Three-address: row 2 <- a + b where the context flag is set.
+init memory chip=0 row=0 data=0x3c3c
+init plane flag0 chip=0 value=0x0000
+loadb addr=1 cond=context alus=0x96
+loada addr=0 flagr=carry aluc=0xe8
+rug-w-a reg=sink addr=2
+store addr=2 flagw=carry we-cntl=hi-lo
+expect memory chip=0 row=2 data=0xff66
+expect memory chip=0 row=0 data=0x3c3c
+expect plane flag0 chip=0 value=0x0018

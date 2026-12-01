@@ -1,0 +1,602 @@
+<p class="lede">This chapter answers three questions. What was the Connection
+Machine CM-2? Why did its designers build it from tens of thousands of very
+simple parts instead of a few powerful ones? And how does an ordinary
+program get its work done on it? Everything later in the book fills in
+details of the picture drawn here.</p>
+
+<h2 id="one-at-a-time">One item at a time</h2>
+
+<p>A computer has two main parts. Its
+<dfn data-term="memory" data-gloss="The part of a computer that holds data and programs while they are in use. Each location has a number, its address.">memory</dfn>
+holds data and programs while they are in use; every location in it has a
+number, called its address. Its
+<dfn data-term="processor" data-gloss="The part of a computer that does the work, one small step after another.">processor</dfn>
+does the work. It follows
+<dfn data-term="instruction" data-gloss="One small step a processor can take, such as adding two numbers or copying a value from one place to another.">instructions</dfn>,
+small steps such as &ldquo;add these two numbers&rdquo; or &ldquo;copy this
+value over there&rdquo;. A program is a list of instructions.</p>
+
+<p>Inside the memory everything is stored as
+<dfn data-term="bit" data-gloss="The smallest unit of information, a single digit that is either 0 or 1. Numbers, letters and instructions are all stored as rows of bits.">bits</dfn>.
+A bit is a single digit that can only be 0 or 1. Numbers, letters, colours
+and the instructions themselves are all written as rows of bits; the next
+chapter shows how a number is written that way.</p>
+
+<p>Most computers of the 1980s, like most computers you have used, worked
+through their data one item at a time. To process an item, the processor
+reads it from memory, works on it, writes the result back, and moves on to
+the next item <ref>TS90 p. 12</ref>. A machine built this way is a
+<dfn data-term="serial-computer" data-gloss="A computer that processes its data one item after another with a single processor, the usual design of the 1980s and of most computers since.">serial computer</dfn>.
+If a picture has a million dots and you want to make every dot a little
+brighter, a serial computer does the same small job a million times in a
+row.</p>
+
+<p>Many of the largest problems of the time had exactly this shape, the same
+operation applied to a huge number of items: every dot of an image, every
+particle in a physics simulation, every document in a large collection.
+Thinking Machines described the CM-2 in a Technical Summary, first in April
+1987 and again, revised, in November 1990 <ref>TS87 p. 2; TS90 p. 2</ref>;
+this book calls them the 1987 and the 1990 Technical Summary. The 1990
+edition gives two such examples: a grid of points in a scientific
+simulation, whose values must constantly be combined with their
+neighbours', and a collection of documents, each of which can be searched
+without looking at any other <ref>TS90 p. 15</ref>.</p>
+
+<h2 id="many-workers">Many workers, one instruction</h2>
+
+<p>Picture a large hall with 65,536 clerks at 65,536 desks. Each clerk has a
+card with a number on it. At the front stands a supervisor who reads out one
+instruction at a time: &ldquo;add ten to the number on your card&rdquo;.
+Every clerk does it at the same moment, each on his or her own card. Then
+the supervisor reads out the next instruction. The clerks never decide for
+themselves what to do next; they only listen and do. (The picture is not
+exact. A real processor is far simpler than a clerk, and the processors
+can also pass numbers to one another, as a later section of this chapter
+explains.)</p>
+
+<p>That is the Connection Machine. Instead of one fast processor visiting
+each item, it gives each item its own small processor with its own small
+memory, and tells all of them to perform the same operation at the same
+moment <ref>TS90 pp. 11-12</ref>. Thinking Machines called this style
+<dfn data-term="data-parallel" data-gloss="A style of computing that gives every data item its own processor and applies the same operation to all of them at once.">data parallel</dfn>
+computing: one processor per data element <ref>TS90 p. 11</ref>. Computer
+scientists call a machine in which one stream of instructions drives many
+processors, each working on different data,
+<dfn data-term="simd" data-gloss="Single instruction, multiple data: a machine in which one stream of instructions drives many processors, each working on its own data.">SIMD</dfn>,
+short for &ldquo;single instruction, multiple data&rdquo;.</p>
+
+<figure data-fig="serial-vs-parallel" data-svg="serial-vs-parallel.svg"
+ data-alt="Left: one processor walks along a row of data items, visiting them one after another. Right: a controller broadcasts one instruction to a row of processors, each next to its own data item.">
+<figcaption>A serial computer visits its data items one after another
+(left). A data parallel machine gives every item its own processor, and a
+single controller tells all of them what to do (right).</figcaption>
+</figure>
+
+<p>The supervisor in the hall is a controller called the
+<dfn data-term="sequencer" data-gloss="The CM-2's controller. It receives commands, works out the small steps each command needs, and broadcasts each step to all the processors it controls.">sequencer</dfn>.
+It does not compute on the data. It receives commands, works out the small
+steps each command needs, and broadcasts each step to all the processors at
+the same moment <ref>TS90 p. 89; TS87 p. 11</ref>. The processors and their
+memories, taken together, make up the
+<dfn data-term="processor-array" data-gloss="All of the CM-2's small processors together with their memories: the part of the machine that holds and works on the data.">processor array</dfn>.
+A design paper by three of the machine's engineers draws the arrangement
+with an &ldquo;instruction engine&rdquo;, roughly the sequencer, above a row of
+processors that share a communications network
+(<a data-fig="ha88-fig1"></a>) <ref>HA88 pp. 2-3</ref>.</p>
+
+<figure data-fig="ha88-fig1" data-crop="HA88" data-page="3"
+ data-box="0.20 0.13 0.82 0.45"
+ data-alt="Block diagram: a box labelled Instruction Engine at the top, connected by a line to a row of boxes labelled P, data processors with memory, which sit on a long rounded box labelled Communications Network.">
+<figcaption>The CM-2 as its designers drew it in 1988: one instruction
+engine (the sequencer), many data processors, each with its own memory, and
+a network that connects them <ref>HA88 p. 3</ref>.</figcaption>
+</figure>
+
+<p>Because every processor obeys the same instruction stream, no processor
+can jump to a different part of the program. A data parallel machine still
+needs a way to say &ldquo;only the processors whose number is positive should
+do this&rdquo;. The CM-2's answer is simple and is explained in
+<a data-chapter="one-bit-processor"></a>: a processor can sit out an
+instruction, going through the motions without keeping the result.</p>
+
+<h2 id="one-bit-at-a-time">Why one bit at a time</h2>
+
+<p>An ordinary processor works on a fixed group of bits at once, called a
+<dfn data-term="word" data-gloss="The fixed group of bits an ordinary processor handles in one step; 32 bits in many processors of the 1980s.">word</dfn>.
+Microprocessors of the 1980s had words of 8, 16 and then 32 bits
+<ref>HA88 p. 1</ref>. A CM-2 processor has a word of a single bit. To add
+two 32-bit numbers it works through 32 rounds, one for each bit position,
+carrying from one round to the next, as you would when adding long numbers
+on paper <ref>TS90 p. 91</ref>. A processor that works through a number one
+bit per step is called
+<dfn data-term="bit-serial" data-gloss="Working through a number one bit per step instead of handling all its bits at once.">bit-serial</dfn>.</p>
+
+<p>This sounds slow, and for one processor it is: a 32-bit addition takes
+about 26
+<dfn data-term="microsecond" data-gloss="A millionth of a second.">microseconds</dfn>
+(millionths of a second). But when 65,536 processors
+each do one at the same time, the machine performs about 2.5 billion 32-bit
+additions per second <ref>TS87 p. 17</ref>. Other passages, the 1990
+Technical Summary among them, give the addition 21 microseconds, the time
+the 1987 summary's list of operations gives for simply copying a number;
+<a data-chapter="one-bit-processor"></a> looks at the two figures.</p>
+
+<p>The designers explained the choice in terms of memory. A memory can
+deliver only so many bits per second, however the machine is organised.
+The question, as they put it, is how to divide that flow of bits among
+processors <ref>HA88 p. 4</ref>. Think of water from a reservoir: the same
+amount can go through a few wide pipes or through many thin ones. The CM-2
+chose the thinnest pipe there is, one bit wide, and as many of them as it
+could build. The designers listed what that buys <ref>HA88 pp. 5-7</ref>:</p>
+
+<ul>
+<li><strong>Tiny, simple processors.</strong> A processor that handles one
+bit at a time needs no circuitry to pass
+<a data-term="carry" data-forward>carries</a> along a word and almost
+no circuitry to decode instructions. Sixteen of them fit on one chip.</li>
+<li><strong>No wasted memory.</strong> A number can have any length. A
+5-bit value takes exactly 5 bits of memory and 5 steps; nothing is padded
+out to 32 bits.</li>
+<li><strong>Cheap logic.</strong> Every logical operation on bits (and, or,
+exclusive or, which gives 1 when exactly one of two bits is 1, and the
+rest) costs the same, so yes-or-no values and short tags are natural.</li>
+</ul>
+
+<p>The price is paid on operations where every bit of the answer depends on
+every bit of the inputs. Multiplication is one; so is the shifting and
+lining-up of digits that arithmetic on fractions needs. A one-bit processor
+must do these as long series of small steps <ref>HA88 p. 7</ref>.</p>
+
+<h2 id="hard-arithmetic">Help for the hard arithmetic</h2>
+
+<p>So the CM-2 adds a second kind of processor. For every 32 one-bit
+processors there can be a
+<dfn data-term="fpu" data-gloss="Floating-point unit: a conventional arithmetic chip that works on numbers with fractions, in 32-bit or 64-bit formats. A CM-2 can have one for every 32 one-bit processors.">floating-point unit</dfn>
+(FPU): a conventional arithmetic chip that handles numbers with fractions,
+and very large and very small numbers, in 32-bit or 64-bit formats
+<ref>HA88 pp. 1-2; TS90 p. 93</ref>. A full machine therefore has 65,536
+one-bit processors and 2,048 floating-point units <ref>HA88 p. 1</ref>. The
+two kinds of processor see the same memory in different ways, and a special
+interface chip turns data &ldquo;sideways&rdquo; between them, as
+<a data-chapter="sprint"></a> explains. For the machine as a whole, the
+1990 Technical Summary quotes a peak speed of more than ten billion
+arithmetic operations on fractional numbers per second
+<ref>TS90 p. 8</ref>.</p>
+
+<h2 id="talking">Talking to each other</h2>
+
+<p>Processors that only ever work on their own data would be of limited use.
+A simulation needs each point to see its neighbours; a sort needs values to
+move to new places. The 1987 Technical Summary names two ways for processors
+to exchange data <ref>TS87 pp. 9-11</ref>:</p>
+
+<ul>
+<li>The
+<dfn data-term="router" data-gloss="The CM-2's general communication network. It lets every processor send a message to any other processor, all at the same time, finding a path through the wires between chips.">router</dfn>
+lets any processor send a message to any other processor, all of them at
+the same time. Each message finds its own way through the wires between
+chips. Seen another way, the router turns the many small memories into one
+large memory that every processor can reach: a processor can fetch a value
+from, or store one into, the memory of any other <ref>TS87 pp. 9, 11</ref>.</li>
+<li>The
+<dfn data-term="news-grid" data-gloss="Communication between neighbours when the processors are arranged as a grid: each can pass data to the processor to its north, east, west or south. Faster than the router because no addresses are needed.">NEWS grid</dfn>
+treats the processors as points on a grid. Each can pass data to its
+neighbour to the north, east, west or south, hence the name
+<ref>TS90 pp. 96-97</ref>. Because no destination address has to be worked
+out, this is faster than the router <ref>TS87 p. 11</ref>. The grid can be two-dimensional, like a chessboard,
+or have three, four or more dimensions <ref>TS87 p. 11</ref>.</li>
+</ul>
+
+<p>Both use the same set of wires, laid out in a pattern called a
+<span data-forward>hypercube</span>, which <a data-chapter="hypercube"></a>
+builds up from scratch <ref>TS90 p. 96</ref>. The 1990 Technical Summary
+counts a third way, which it calls scanning <ref>TS90 p. 89</ref>:
+operations that combine values across many processors, such as a running
+total that leaves in each processor the sum of the values before it.
+Related operations combine one value from every processor into a single
+answer, such as a total or the largest value, and hand it to the ordinary
+computer the user works at, described later in this chapter
+<ref>TS90 pp. 97-98</ref>. <a data-chapter="scans"></a> describes
+both.</p>
+
+<h2 id="more-than-you-have">More processors than you have</h2>
+
+<p>Real problems rarely have exactly 65,536 items. A grid for a weather model
+might have four million points (4M, that is 4,194,304). The CM-2 handles this with
+<dfn data-term="virtual-processor" data-gloss="A processor as the program sees it. Each real processor can play the part of several, dividing its memory among them and carrying out each instruction once for each.">virtual processors</dfn>.
+A program asks for as many processors as it has data items. Each real
+processor then plays the part of several, dividing its memory among them
+and carrying out each instruction once for each of them <ref>TS90 pp. 12-13</ref>.
+The same program runs unchanged on a larger or smaller machine; a larger one
+just finishes sooner <ref>TS90 p. 13</ref>. The number of virtual processors
+each real processor plays is the
+<dfn data-term="vp-ratio" data-gloss="How many virtual processors each real processor plays; for example 64 when a program asks for 4M (4,194,304) processors on a 65,536-processor machine.">VP ratio</dfn>
+(VP for virtual processor): a program that asks for 4M processors on a
+65,536-processor machine runs at a VP ratio of 64.</p>
+
+<h2 id="family">A family of machines</h2>
+
+<p>The CM-2 was the second Connection Machine. The documents this book draws
+on mention the first, the
+<dfn data-term="cm-1" data-gloss="The first Connection Machine, which preceded the CM-2. Its processors talked over a fixed two-dimensional grid and a router that the 1989 router paper describes.">CM-1</dfn>,
+mostly to say how the CM-2 differs from it. In the CM-1, neighbour
+communication used a fixed two-dimensional grid; the CM-2's grid can have
+any number of dimensions <ref>TS87 p. 11</ref>. A 1989 paper on the message router
+describes the CM-1's router in detail and lists what changed for the CM-2
+<ref>RTR89 p. 17</ref>.</p>
+
+<p>The chip that holds the CM-2's processors has its own history, recorded in
+its specification. It is
+version &ldquo;Beta&rdquo;, and its change log lists what changed from an
+earlier version &ldquo;Alpha&rdquo;: the separate grid pins were removed,
+a way of detecting and repairing damaged memory bits was added, two new kinds of step were added, and the chip
+gained a mode that keeps it partly compatible with Alpha chips
+<ref>BETA p. 2</ref>.</p>
+
+<p class="unknown">Which machines used the Alpha chip is not known. The CM-1
+is a candidate, since it had a fixed grid and the newer chip dropped the
+grid pins. But version Beta has a mode for partial compatibility with
+Alpha chips, and the program that checks a CM-2's hardware in the 1992
+system software can still report a machine built of Alpha chips
+<ref>BETA p. 2; ARC611 etc.sun4/cmverify, strings</ref>, so early CM-2s
+may have used it too.</p>
+
+<p>The documents also describe two variants of the CM-2. The
+<dfn data-term="cm-2a" data-gloss="A smaller version of the CM-2 with 4,096 or 8,192 processors.">CM-2a</dfn>
+is a smaller machine with 4,096 or 8,192 processors, written 4K and 8K
+<ref>TS90 p. 12</ref>: &ldquo;K&rdquo; means 1,024 here, so 64K is 65,536.
+The
+<dfn data-term="cm-200" data-gloss="A later, faster version of the CM-2 that runs the same system software, with a faster clock (8 or 10 million beats a second instead of 7) and its own build of the controller's program.">CM-200</dfn>
+is a later, faster machine that runs the same system software. The 1992
+release notes give its clock setting as 8 or 10 million beats per second,
+against 7 million for a CM-2 <ref>RN611 p. 12</ref>. That system software
+includes a separate build of the sequencer's program for each kind of
+machine <ref>ARC611 microcode-cm2/, microcode-cm200/</ref>, and its release
+notes describe a fix to that program for CM-200 timing
+<ref>RN611 p. 17</ref>. The two kinds of sequencer are not quite the same:
+when it starts a machine, the system software tests the sequencer for a
+later change to its design, and takes a sequencer that has it for a
+CM-200's <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>The machines were built by Thinking Machines Corporation of Cambridge,
+Massachusetts, whose name appears in the copyright notice of the
+specification of the chip that holds the processors <ref>BETA p. 2</ref>.
+That document is dated July 1985. The copy cited in this book is a
+printout made on 19 January 1987; another printout of the same revision,
+made on 23 February 1987, also survives. The change log in both records
+corrections from October 1985 to March 1986
+<ref>BETA pp. 2-3; BETA-FEB p. 3</ref>. The specification is signed with
+four first names, &ldquo;brewster, danny, george and guy&rdquo;
+<ref>BETA p. 2</ref>.</p>
+
+<p class="inference">They are probably Brewster Kahle, Danny Hillis, George
+Robertson and Guy Steele: the archive copy of the specification is filed
+under Kahle's name, and the 1988 report thanks Hillis, Robertson and Steele
+among the people who contributed ideas and effort to the design
+<ref>HA88 p. 18</ref>.</p>
+
+<p>Other names appear on the papers this book relies on:
+David Douglas, Brewster Kahle and Alex Vasilevsky on the 1988 description
+of the processors <ref>HA88 p. 1</ref>; Kahle, Bradley Kuszmaul and Hillis
+on the router paper <ref>RTR89 p. 1</ref>; Mark Bromley, Steven Heller, Tim
+McNerney and Guy Steele on a 1991 compiler paper <ref>TGF p. 1</ref>; and
+Bob Lordi on the manual for programs that run inside the sequencer
+<ref>IMP p. 1</ref>. Where the 1988 paper describes the one-bit
+processor, it cites Danny Hillis's 1985 book, <em>The Connection
+Machine</em> <ref>HA88 pp. 8, 19</ref>.</p>
+
+<p class="unknown">When the company was founded, when the CM-1 shipped, and
+how many machines of each kind were built: the documents this book is
+based on do not say, and the book does not guess.</p>
+
+<h2 id="outside">The machine from the outside</h2>
+
+<p>A CM-2 with 65,536 processors is a cube about 1.5 metres on a side,
+built from eight smaller cubes <ref>TR88 p. 7</ref>;
+<a data-fig="cm2-photo"></a> shows one. (The 1989 router paper, which
+describes the CM-1, gives about two metres <ref>RTR89 p. 1</ref>.) On its
+front and back are red lights, one for every 16 processors, 4,096 in
+all <ref>TR88 p. 7; TS87 p. 17; TS90 p. 85</ref>. A program can switch
+them on and off <ref>TS87 p. 17; TS90 p. 85</ref>. When it leaves them
+alone, the system software normally uses them whenever the machine is
+idle to show the processors&rsquo; memory, one bit position at a time,
+stepping through the memory
+<ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional paris/hardware/common/f6101/blinking.lisp</ref>.
+At each step a light is on when none of its 16 processors holds a 1 at
+that position, and off when any of them does
+<ref>PARIS60 p. 307; ARC61 tape 2, cm-optional paris/hardware/random/f6102/hodgepodge-uc.lisp</ref>
+(<a data-manual="11.4"></a>). Beside the machine in the photograph
+stands a
+<dfn data-term="datavault" data-gloss="Thinking Machines' disk store for the Connection Machine: 30 gigabytes on 42 disk drives working together, or 60 gigabytes on 84.">DataVault</dfn>,
+Thinking Machines' disk store, which holds 30 gigabytes on 42 disk drives
+working together, or 60 gigabytes on 84 <ref>TS90 pp. 105-106</ref>.</p>
+
+<p>The cabinet is black <ref>THIEL94 p. 15</ref>. Photographs show its
+eight smaller cubes standing a little apart, with a band of fins set back
+between the two levels and a low base set back beneath them. Each face
+of a smaller cube is a door that slides aside, and the door&rsquo;s face is a
+dark window that light passes through
+<ref>THIELPH; SGIPH IHBKZJy; HUDSONPH 33337090920, 33565162382</ref>.
+The window runs from edge to edge, with only a thin rim
+around it, a millimetre or so wide, as the person who leads this project
+describes it <ref>CM2ACC</ref>.
+The window&rsquo;s face is satin, like frosted glass: it shows the room
+and its lamps only as soft glows <ref>ICMPH; MIMMSPH; CM1PH 2711; CM1OBS</ref>.
+What it is made of is not known: a museum&rsquo;s record calls it
+plexiglass <ref>MOMA</ref>, and no other source names a material.
+A light that is off cannot be seen through it. A light that is on shows
+as a soft red spot around a small bright centre, and the spots of
+neighbouring lights run together
+<ref>THIELPH; MIMMSPH; ICMPH; THIELBW</ref>
+(<a data-manual="11.4"></a>).</p>
+
+<p>In the gap between the two front columns, the upper level holds a
+small panel headed &ldquo;Status&rdquo;, with four square keys above four
+switches, each key and each switch marked with one of the Greek
+letters &#945;, &#946;, &#947; and &#948;, and near the level&rsquo;s
+foot an emergency stop button <ref>CM1PH 2705, 2708, 2710</ref>. These close-ups are of a CM-1, the
+machine before the CM-2, photographed at the Computer History Museum by
+the person who leads this project, called the project owner below; a
+photograph of a CM-2 shows the same keys and
+switches and the stop button in the same places <ref>ICMPH;
+THIELBW</ref>, but its heading and letters are too small to read there,
+so that the CM-2 has them too is an inference
+(<a data-manual="11.4"></a>).</p>
+
+<p>On the CM-1, above each switch sits a small red lamp. Each switch
+turns on a quarter of the machine, the part that one sequencer drives,
+and its lamp shows that quarter switched on, as the project owner
+describes it after seeing that machine <ref>CM1PH 2706; CM1ACC</ref>.
+In Thinking Machines&rsquo; own photograph of a CM-2, eight places for a
+small red point sit on the panel in four rows of two, seven of them lit
+and the top left one dark <ref>THIELPH</ref>.</p>
+
+<p class="inference">By their places, the four lower points are the
+switches&rsquo; lamps, all lit, so the CM-2 has them too, and the four
+upper ones lie on the keys.
+Each key may have a lamp behind it that lights while its sequencer is
+running, as the project owner suggests: that would explain why the keys
+of the unpowered CM-1 show no lamp, the lamp being hidden behind the key
+while dark, and why the photographed machine shows three keys lit, three
+of its four sequencers busy <ref>CM1ACC; CM1PH 2705; THIELPH</ref>
+(<a data-manual="11.4"></a>).</p>
+
+<p class="unknown">Which sequencer each of the four letters names, and
+what the switches do besides turning their quarter on, no document found
+so far says.</p>
+
+<figure data-fig="cm2-photo" data-crop="TS90" data-page="8"
+ data-box="0.16 0.14 0.85 0.56"
+ data-alt="Photograph: a large dark cube made of two stacked halves, its faces covered with small lights, next to a lower curved cabinet, the DataVault.">
+<figcaption>A Connection Machine CM-2 with a DataVault disk store beside it,
+from the frontispiece of the 1990 Technical Summary <ref>TS90 p. 8</ref>.</figcaption>
+</figure>
+
+<p>Nobody sits at the cube itself. People work on an ordinary computer
+connected to it, called the
+<dfn data-term="front-end" data-gloss="The ordinary computer, such as a Sun workstation or a VAX, on which users work and their programs run; it sends parallel work to the CM-2.">front end</dfn>.
+The user's program runs there, with all its ordinary steps, its loops and
+its decisions; only the work on the large data sets is sent to the CM-2
+<ref>TS90 p. 12</ref>. The front ends were Sun-4 workstations running
+SunOS, Digital VAX computers running ULTRIX, and, in the earliest
+configurations, Symbolics 3600 Lisp machines <ref>TS90 p. 21; TS87 p. 28</ref>.
+To the user, the CM-2 is an extension of a familiar computer: the same
+editors, compilers and files, plus a very large calculating engine
+<ref>TS87 pp. 7, 28</ref>.</p>
+
+<p>Here are the parts in the order a command passes through them;
+<a data-fig="system-overview"></a>, after the list, shows them together.</p>
+
+<ul>
+<li>The
+<dfn data-term="febi" data-gloss="Front-End Bus Interface: the board inside a front-end computer that connects it to the CM-2. Programs reach it by reading and writing a few special memory addresses.">FEBI</dfn>,
+or Front-End Bus Interface, is a board in the front end that lets it
+communicate with the CM-2 <ref>TS87 pp. 28, 30</ref>. The board appears in the
+running program as a handful of special memory addresses, so sending the
+CM-2 a word is as simple as storing a number at one of those addresses; no
+call into the operating system is needed <ref>OS88 pp. 5-6</ref>.</li>
+<li>The
+<dfn data-term="nexus" data-gloss="The switch inside the CM-2 that connects up to four front-end computers to up to four sequencers, in any allowed combination.">Nexus</dfn>
+is a switch inside the CM-2 that connects up to four front ends to up to
+four sequencers, in any allowed combination. It can be set up again in
+seconds, and once set up it passes data without getting in the way
+<ref>TS87 p. 12</ref>.</li>
+<li>Each sequencer controls one
+<dfn data-term="sequencer-section" data-gloss="One sequencer together with the 8K or 16K processors it drives, with their own router and grid. A full machine has up to four.">sequencer section</dfn>:
+8K or 16K processors with their own router and grid. A 64K machine has four
+sections of 16K <ref>TS87 pp. 11-12</ref>. Sections can also be joined
+into one larger section, whose sequencers, routers and grids then each act
+as one <ref>TS87 p. 12</ref>.</li>
+<li>A user is given a
+<dfn data-term="partition" data-gloss="The part of the machine one user is given: a single sequencer section, or several joined together.">partition</dfn>:
+one section, or several joined together. On a 64K machine with four
+sequencers the choices are 16K, 32K or the whole 64K
+<ref>TS87 p. 30; TS90 p. 23</ref>. So one CM-2 can run four partitions at
+once, or one on the whole machine, and a partition can be shared among
+several users in turn <ref>TS90 p. 23</ref>.</li>
+<li>The
+<dfn data-term="io" data-gloss="Input and output: moving data between the machine and the outside world, such as disks, networks and displays.">I/O</dfn>
+(input and output) system moves data between the processors' memories and
+the outside world, directly and in parallel. The front end starts each
+transfer, but the data does not pass through the sequencers
+<ref>TS87 p. 12; TS90 p. 100</ref>. Its main devices are
+the <a data-term="datavault">DataVault</a> disk stores and the
+<dfn data-term="framebuffer" data-gloss="A display board for the CM-2 that holds a picture of 2,048 by 1,024 dots and drives a colour monitor, fed directly by the processors.">framebuffer</dfn>,
+a display board that holds a colour picture of 2,048 by 1,024 dots and is
+fed directly by the processors <ref>TS90 pp. 115-116</ref>.</li>
+</ul>
+
+<figure data-fig="system-overview" data-svg="system-overview.svg"
+ data-alt="Diagram: up to four front-end computers on the right, each with an interface board, connect through the Nexus switch to up to four sequencers. Each sequencer drives its own block of processors with memory. Below, the I/O system connects the processors to DataVault disk stores and a graphics display.">
+<figcaption>The parts of a CM-2 system. Front-end computers reach the
+sequencers through their FEBI boards and the Nexus; each sequencer drives
+its own section of the processor array; the I/O system moves data between
+the processors and disks or a display.</figcaption>
+</figure>
+
+<p>Thinking Machines' own drawing of the same organisation, from the 1987
+Technical Summary, is <a data-fig="ts87-organization"></a>. At that date
+the front ends it shows are VAX and Symbolics machines; the Sun
+workstations appear in the 1990 edition <ref>TS87 p. 10; TS90 p. 21</ref>.</p>
+
+<figure data-fig="ts87-organization" data-crop="TS87" data-page="10"
+ data-box="0.13 0.15 0.81 0.87"
+ data-alt="Block diagram: the Nexus at the top connects to four front ends on the right, each a DEC VAX or Symbolics with a bus interface on a network, and to four sequencers numbered 0 to 3, each inside a block of Connection Machine processors. Below, the Connection Machine I/O System connects to three DataVaults and a graphic display.">
+<figcaption>The organisation of a CM-2 system as drawn in the 1987
+Technical Summary: four front ends, the Nexus, four sequencers each with
+its block of processors, and the I/O system with DataVaults and a graphic
+display <ref>TS87 p. 10</ref>.</figcaption>
+</figure>
+
+<h2 id="reaching">How a program reaches the processors</h2>
+
+<p>CM-2 programs were written in data parallel versions of three familiar
+languages, Fortran, C and Lisp <ref>TS90 p. 31</ref>, described in
+<a data-chapter="languages"></a>. Beneath all three lies a library of
+operations called
+<dfn data-term="paris" data-gloss="PARallel Instruction Set: the CM-2's lowest-level public programming interface, a library of operations on data in all processors (add, compare, send, and so on) callable from C, Fortran and Lisp.">Paris</dfn>,
+for &ldquo;parallel instruction set&rdquo;. Paris is the lowest level at
+which a front-end program normally tells the CM-2 what to do; it has
+operations such as &ldquo;add this number to that one in every
+processor&rdquo;, &ldquo;send this value to the processor whose address is
+here&rdquo; or &ldquo;find the largest value anywhere&rdquo;
+<ref>TS87 p. 13; TS90 pp. 79, 97</ref>.</p>
+
+<p>Follow one such operation down (<a data-fig="instruction-journey"></a>).</p>
+
+<ol>
+<li>The program calls the Paris operation, which is an ordinary function in
+a library on the front end <ref>TS90 p. 79</ref>.</li>
+<li>The library turns the call into a few 32-bit command words: which
+routine the sequencer should run, followed by its arguments, such as where
+in memory the numbers are. It writes them, one by one, to the FEBI
+<ref>IMP pp. 5-6; OS88 p. 4</ref>.</li>
+<li>The words pass through the Nexus into a waiting line, a queue, inside
+the sequencer, which takes them in the order they arrived
+<ref>OS88 pp. 3-4; IMP p. 6</ref>.</li>
+<li>The sequencer performs each command by running a routine of its own
+program, the
+<dfn data-term="microcode" data-gloss="The program that runs inside the sequencer. Each routine performs one kind of command from the front end by producing the stream of small steps the processors need.">microcode</dfn>.
+The microcode is loaded into the sequencer's own memory when the sequencer
+is started up from scratch, and it is what knows how to turn &ldquo;add
+these numbers&rdquo; into the long series of small steps the processors
+need
+<ref>TS87 p. 30; TS90 pp. 89-90</ref>.</li>
+<li>Each of those small steps goes out as a
+<dfn data-term="nanoinstruction" data-gloss="The very small instruction the sequencer broadcasts to all the processors on each step, such as &quot;read one bit from this memory address&quot;.">nanoinstruction</dfn>:
+a very simple instruction, such as &ldquo;read one bit from this memory
+address&rdquo;, broadcast to every processor in the section at the same
+moment. The processors perform one nanoinstruction at each of their
+steps <ref>TS90 pp. 89-90, 93</ref>.</li>
+<li>Answers travel the other way: the sequencer puts them in an output
+queue, and the front end reads them through the FEBI
+<ref>IMP p. 6; OS88 p. 4</ref>.</li>
+</ol>
+
+<figure data-fig="instruction-journey" data-svg="instruction-journey.svg"
+ data-alt="Diagram in five rows from top to bottom: a line of a user program on the front end; a Paris library call; command words passing through the FEBI and the Nexus into a queue in the sequencer; a microcode routine in the sequencer that loops over the 32 bits, reading a bit of B and a bit of A and writing the result back to A; nanoinstructions broadcast to a row of processors, each with its own memory. Answers return upward through an output queue and the FEBI.">
+<figcaption>How one line of a program reaches the processors. The program
+calls Paris on the front end; Paris sends command words through the FEBI
+and the Nexus; the sequencer's microcode turns each command into a stream
+of nanoinstructions, broadcast to every processor. The program line and
+the routine are made-up sketches, not real code.</figcaption>
+</figure>
+
+<p>So there are four levels of instruction, each carried out by the level
+below it. The table names them; the later chapters give each its proper
+name and explain it.</p>
+
+<table>
+<caption>The four levels of instruction</caption>
+<thead>
+<tr><th>Level</th><th>Issued by</th><th>Carried out by</th><th>Explained in</th></tr>
+</thead>
+<tbody>
+<tr><td>A Paris operation</td><td>the user's program, on the front end</td>
+<td>the Paris library, which sends command words</td>
+<td><a data-chapter="paris" data-forward></a></td></tr>
+<tr><td>A command word sequence</td><td>the Paris library</td>
+<td>a microcode routine in the sequencer</td>
+<td><a data-chapter="dispatch" data-forward></a></td></tr>
+<tr><td>A microcode step</td><td>the sequencer's memory</td>
+<td>the sequencer's hardware, one step after another</td>
+<td><a data-chapter="microword" data-forward></a></td></tr>
+<tr><td>A nanoinstruction</td><td>the sequencer, on every step</td>
+<td>every processor in the section at once</td>
+<td><a data-chapter="one-bit-processor"></a></td></tr>
+</tbody>
+</table>
+
+<p>The link from front end to sequencer is narrow. The front end writes
+each word with an ordinary store, at a few million bytes per second
+<ref>OS88 p. 3</ref>. That is why the sequencer does so much of the work
+itself <ref>IMP p. 5</ref>: one short command from the front end can keep
+65,536 processors busy for a long series of steps; a 32-bit addition alone
+takes about a hundred (<a data-chapter="one-bit-processor"></a>).</p>
+
+<h2 id="sizes">Sizes</h2>
+
+<p>CM-2s were sold in several sizes. The table gives the configurations the
+Technical Summaries list <ref>TS90 p. 12; TS87 p. 30</ref>; the numbers
+of sequencers come from the 1987 summary alone.</p>
+
+<table>
+<caption>CM-2 configurations</caption>
+<thead>
+<tr><th>Model</th><th class="num">Processors</th><th class="num">Sequencers</th></tr>
+</thead>
+<tbody>
+<tr><td>CM-2a</td><td class="num">4K or 8K</td><td class="num">1 (inferred)</td></tr>
+<tr><td>CM-2</td><td class="num">16K</td><td class="num">2</td></tr>
+<tr><td>CM-2</td><td class="num">32K</td><td class="num">2 or 4</td></tr>
+<tr><td>CM-2</td><td class="num">64K (65,536)</td><td class="num">4</td></tr>
+</tbody>
+</table>
+
+<p>The 1990 summary lists the partitions by the size
+of the machine alone. Its partitions for a 32K machine, 8K, 16K or the
+whole 32K, are those of the version with four sequencers, and it has
+none that fits a 32K machine with two <ref>TS90 p. 23</ref>.</p>
+
+<p class="inference">No source states the CM-2a's number of sequencers. The
+1990 Technical Summary lists a single possible partition for each CM-2a
+size <ref>TS90 p. 23</ref>, which implies a single sequencer.</p>
+
+<p>A full machine has 4,096 chips that hold the one-bit processors, 16 on
+each, plus 2,048 interface chips and 2,048 floating-point chips <ref>TS87 p. 24</ref>. In 1987 each
+processor had 64K bits (65,536 bits, or 8 kilobytes) of memory, for 512 megabytes in
+all <ref>TS87 p. 24</ref>; by 1990 a processor could have up to 128
+kilobytes, for 8 gigabytes in a full machine <ref>TS90 pp. 12, 15</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>The CM-2 applies one operation to many data items at once: it gives each
+item its own small processor and memory, and one controller, the
+sequencer, broadcasts the same instruction to all of them.</li>
+<li>Each of its 65,536 processors handles one bit per step. That makes the
+processors tiny and lets numbers have any length; a floating-point chip
+for every 32 processors handles the arithmetic that one-bit processors do
+badly.</li>
+<li>Processors exchange data through the router (anyone to anyone) and the
+NEWS grid (neighbour to neighbour). Virtual processors let a program use
+more processors than the machine has.</li>
+<li>Users work on an ordinary front-end computer. Their programs call Paris;
+Paris sends command words through the FEBI and the Nexus to a sequencer;
+the sequencer's microcode turns each command into nanoinstructions for its
+section of the processor array.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The overall picture comes from Thinking Machines' two Technical
+Summaries, of 1987 and 1990, which describe the system for its users, and
+from the 1988 technical report by Douglas, Kahle and Vasilevsky, which
+explains why the processors are one bit wide. The front-end connection is
+described in the 1988 paper on the operating system by Kahle, Nesheim and
+Isman, and the command path in the manual for programs inside the
+sequencer. The history of the chip comes from its own specification. The
+reference manual covers the same ground with full detail in its Part I and
+in <a data-manual="3"></a> and <a data-manual="10"></a>, and its
+microcode companion sets out the four levels of instruction in
+<a data-microcode="1.2"></a>.</p>
+</section>

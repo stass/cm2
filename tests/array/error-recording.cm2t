@@ -1,0 +1,35 @@
+cm2-array-test 1
+# Error recording and suppression: a chip records bundle k's errors in
+# the step of bundle k+1, unless bundle k or k+1 reads or writes register
+# 19; the syndrome is recorded with the codes; the pin follows
+# Error-Enable, and for code 3 also Signal-All-Errors. Row 0 of chip 0
+# holds an uncorrectable word (syndrome 0x03), row 1 of chip 1 a word
+# with data bit 0 wrong (syndrome 0x31).
+machine processors 32 memory-bits 64 chip beta
+cite BETA pp. 14, 21-22, 29; design-array 6.7
+init memory chip=0 row=0 data=0x0000 check=0x0c
+init memory chip=1 row=1 data=0x0001 check=0x0f
+init chip chip=0 error-enable=1
+init chip chip=1 error-enable=1
+loada addr=0
+nop
+expect chip chip=0 error-code=0x10 syndrome=0x03
+nop
+expect sense error=1
+# Bundle k+1 reads register 19: nothing is recorded.
+init chip chip=0 error-code=0 syndrome=0
+loada addr=0
+rug-r-a reg=error addr=2
+nop
+expect chip chip=0 error-code=0 syndrome=0
+# Code 3 asserts the pin only with Signal-All-Errors.
+loada addr=1
+nop
+nop
+expect chip chip=1 error-code=0x08 syndrome=0x31
+expect sense error=0
+init chip chip=1 signal-all-errors=1
+loada addr=1
+nop
+nop
+expect sense error=1

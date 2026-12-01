@@ -1,0 +1,440 @@
+<p class="lede">Chapter 1 said that the router and the NEWS grid share one set of
+wires, laid out in a pattern called a <span data-forward>hypercube</span>. This chapter builds that
+pattern from scratch. It answers two questions: how are a full machine's
+4,096 processor chips wired together, and why does a <span data-forward>hypercube</span> suit them?
+Every message in the next three chapters travels on the wires described
+here.</p>
+
+<h2 id="wiring-problem">The wiring problem</h2>
+
+<p>A full CM-2 has 4,096 processor chips <ref>TS87 p. 24</ref>. The
+simplest way to let any chip talk to any other would be a wire from every
+chip to every other chip. That takes 4,096 &times; 4,095 / 2, about 8.4
+million wires, and each chip would need 4,095 connections. Nobody can
+build that.</p>
+
+<p>The other extreme is cheap and slow. Chips could share one long bus,
+taking turns, or sit in a ring and pass messages along. A paper by
+Thinking Machines on the machine's communication design explains why the
+designers rejected both: a shared bus, a ring or a full switch between
+every pair does not work for thousands of processors, and a grid or a
+tree only handles messages that go to nearby or regularly placed
+destinations. The machine had to handle any pattern of messages
+<ref>COMM p. 14</ref>.</p>
+
+<p>Between the extremes they chose a pattern called a
+<span data-forward>hypercube</span>, which the next section builds. The same
+paper gives three reasons <ref>COMM p. 14</ref>:</p>
+
+<ul>
+<li><strong>Many paths.</strong> There are several routes between any two
+points, so a message can go round a wire that is busy.</li>
+<li><strong>No separate switches.</strong> Every point of the network is a
+chip with processors on it, so the processors themselves can help to move
+messages, and there are fewer kinds of part to build.</li>
+<li><strong>Every point alike.</strong> Each point is wired in exactly the
+same way, so one kind of chip and one kind of board serve the whole
+machine.</li>
+</ul>
+
+<h2 id="line-to-cube">From a line to a cube</h2>
+
+<p>A <dfn data-term="hypercube" data-gloss="A way of wiring 2 to the power n points together so that each point has n wires, one in each of n directions, and two points are wired together exactly when their binary numbers differ in one bit. A full CM-2's 4,096 processor chips form a 12-dimensional hypercube.">hypercube</dfn> is easiest to understand by building one, one step at a
+time (<a data-fig="hypercube-build"></a>).</p>
+
+<ol>
+<li>Start with two chips joined by one wire. Number them 0 and 1. This
+is a line: one dimension.</li>
+<li>Make a copy of the line, and join each chip to its partner in the
+copy with a new wire. The result is a square of four chips, each with
+two wires. To number them, keep the old numbers and write a new digit in
+front: 0 in front for the original, 1 for the copy. The chips are now
+00, 01, 10 and 11.</li>
+<li>Do it again: copy the square, join each chip to its partner, and put
+a new digit in front. That gives a cube of eight chips, 000 to 111, each
+with three wires.</li>
+<li>Do it once more and you have sixteen chips, 0000 to 1111, each with
+four wires. A drawing can no longer show this as a solid object, but the
+rule for building it has not changed: two copies of the smaller shape,
+with corresponding chips joined.</li>
+</ol>
+
+<figure data-fig="hypercube-build" data-svg="hypercube-build.svg"
+ data-alt="Four drawings side by side. One dimension: two chips, 0 and 1, joined by a wire. Two dimensions: a square of four chips numbered 00, 01, 10 and 11. Three dimensions: a cube of eight chips numbered 000 to 111. Four dimensions: two cubes, one with numbers starting 0 and one with numbers starting 1, with each chip joined to its partner in the other cube. In each drawing the wires added at the last step, which join the two copies, are dashed.">
+<figcaption>Building a hypercube by doubling. Each step copies the
+previous shape, joins every chip to its partner in the copy (dashed), and
+adds one binary digit to the front of every chip's number.</figcaption>
+</figure>
+
+<p>Every doubling adds one wire to every chip. After <var>n</var>
+doublings there are 2<sup><var>n</var></sup> chips, each with
+<var>n</var> wires. Twelve doublings give 4,096 chips with twelve wires
+each, and that is how a full CM-2 is wired <ref>TS90 p. 95</ref>. The
+Technical Summaries call the shape a &ldquo;boolean <var>n</var>-cube&rdquo;
+<ref>TS90 p. 95; TS87 p. 25</ref>.</p>
+
+<h2 id="one-bit-apart">Addresses that differ in one bit</h2>
+
+<p>The numbers made while building the cube are the chips' addresses, and
+they carry the whole wiring plan in a single rule: two chips are joined
+by a wire exactly when their addresses differ in one bit
+<ref>COMM p. 15; TS90 p. 95</ref>. Look back at the building steps to see
+why. Each new wire joined a chip to its partner in the copy, and the two
+had the same number apart from the new digit in front.</p>
+
+<p>Each bit position is one direction in the cube. The wires that join
+chips differing in bit 0 all run one way, those for bit 1 another, and
+so on. Each of these directions is called a
+<dfn data-term="hypercube-dimension" data-gloss="One of the directions of a hypercube. The wires of dimension k join pairs of chips whose addresses differ only in bit k; a full CM-2 has twelve dimensions between chips, numbered 0 to 11.">hypercube dimension</dfn>,
+or simply a dimension: two chips whose addresses differ only in bit
+<var>k</var> are said to be connected along dimension <var>k</var>
+<ref>TS90 p. 95</ref>. The paper on communication shows the rule on a
+three-dimensional cube (<a data-fig="comm-3cube"></a>)
+<ref>COMM p. 15</ref>.</p>
+
+<figure data-fig="comm-3cube" data-crop="COMM" data-page="15"
+ data-box="0.33 0.610 0.675 0.772" data-dpi="110"
+ data-alt="A small line drawing of a cube whose eight corners are labelled with the three-bit numbers 000 to 111. Corners joined by an edge differ in exactly one bit.">
+<figcaption>The numbering of the corners of a three-dimensional cube, as
+drawn in Thinking Machines' paper on the machine's communication
+design <ref>COMM p. 15</ref>.</figcaption>
+</figure>
+
+<p>Take chip 101, which is 5. Changing its last bit gives 100 (4),
+changing the middle bit gives 111 (7), and changing the first bit gives
+001 (1). Those three are its neighbours, one along each dimension
+(<a data-fig="cube-address"></a>).</p>
+
+<figure data-fig="cube-address" data-svg="cube-address.svg"
+ data-alt="A cube with its eight corners labelled in binary and decimal, from 000 (0) to 111 (7). Corner 101 (5) is filled in. The three wires from it are drawn thick and labelled: dimension 0 to 100 (4), dimension 1 to 111 (7), and dimension 2 to 001 (1). Beside the cube, a small table lists the bit changed, the neighbour and the dimension for each. Below it, a note says that from 000 to 111 all three bits differ, so the shortest trip crosses three wires, one in each dimension, in any of six orders.">
+<figcaption>Chip addresses on a three-dimensional cube. Each neighbour of
+chip 101 is found by changing one bit of its address, and the bit
+changed names the dimension of the wire between them. The small cube
+and the chosen chip are ours.
+<span class="synthetic">Synthetic example</span></figcaption>
+</figure>
+
+<p>The rule also says how far apart two chips are. Crossing a wire
+changes exactly one bit of the address you are at. To travel from one
+chip to another you must change every bit in which their addresses
+differ, so the shortest trip crosses one wire for each differing bit.
+From 000 to 111 is three wires; from 000 to 001 is one. In a cube of
+twelve dimensions no chip is more than twelve wires from any other.</p>
+
+<p>The differing bits can be changed in any order. From 000 to 111 a
+message could cross dimension 0, then 1, then 2, or 2, then 0, then 1:
+six routes in all, each three wires long. These are the &ldquo;many
+paths&rdquo; of the designers' first reason, and <a data-chapter="router"></a>
+shows the router using them to go round a busy wire.</p>
+
+<p>The two Technical Summaries write the rule as a formula, and the
+formula is muddled. The 1987 edition says two chips are connected when
+the difference between their numbers is a power of two
+<ref>TS87 p. 25</ref>, which is not the same thing: 3 and 5 differ by 2,
+but in two bits, and they are not neighbours. The 1990 edition prints a
+garbled formula, followed by the plain-words version this chapter uses:
+the two numbers differ only in bit position <var>k</var>
+<ref>TS90 p. 95</ref>. The formula is older than either summary. Hillis's
+1985 thesis on the first Connection Machine gives the same
+power-of-two formula for its routers, and a few sentences later says that
+such addresses differ in bit <var>k</var> <ref>HIL85 p. 75</ref>.</p>
+
+<h2 id="twelve-dimensions">Twelve dimensions of chips</h2>
+
+<p>The part of each processor chip that sends, forwards and receives
+messages is its
+<dfn data-term="router-node" data-gloss="The part of each processor chip that sends, forwards and receives messages on the wires between chips for the chip's sixteen processors. A full machine has 4,096 router nodes, wired as a 12-dimensional hypercube.">router node</dfn>.
+There is one on every chip, serving its sixteen processors, so a node,
+with its two processor chips, holds two router nodes
+<ref>TS90 p. 95</ref>. It is these router nodes that are wired as a
+12-dimensional hypercube: each one is connected to twelve others
+<ref>TS90 p. 95</ref>. The chip has a pin for each dimension, numbered
+0 to 11 <ref>BETA p. 23</ref>, and the connection between two chips is
+called a
+<dfn data-term="cube-wire" data-gloss="One of the wires between two processor chips that differ in one address bit. Each chip has twelve, one per dimension of the hypercube, and they carry the router's messages, NEWS grid transfers and scans.">cube wire</dfn>
+or hypercube wire <ref>BETA p. 23; TS90 p. 97</ref>.</p>
+
+<p>Some numbers show what the pattern buys. 4,096 chips with twelve wires
+each, every wire shared by two chips, make 24,576 wires, against 8.4
+million for wiring every chip to every other. The price is distance: a
+message may have to cross up to twelve wires to reach its chip. Chip 7,
+for example, which is 000000000111 in twelve bits, is wired to the
+twelve chips that differ from it in one bit: 6, 5, 3, 15, 23, 39, 71,
+135, 263, 519, 1,031 and 2,055.</p>
+
+<p>The lowest dimension, dimension 0, joins the two processor chips of a
+node <ref>CMIS p. 40</ref>. That fits a numbering in which the two chips
+of a node are 2<var>i</var> and 2<var>i</var>&nbsp;+&nbsp;1, so that
+their addresses differ only in the last bit; the same manual assumes
+that numbering when it describes a later instruction
+<ref>CMIS p. 41</ref>. A
+machine smaller than 64K has fewer chips and so fewer dimensions; a 16K
+machine's 1,024 chips need only ten address bits. The twelve dimensions
+the sources describe are those of a full machine
+<ref>TS90 p. 95</ref>.</p>
+
+<p>The wires are physically long. The 1989 paper on the router, which
+describes the first Connection Machine, says that its cube wires are
+several metres long, and that each bit is given time to settle along the
+whole wire before the far end reads it. The authors call this very
+conservative technology, and say that it makes the wires slow compared
+with other routers of the time <ref>RTR89 p. 16</ref>.</p>
+
+<p class="unknown">The sources do not say whether the CM-2's wires work
+the same way.</p>
+
+<h2 id="flipper">Sixteen processors, four more dimensions</h2>
+
+<p>So far the corners of the cube have been chips. Each chip holds
+sixteen processors, and they are numbered so that chip <var>i</var>
+holds processors 16<var>i</var> to 16<var>i</var>&nbsp;+&nbsp;15
+<ref>TS90 p. 95</ref>. Processor 117, for example, is processor 5 of chip
+7, because 117 = 16 &times; 7 + 5 <ref>TS90 p. 95</ref>. In binary, a
+processor's number is a 16-bit address: the high twelve bits are the
+chip and the low four bits are the processor's place on the chip.</p>
+
+<p>Sixteen is 2<sup>4</sup>, so the processors on one chip can be
+thought of as a small four-dimensional cube of their own, and the whole
+machine as a cube of sixteen dimensions with 65,536 corners. The low-level
+programmers' manual describes it that way: twelve upper dimensions that
+join chips, and four lower dimensions inside each chip
+<ref>CMIS p. 40</ref>. The upper twelve are wires. The lower four are
+handled by a circuit inside the chip called the
+<dfn data-term="flipper" data-gloss="A circuit on each processor chip that rearranges the sixteen processors' results before they are written to memory, so that one processor's result can land in another processor's memory column. It handles the four hypercube dimensions inside the chip.">flipper</dfn>
+<ref>CMIS p. 40; BETA p. 19</ref>.</p>
+
+<p>The flipper sits between the processors' ALUs and the memory. On a
+STORE, each of the sixteen processors produces its Sum bit, and the
+flipper can rearrange the sixteen bits before they are written, so that
+the bit computed by one processor lands in another processor's memory
+column <ref>BETA pp. 8, 19</ref>. Conditional execution still works: a
+processor that is sitting out writes its C latch instead of whatever the
+flipper delivers to it <ref>BETA p. 19</ref>.</p>
+
+<p>The flipper is built from small switches called exchangers. An
+exchanger handles two bits: it either passes them straight through or
+swaps them, as one control bit says. The exchangers are arranged in four
+stages, one after another, eight in each stage. Each stage pairs up
+processors whose numbers differ in one bit: the first stage pairs those
+that differ in bit 0 (0 with 1, 2 with 3, ...), the second those that
+differ in bit 1 (0 with 2, 1 with 3, ...), the third bit 2 and the fourth
+bit 3 <ref>BETA p. 19</ref>. So each stage is one of the four on-chip
+dimensions. The 32 control bits are held in two 16-bit
+<a data-term="register">registers</a> of the chip's RUG
+<ref>BETA pp. 16, 19</ref>.</p>
+
+<figure data-fig="flipper-stages" data-svg="flipper-stages.svg"
+ data-alt="Sixteen horizontal lines, numbered 0 to 15 on the left, carry the processors' Sum bits to the memory columns on the right. Between them are four stages of exchangers. Stage 0 pairs lines 1 apart, stage 1 lines 2 apart, stage 2 lines 4 apart and stage 3 lines 8 apart. In this example every exchanger of stage 2 is set to swap, drawn as crossing lines, and all others pass their bits straight through. A column on the right lists what each memory column receives: column 0 gets processor 4's bit, column 4 gets processor 0's, and so on.">
+<figcaption>The flipper's four stages. Each stage can swap processors
+whose numbers differ in one bit. Here every exchanger of stage 2 is set
+to swap, so each processor's result lands in the column of the processor
+four places away: an exchange along one on-chip dimension. The setting
+is our example.
+<span class="synthetic">Synthetic example</span></figcaption>
+</figure>
+
+<p>Setting every exchanger of one stage to swap exchanges each processor
+with its neighbour along that on-chip dimension
+(<a data-fig="flipper-stages"></a>). Other settings give other
+rearrangements. The chip specification has a table of the settings its
+diagnostics use to test the chip <ref>BETA p. 20</ref>:</p>
+
+<ul>
+<li>rotations of all sixteen results by any number of places;</li>
+<li>two settings named EAST and WEST, which rotate each group of four
+results by one place, the end of the group wrapping round to its start,
+in opposite directions in alternate groups;</li>
+<li>two named NORTH and SOUTH, which move each group of four results to
+the next group, the last wrapping round to the first, and reverse the
+order of the four on the way;</li>
+<li>four named W, X, Y and Z, which reverse the order within groups of
+two, four, eight or sixteen results; Z is the same as the full reversal,
+which the table also lists under the name REVERSE.</li>
+</ul>
+
+<p class="inference">The four compass names suggest the sixteen
+processors laid out as a grid of 4 &times; 4, each group of four a row,
+with alternate rows running in opposite directions. Read that way, EAST
+and WEST move every result one place along its row and NORTH and SOUTH
+one row up or down, with wrap-round at the edges. The specification
+describes no grid; the reading is ours. <a data-chapter="news"></a>
+shows how grids use the flipper.</p>
+
+<p>The chip definitions of the 1991 software keep the specification&rsquo;s
+32 control bits and most of its table: the rotations and two of the
+reversals, W, which reverses each pair, and REVERSE, the full reversal.
+But seven of the names stand for other settings there
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/chip-specification.sbin4</ref>.
+EAST and WEST rotate every group of four results by one place, all groups
+in the same direction. NORTH and SOUTH rotate all sixteen results by four
+places, one each way. X, Y and Z swap neighbouring pairs, neighbouring
+groups of four and the two halves, so that each result lands in the
+column of the processor whose number differs from its own in bit 1, bit 2
+or bit 3. These three are the settings that swap every exchanger of
+stage 1, 2 or 3; the synthetic setting of
+<a data-fig="flipper-stages"></a> is the 1991 Y. The 1991 table also adds
+sixteen settings of its own, under
+which each column takes the result of the processor whose number differs
+from its own in a fixed set of bits.</p>
+
+<p class="inference">The 1991 meanings suit a grid of 4 &times; 4 in which
+every row of four runs the same way, which is how the 1991 software lays
+out a grid (<a data-chapter="news"></a>); the reference manual reads them
+the same way (<a data-manual="7.3"></a>).</p>
+
+<p>Why sixteen processors on a chip, sharing one router node, rather than
+one? The paper on communication gives the reasoning. Messages for several
+processors can wait in a queue for the same wire, so the wires are kept
+busier. Doubling the number of processors at each point of the network
+makes communication take less than twice as long, because the wires are
+used more efficiently <ref>COMM pp. 14-15</ref>. Partly for these
+reasons, it says, each point was given sixteen processors, which with
+4,096 points makes 65,536 <ref>COMM p. 15</ref>. (The paper calls each
+point of the network a node; in this book a node is the pair of chips
+of <a data-chapter="one-bit-processor"></a>, so each paper's
+&ldquo;node&rdquo; is one of our chips.)</p>
+
+<h2 id="three-uses">One set of wires, three uses</h2>
+
+<p>The cube wires are not reserved for the router. The same physical
+wires carry the NEWS grid's transfers and the scans of
+<a data-chapter="scans"></a> <ref>TS90 pp. 96, 98</ref>. The chip
+specification lists three ways a chip can send and receive on them: the
+router, NEWS, and a third it calls direct cube writing, and it says that
+the three share parts of the chip <ref>BETA p. 23</ref>.</p>
+
+<p>Each chip has two control pins for its cube wires: one lets it drive
+its cube pins, the other makes it catch what arrives on them
+<ref>BETA p. 23</ref>. The sequencer sets four cube-control signals
+on every cycle, a send signal and a catch signal for each of two groups
+called even and odd, in one of eight combinations, such as
+SENDREVEN-LATCHRODD, in which the group called even sends and the one
+called odd catches
+<ref>rev-4-uwdefs, CUBE CNTL</ref>. The specification's
+standard NEWS transfer uses its STORE cycles in pairs: in one the even
+chips send and the odd chips catch, in the other the reverse
+<ref>BETA p. 24</ref>. The 1991 software sends in the same two
+directions, first from even chips to odd ones and then back
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/news-scan/f6100/news-uc.lisp</ref>.</p>
+
+<p class="inference">No source says which chips are even and which are
+odd. Even and odd very likely name groups of chips rather than sets of
+wires, since the chip has one send pin and one catch pin for all its cube
+wires <ref>BETA p. 23</ref>. The way the 1991 software passes bits from
+chip to chip along the lines of a grid points to one division: the chips
+with an even and with an odd number of 1 bits in their address, as
+<a data-chapter="news"></a> explains. The only steps in the 1991
+microcode in which one group both sends and catches belong to a test
+routine whose description says that it makes a chip send to itself,
+which fits that division without proving it
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/common-news-router.lisp</ref>. The
+reference manual sets out the reasoning in <a data-manual="7.1"></a>.</p>
+
+<p>A
+register in the chip's RUG chooses which pins take part and where the
+data comes from: one chosen wire for a NEWS transfer, all twelve wires
+from the router node when routing, or all twelve wires straight from
+processors 0 to 11 for a direct cube write <ref>BETA p. 23</ref>. What
+arrives on a wire is caught in a latch belonging to one of the
+processors, and a LOADA can then copy it into that processor's B latch,
+where the ALU can use it <ref>BETA p. 23</ref>.</p>
+
+<p>Which use a wire serves can change from one cycle to the next. The
+next three chapters take the uses in turn. The simplest, a direct write,
+is the subject of the last section here.</p>
+
+<h2 id="cube-swaps">Cube swaps</h2>
+
+<p>A direct cube write gives each of processors 0 to 11 on a chip a wire
+of its own: processor <var>k</var> drives and reads the pin of dimension
+<var>k</var> <ref>BETA p. 23</ref>. The low-level programmers' manual
+builds an operation on this, the
+<dfn data-term="cube-swap" data-gloss="An exchange of data across the cube wires in which processor k of every chip sends a value to processor k of the chip whose address differs in bit k, so that all twelve wires of every chip are busy at once.">cube swap</dfn>.
+In a cube swap, every chip at once sends the value held by its processor
+<var>k</var> to processor <var>k</var> of the chip whose address differs
+from its own in bit <var>k</var>, for each <var>k</var> from 0 to 11.
+Processors 12 to 15 take no part, and are left holding undefined values
+<ref>CMIS p. 42</ref>. Because each of the twelve processors uses a
+different dimension, all twelve wires of every chip are busy at the same
+time (<a data-fig="cube-swap"></a>).</p>
+
+<figure data-fig="cube-swap" data-svg="cube-swap.svg"
+ data-alt="On the left, chip 7 with its sixteen processors listed from 0 to 15. Processors 0 to 11 each have a two-way arrow, labelled dimension 0 to dimension 11, to a box on the right: processor 0 of chip 6, processor 1 of chip 5, processor 2 of chip 3, processor 3 of chip 15, and so on up to processor 11 of chip 2,055. Processors 12 to 15 are drawn faintly, with a note that they take no part and their values are undefined afterwards.">
+<figcaption>A cube swap seen from chip 7. Processor <var>k</var> exchanges
+its value with processor <var>k</var> of the chip whose address differs
+from 7 in bit <var>k</var>, so all twelve wires are used at once. The
+choice of chip 7 is ours; every chip does the same.
+<span class="synthetic">Synthetic example</span></figcaption>
+</figure>
+
+<p>The values move bit-serially, one bit per wire per step, like
+everything else in the machine. The manual gives the cost: about 0.75
+microseconds per bit when the source and destination fields lie in the
+same DRAM page, and 1.05 microseconds when they do not, so a 32-bit
+cube swap takes 25 microseconds without page faults and 34 with them
+<ref>CMIS p. 42</ref>. That is about the time of one 32-bit addition
+(<a data-chapter="one-bit-processor"></a>).</p>
+
+<p>A second form of cube swap moves data between the SPRINT chips'
+transposers instead of memory: 24 values per node at a time, over the
+twelve wires of each of the node's two chips. It is meant for programs
+that store their data slicewise and treat each node, rather than each
+processor, as one unit <ref>CMIS pp. 40-41</ref>. The SPRINT chip has no
+pins for the cube wires, so, as <a data-chapter="sprint#own-node"></a>
+described, the processor chips still do the sending, taking the words
+from SPRINT over the node&rsquo;s memory bus and handing back what they
+receive the same way. Thinking Machines&rsquo; own source describes each
+such swap as the same as writing the source transposer to a field of
+memory, cube-swapping the field and loading it into the destination
+transposer
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-news.lisp</ref>.</p>
+
+<p>The same pattern, one processor for each wire, is the starting point
+of a 1986 Thinking Machines report on computing sums and running totals
+over the hypercube: in its model, processor <var>j</var> of every point
+of the cube owns the wire of dimension <var>j</var>
+<ref>STEELE86 p. 5</ref>. <a data-chapter="scans"></a> shows what that
+report builds on it.</p>
+
+<section class="in-short">
+<ul>
+<li>A hypercube is built by doubling: copy the shape, join each corner to
+its partner in the copy, and add a bit to every address. Twelve doublings
+give the 4,096 chips of a full CM-2, twelve wires each.</li>
+<li>Two chips are joined exactly when their addresses differ in one bit;
+bit <var>k</var> names dimension <var>k</var>. The shortest trip between
+two chips crosses one wire for each differing bit, never more than
+twelve, and the bits can be changed in any order.</li>
+<li>Each processor chip has one router node, serving its sixteen
+processors. The 24,576 cube wires replace the 8.4 million that wiring
+every chip to every other would need.</li>
+<li>The sixteen processors on a chip form four more dimensions, handled
+by the flipper, which can rearrange the processors' results on their way
+to memory.</li>
+<li>The same wires serve the router, the NEWS grid, scans and direct
+writes. Four signals from the sequencer let two groups of chips, even
+and odd, send and catch in turn. In a cube swap, processors 0 to 11 of
+every chip each use their own wire, all at once.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The wiring rule, the router nodes and the numbering of processors come
+from the 1990 Technical Summary, with the 1987 edition and Hillis's 1985
+thesis for comparison. The designers' reasons for choosing a hypercube, and for putting sixteen
+processors on each chip, come from Thinking Machines' paper on the
+machine's communication architecture, which describes the Connection
+Machine in general and may predate the CM-2. The flipper, the cube pins
+and the three ways of using them come from the Beta chip specification,
+the 1991 meanings of the flipper&rsquo;s named settings from the chip
+definitions of the 1991 software, and the even and odd signals from the documentation of the
+sequencer&rsquo;s instruction format and the 1991 NEWS microcode;
+cube swaps and their cost from the low-level programmers' manual, with
+the 1991 SPRINT definitions and microcode for the swaps between
+transposers; and the wires' physical length from the 1989 router paper, which
+describes the first Connection Machine. The reference manual covers the
+same ground in <a data-manual="7.1"></a>, <a data-manual="7.3"></a> and
+<a data-manual="7.4"></a>.</p>
+</section>

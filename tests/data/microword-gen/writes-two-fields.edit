@@ -1,0 +1,7 @@
+# DP-A made a second field that names the register written.
+# expect: fields DP-A and DP-B both write registers
+@@ old
+field DP-A 11 6 reads=registers
+@@ new
+field DP-A 11 6 reads=registers writes=registers
+@@ end

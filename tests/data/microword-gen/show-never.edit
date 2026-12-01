@@ -1,0 +1,8 @@
+# A show option other than always.
+# expect: show=never: the only value is always
+# research: show=never: the only value is always
+@@ old
+field SEQ-I 96 4 show=always
+@@ new
+field SEQ-I 96 4 show=never
+@@ end

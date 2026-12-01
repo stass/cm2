@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 375" width="780" height="375" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The global OR: one bit from every processor, combined into one</title>
+  <defs>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/></marker>
+  </defs>
+  <rect x="20" y="70" width="330" height="64" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="30" y="88" font-size="12" font-weight="bold">chip 0</text>
+  <rect x="30" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="36" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="45" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="51" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="60" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="66" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="75" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="81" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="90" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="96" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="105" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="111" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="120" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="126" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="135" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="141" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="150" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="156" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="165" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="171" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="180" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="186" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="195" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="201" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="210" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="216" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="225" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="231" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="240" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="246" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="255" y="98" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="261" y="115" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <line x1="270" y1="110" x2="282" y2="110" stroke="#4a5568" stroke-width="1.2" marker-end="url(#ag)"/>
+  <rect x="282" y="96" width="56" height="28" rx="14" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="310" y="115" text-anchor="middle" font-size="12">any 1?</text>
+  <line x1="338" y1="110" x2="466" y2="110" stroke="#4a5568" stroke-width="1.2" marker-end="url(#ag)"/>
+  <text x="404" y="104" text-anchor="middle" font-size="12" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="20" y="160" width="330" height="64" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="30" y="178" font-size="12" font-weight="bold">chip 1</text>
+  <rect x="30" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="36" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="45" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="51" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="60" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="66" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="75" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="81" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="90" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="96" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="105" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="111" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="120" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="126" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="135" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="141" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="150" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="156" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="165" y="188" width="12" height="24" rx="2" fill="#fff4e5" stroke="#c05621" stroke-width="2"/>
+  <text x="171" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace" font-weight="bold">1</text>
+  <rect x="180" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="186" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="195" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="201" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="210" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="216" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="225" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="231" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="240" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="246" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="255" y="188" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="261" y="205" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <line x1="270" y1="200" x2="282" y2="200" stroke="#4a5568" stroke-width="1.2" marker-end="url(#ag)"/>
+  <rect x="282" y="186" width="56" height="28" rx="14" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="310" y="205" text-anchor="middle" font-size="12">any 1?</text>
+  <line x1="338" y1="200" x2="466" y2="200" stroke="#4a5568" stroke-width="1.2" marker-end="url(#ag)"/>
+  <text x="404" y="194" text-anchor="middle" font-size="12" font-family="Menlo, Consolas, monospace" font-weight="bold">1</text>
+  <rect x="20" y="290" width="330" height="64" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.2"/>
+  <text x="30" y="308" font-size="12" font-weight="bold">chip 4,095</text>
+  <rect x="30" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="36" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="45" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="51" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="60" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="66" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="75" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="81" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="90" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="96" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="105" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="111" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="120" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="126" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="135" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="141" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="150" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="156" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="165" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="171" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="180" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="186" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="195" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="201" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="210" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="216" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="225" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="231" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="240" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="246" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <rect x="255" y="318" width="12" height="24" rx="2" fill="#ffffff" stroke="#c05621" stroke-width="1"/>
+  <text x="261" y="335" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">0</text>
+  <line x1="270" y1="330" x2="282" y2="330" stroke="#4a5568" stroke-width="1.2" marker-end="url(#ag)"/>
+  <rect x="282" y="316" width="56" height="28" rx="14" fill="#fff4e5" stroke="#c05621" stroke-width="1.2"/>
+  <text x="310" y="335" text-anchor="middle" font-size="12">any 1?</text>
+  <line x1="338" y1="330" x2="466" y2="330" stroke="#4a5568" stroke-width="1.2" marker-end="url(#ag)"/>
+  <text x="404" y="324" text-anchor="middle" font-size="12" font-family="Menlo, Consolas, monospace">0</text>
+  <text x="185" y="268" text-anchor="middle" font-size="22" fill="#4a5260">&#8942;</text>
+  <text x="185" y="286" text-anchor="middle" font-size="11" fill="#4a5260">4,096 chips in a full machine</text>
+  <text x="20" y="26" font-size="12" fill="#4a5260">On a STORE each processor offers one bit</text>
+  <text x="20" y="42" font-size="12" fill="#4a5260">(its condition latch AND its carry).</text>
+  <text x="282" y="26" font-size="12" fill="#4a5260">Each chip combines</text>
+  <text x="282" y="42" font-size="12" fill="#4a5260">its 16 bits.</text>
+  <line x1="470" y1="90" x2="470" y2="350" stroke="#4a5568" stroke-width="3"/>
+  <text x="480" y="76" font-size="12" fill="#4a5260">one shared line:</text>
+  <text x="480" y="92" font-size="12" fill="#4a5260">1 if any chip says 1</text>
+  <line x1="470" y1="250" x2="586" y2="250" stroke="#4a5568" stroke-width="1.6" marker-end="url(#ag)"/>
+  <text x="528" y="242" text-anchor="middle" font-size="12" font-family="Menlo, Consolas, monospace" font-weight="bold">1</text>
+  <rect x="590" y="194" width="170" height="112" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.4"/>
+  <text x="675" y="216" text-anchor="middle" font-weight="bold">sequencer</text>
+  <text x="675" y="238" text-anchor="middle" font-size="12">latches the bit,</text>
+  <text x="675" y="254" text-anchor="middle" font-size="12">can branch on it;</text>
+  <text x="675" y="270" text-anchor="middle" font-size="12">the front end</text>
+  <text x="675" y="286" text-anchor="middle" font-size="12">can read it</text>
+  <text x="590" y="330" font-size="11" fill="#4a5260">On a ROUTE the chips</text>
+  <text x="590" y="345" font-size="11" fill="#4a5260">report instead whether a</text>
+  <text x="590" y="360" font-size="11" fill="#4a5260">message is still waiting.</text>
+</svg>

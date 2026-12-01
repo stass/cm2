@@ -1,0 +1,73 @@
+% SPDX-License-Identifier: BSD-2-Clause
+% The state schema's rules. state-gen writes one schema file's facts,
+% each ending in its schema line, and reads the rows of covers/2.
+
+% Which consumers cover a role: the one statement of role membership.
+in_set(saved, canonical).    in_set(saved, parameter).
+in_set(compared, canonical). in_set(compared, parameter).
+in_set(compared, transient).
+in_set(reset, canonical).    in_set(reset, transient).
+is_value(zero).  is_value(value).
+opaque(prov).    opaque(record).  opaque(bytes).
+
+% The rows the emitter reads: the lines of the fields each set covers.
+covers(S, Line) :- field(_, _, _, R, Line), in_set(S, R).
+
+has_kind(O, K) :- reset_kind(O, K, _).
+has_hook(O, H) :- hook(O, H, _).
+has_rule(O, F, K) :- rule(O, F, K, _, _).
+has_restore(O, F) :- restore(O, F, _).
+nesting(O, F) :- nests(O, F, _, _).
+is_array(O, F) :- array(O, F, _).
+is_private(O) :- owner(O, private, _).
+needs_rule(O, F) :- field(O, F, _, R, _), in_set(reset, R).
+length_ok(O, F) :- length(O, F, G, Line), field(O, G, uint, R, GLine),
+    GLine < Line, not is_array(O, G), field(O, F, _, R, _).
+
+% A field in the reset set has a rule for every reset kind of its owner.
+:- needs_rule(O, F), reset_kind(O, K, _), not has_rule(O, F, K),
+   field(O, F, _, _, Line).
+% A rule is for a reset kind its owner declares, on a field in the reset
+% set.
+:- rule(O, _, K, _, Line), not has_kind(O, K).
+:- rule(O, F, _, _, Line), field(O, F, _, R, _), not in_set(reset, R).
+% Power-up starts from nothing, so it keeps nothing.
+:- rule(_, _, power_up, keep, Line).
+% A field holding an owner takes no value; a set or byte string only 0.
+:- rule(O, F, _, V, Line), field(O, F, owner, _, _), is_value(V).
+:- rule(O, F, _, value, Line), field(O, F, K, _, _), opaque(K).
+% nested is on a field holding an owner that declares the same kind.
+:- rule(O, F, _, nested, Line), not nesting(O, F).
+:- rule(O, F, K, nested, Line), nests(O, F, N, _), not has_kind(N, K).
+% hook needs the owner's reset hook.
+:- rule(O, _, _, hook, Line), not has_hook(O, reset).
+% Under a field that is not canonical, every nested field has its role.
+:- field(O, F, owner, R, Line), R != canonical, nests(O, F, N, _),
+   field(N, _, _, S, _), S != R.
+% A private owner nests only in a private owner and declares no reset
+% kinds; only a private owner has members.
+:- nests(O, _, N, Line), is_private(N), not is_private(O).
+:- reset_kind(O, _, Line), is_private(O).
+:- member(O, _, Line), not is_private(O).
+% A transient field not holding an owner says what a restore leaves; no
+% other field does.
+:- field(O, F, K, transient, Line), K != owner, not has_restore(O, F).
+:- restore(O, F, Line), field(O, F, _, R, _), R != transient.
+:- restore(O, F, Line), field(O, F, owner, _, _).
+% check is only on a saved field.
+:- checked(O, F, Line), field(O, F, _, R, _), not in_set(saved, R).
+% unless names a scalar bool of the field's own role.
+:- unless(O, _, G, Line), field(O, G, K, _, _), K != bool.
+:- unless(O, _, G, Line), is_array(O, G).
+:- unless(O, F, G, Line), field(O, F, _, R, _), field(O, G, _, S, _),
+   R != S.
+% length names a scalar unsigned field of the same role on a line above;
+% live needs the live hook.
+:- length(O, F, _, Line), not length_ok(O, F).
+:- live(O, _, Line), not has_hook(O, live).
+% An owner-level hook is one its owner uses: the relation hook always, the
+% reset hook through a rule, the live hook through a live field.
+uses_hook(O, relations) :- owner(O, _, _).
+uses_hook(O, reset) :- rule(O, _, _, hook, _).
+uses_hook(O, live) :- live(O, _, _).
+:- hook(O, H, Line), not uses_hook(O, H).

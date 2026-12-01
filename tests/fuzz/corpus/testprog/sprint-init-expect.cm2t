@@ -1,0 +1,10 @@
+cm2-array-test 1
+machine processors 2048 memory-bits 64 sections 2 chip beta sprint version-2 fpu none
+init sprint node.bypass node=63 value=0xcafef00d
+init sprint node.rows node=5 index=127 value=0xffffffff
+init sprint node.ptr node=5 index=3 value=31
+init sprint control.captured section=1 value=1
+expect sprint node.ptr node=5 index=3 value=31
+nop sprint-op=sop mb-dev=bypass mb-rw=read addr=3 we-cntl=hi-lo
+expect memory chip=127 row=3 data=0xcafe
+expect sprint control.settled section=1 value=1

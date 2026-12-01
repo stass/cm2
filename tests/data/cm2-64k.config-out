@@ -1,0 +1,19 @@
+cm2-config 2
+config-sha256 92c5e5a8937e6102b588aa7a4ec8a459398c69a8b3a85097da874d0f350363d6
+key model cm-2
+key clock-hz 7000000
+key processors 65536
+key sequencers 4
+key memory-bits 1048576
+key chip beta
+key sprint version-1
+key fpu wtl3164
+key io none
+key microcontroller rev-4
+key nexus rev-3
+key febi sun-vme-rev-2
+key febi-units 4
+key febi-vme-base 8388608
+key febi-vme-am 61
+felink-window 8388608 262144 0x2000000000000000
+quantum-ns 1000000

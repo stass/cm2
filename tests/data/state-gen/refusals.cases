@@ -1,0 +1,862 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Crafted schemas state-gen must refuse, run by
+# tests/tools/state-gen-cases.rb. Each case begins with a line "== NAME".
+# Its schema is the prelude's lines followed by the case's own, or its
+# own alone when the case has a "# bare" line; the prelude is lines 1
+# to 3. Each case has one expectation:
+#
+#   # expect: LINE: MESSAGE   the reader refuses LINE; the whole output is
+#                             "SCHEMA:LINE: MESSAGE" (LINE 0 for the file)
+#   # violates: LINE by RULE  the rules report one violated constraint,
+#                             the one on line RULE of tools/gen/state.dl,
+#                             naming schema line LINE
+#
+# Expectation lines are not part of the schema. Every case must leave its
+# output root empty, and every constraint of the rules must have a case.
+# The limits and the bytes no text file should hold are built by the
+# runner.
+
+== prelude
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c
+uses support/schema_context.h
+context schema_context_t
+
+# --- Lines and file-level directives ------------------------------------
+
+== unknown-directive
+# expect: 4: unknown directive frob
+frob
+
+== second-output
+# expect: 4: a second output line
+output tests/gen/b_types_gen.h tests/gen/b_gen.h tests/gen/b_gen.c
+
+== output-one-file
+# bare
+# expect: 1: output names two to four files
+output tests/gen/a.h
+
+== output-third-suffix
+# bare
+# expect: 1: output's files after the two headers are a source ending in .c, then a private include ending in .inc, not tests/gen/c.h
+output tests/gen/a.h tests/gen/b.h tests/gen/c.h
+
+== output-include-first
+# bare
+# expect: 1: output's files after the two headers are a source ending in .c, then a private include ending in .inc, not tests/gen/c.c
+output tests/gen/a.h tests/gen/b.h tests/gen/p.inc tests/gen/c.c
+
+== source-unused
+# bare
+# expect: 1: output names a source, but no owner is public
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner a struct=private
+member m type=uint8_t
+	means storage
+field x u8 role=canonical
+owning tests/gen/case_owner.c
+
+== source-missing
+# bare
+# expect: 1: output names no source for the public owners
+output tests/gen/case_types_gen.h tests/gen/case_gen.h
+context schema_context_t
+owner a
+field x u8 role=canonical
+
+== output-twice
+# bare
+# expect: 1: output names tests/gen/a.h twice
+output tests/gen/a.h tests/gen/a.h tests/gen/b.c
+
+== include-two-headers
+# expect: 4: include names one header
+include a.h b.h
+
+== second-context
+# expect: 4: a second context line
+context other_t
+
+== context-two-types
+# bare
+# expect: 2: context names one C type
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c
+context a_t b_t
+
+== no-output
+# bare
+# expect: 0: no output line
+context schema_context_t
+owner a
+field x u8 role=canonical
+
+== no-context
+# bare
+# expect: 0: no context line
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c
+owner a
+field x u8 role=canonical
+
+== private-include-unused
+# bare
+# expect: 1: output names a private include, but no owner is private
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c tests/gen/case_private_gen.inc
+context schema_context_t
+owner a
+field x u8 role=canonical
+
+== private-include-missing
+# expect: 1: output names no private include for the private owners
+owner b
+field y u8 role=canonical
+owner a struct=private
+field x u8 role=canonical
+
+== owning-unused
+# expect: 4: owning names an owning file, but no owner is private
+owning tests/gen/owner.c
+owner a
+field x u8 role=canonical
+
+== owning-missing
+# bare
+# expect: 0: no owning line for the private owners
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner a struct=private
+member m type=uint8_t
+	means storage
+field y u8 role=canonical
+
+== second-owning
+# expect: 5: a second owning line
+owning tests/gen/a.c
+owning tests/gen/b.c
+
+== owning-two-files
+# expect: 4: owning names one file
+owning tests/gen/a.c tests/gen/b.c
+
+== owning-path-parent
+# expect: 4: path ../a.c is malformed
+owning ../a.c
+
+# --- Enumerations -------------------------------------------------------
+
+== enum-no-prefix
+# expect: 4: enum takes a name and prefix=
+enum colour
+
+== enum-name-uppercase
+# expect: 4: enumeration name Colour is not lowercase letters, digits and _, starting with a letter, at most 47 bytes
+enum Colour prefix=COLOUR_
+
+== enum-twice
+# expect: 6: colour is declared twice
+enum colour prefix=COLOUR_
+value red
+enum colour prefix=OTHER_
+
+== enum-other-attribute
+# expect: 4: enum takes a name and prefix=
+enum colour start=COLOUR_
+
+== enum-prefix-lowercase
+# expect: 4: prefix=colour_ is not an uppercase C name
+enum colour prefix=colour_
+
+== value-outside-enum
+# expect: 4: a value line outside an enumeration
+value red
+
+== value-no-name
+# expect: 5: value takes a name
+enum colour prefix=COLOUR_
+value
+
+== value-name-uppercase
+# expect: 5: value name Red is not lowercase letters, digits and _, starting with a letter, at most 47 bytes
+enum colour prefix=COLOUR_
+value Red
+
+== value-twice
+# expect: 6: value red is declared twice
+enum colour prefix=COLOUR_
+value red
+value red
+
+# --- Owners -------------------------------------------------------------
+
+== owner-no-name
+# expect: 4: owner takes a name
+owner
+
+== owner-name-digit
+# expect: 4: owner name 9a is not lowercase letters, digits and _, starting with a letter, at most 47 bytes
+owner 9a
+
+== owner-name-48-bytes
+# expect: 4: owner name abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv is not lowercase letters, digits and _, starting with a letter, at most 47 bytes
+owner abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv
+
+== owner-twice
+# expect: 6: a is declared twice
+owner a
+field x u8 role=canonical
+owner a
+
+== owner-named-as-enum
+# expect: 6: colour is declared twice
+enum colour prefix=COLOUR_
+value red
+owner colour
+
+== owner-private-restore
+# expect: 4: restore on a private owner, which its owning file restores
+owner a struct=private restore
+
+== owner-struct-no-form
+# expect: 4: struct= takes a form
+owner a struct
+
+== owner-struct-unknown
+# expect: 4: unknown form struct=public
+owner a struct=public
+
+== owner-hooks-no-list
+# expect: 4: hooks= takes a list
+owner a hooks
+
+== owner-restore-value
+# expect: 4: restore takes no value
+owner a restore=1
+
+== owner-attribute-unknown
+# expect: 4: unknown owner attribute colour
+owner a colour=red
+
+== owner-hook-unknown
+# expect: 4: unknown hook 'frob' in hooks=
+owner a hooks=relations,frob
+
+== owner-hook-twice
+# expect: 4: hook live named twice
+owner a hooks=live,live
+
+== owner-no-fields
+# expect: 4: owner a has no fields
+owner a
+	means nothing at all
+owner b
+field x u8 role=canonical
+
+== owner-no-fields-at-end
+# expect: 4: owner a has no fields
+owner a
+
+== owner-below
+# expect: 5: kind owner:b names no owner above this one
+owner a
+field x owner:b role=canonical
+owner b
+field y u8 role=canonical
+
+# --- Reset kinds --------------------------------------------------------
+
+== reset-outside-owner
+# expect: 4: a reset line outside an owner
+reset power_up
+
+== reset-no-name
+# expect: 5: reset takes a name
+owner a
+reset
+
+== reset-name-uppercase
+# expect: 5: reset kind name Power is not lowercase letters, digits and _, starting with a letter, at most 47 bytes
+owner a
+reset Power
+
+== reset-twice
+# expect: 6: reset kind soft is declared twice
+owner a
+reset soft
+reset soft
+
+# --- Fields -------------------------------------------------------------
+
+== field-outside-owner
+# expect: 4: a field line outside an owner
+field x u8 role=canonical
+
+== field-no-kind
+# expect: 5: field takes a name and a kind
+owner a
+field x
+
+== field-name-uppercase
+# expect: 5: field name X is not lowercase letters, digits and _, starting with a letter, at most 47 bytes
+owner a
+field X u8 role=canonical
+
+== field-name-keyword
+# expect: 5: field name not is a C or C++ keyword
+owner a
+field not bool role=canonical
+
+== field-twice
+# expect: 6: x is declared twice in a
+owner a
+field x u8 role=canonical
+field x u8 role=canonical
+
+== field-named-as-member
+# bare
+# expect: 7: x is declared twice in a
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner a struct=private
+member x type=uint8_t
+	means storage
+field x u8 role=canonical
+
+== field-no-role
+# expect: 5: field x has no role=
+owner a
+field x u8
+
+== kind-u0
+# expect: 5: kind u0: N is from 1 to 64
+owner a
+field x u0 role=canonical
+
+== kind-u65
+# expect: 5: kind u65: N is from 1 to 64
+owner a
+field x u65 role=canonical
+
+== kind-bytes-0
+# expect: 5: kind bytes:0: N is from 1 to 1048576
+owner a
+field x bytes:0 role=canonical
+
+== kind-enum-none
+# expect: 5: kind enum:colour names no enumeration above
+owner a
+field x enum:colour role=canonical
+
+== kind-enum-empty
+# expect: 6: enumeration colour has no values
+enum colour prefix=COLOUR_
+owner a
+field x enum:colour role=canonical
+
+== kind-owner-self
+# expect: 5: kind owner:a names no owner above this one
+owner a
+field x owner:a role=canonical
+
+== kind-unknown
+# expect: 5: unknown kind int
+owner a
+field x int role=canonical
+
+== check-value
+# expect: 5: check takes no value
+owner a
+field x u8 role=canonical check=1
+
+== role-no-value
+# expect: 5: role takes a value
+owner a
+field x u8 role
+
+== role-unknown
+# expect: 5: unknown role saved
+owner a
+field x u8 role=saved
+
+== count-zero
+# expect: 5: count=0 is not from 1 to 2^32 - 1
+owner a
+field x u8 count=0 role=canonical
+
+== count-too-large
+# expect: 5: count=4294967296 is not from 1 to 2^32 - 1
+owner a
+field x u8 count=4294967296 role=canonical
+
+== ctype-on-prov
+# expect: 5: ctype= on a field that is no uN, enum or bytes
+owner a
+field x prov ctype=set_t role=canonical
+
+== length-names-nothing
+# expect: 5: length=held names no field above
+owner a
+field x u8 count=4 length=held role=canonical
+
+== field-attribute-unknown
+# expect: 5: unknown field attribute colour
+owner a
+field x u8 colour=red role=canonical
+
+== max-on-bool
+# expect: 5: max= on a field that is no uN or enum
+owner a
+field x bool max=1 role=canonical
+
+== max-above-kind
+# expect: 5: max=16 is above the kind's largest value
+owner a
+field x u4 max=16 role=canonical
+
+== mask-beyond-kind
+# expect: 5: mask=0x10 has bits beyond the kind's width
+owner a
+field x u4 mask=0x10 role=canonical
+
+== length-without-count
+# expect: 6: length= or live on a field without count=
+owner a
+field held u2 role=canonical
+field x u8 length=held role=canonical
+
+== live-without-count
+# expect: 5: length= or live on a field without count=
+owner a hooks=live
+field x u8 live role=canonical
+
+== length-and-live
+# expect: 6: both length= and live
+owner a hooks=live
+field held u2 role=canonical
+field x u8 count=4 length=held live role=canonical
+
+== prov-parameter
+# expect: 5: a provenance field cannot be a parameter, a copy of the configuration
+owner a
+field x prov role=parameter
+
+== record-parameter
+# expect: 5: a record field cannot be a parameter, a copy of the configuration
+owner a
+field x record role=parameter
+
+== unless-on-owner
+# expect: 8: unless= on a field holding an owner
+owner b
+field y u8 role=canonical
+owner a
+field valid bool role=canonical
+field x owner:b unless=valid role=canonical
+
+== length-holds-more
+# expect: 6: length field held can hold more than the count
+owner a
+field held u4 role=canonical
+field x u8 count=4 length=held role=canonical
+
+== ctype-narrower
+# expect: 5: ctype=uint8_t is narrower than 16 bits
+owner a
+field x u16 ctype=uint8_t role=canonical
+
+== restore-above-max
+# expect: 5: restore= 0x4 is above the field's maximum
+owner a
+field x u4 max=3 role=transient restore=4
+
+== reset-value-outside-mask
+# expect: 6: reset value 0x8 is outside the field's mask
+owner a
+reset soft
+field x u4 mask=0x3 role=canonical reset.soft=8
+
+== restore-bytes-nonzero
+# expect: 5: restore= of a byte string, set or record is only 0
+owner a
+field x bytes:4 role=transient restore=1
+
+== value-above-enum-count
+# expect: 10: reset value 0x3 is above the kind's maximum 0x2
+enum colour prefix=COLOUR_
+value red
+value green
+value blue
+owner a
+reset power_up
+field x enum:colour max=LIMIT role=canonical reset.power_up=3
+
+== restore-above-kind
+# expect: 5: restore= 0x10 is above the kind's maximum 0xf
+owner a
+field x u4 max=LIMIT role=transient restore=16
+
+== restore-bytes-constant
+# expect: 5: restore= of a byte string, set or record is only 0
+owner a
+field x bytes:4 role=transient restore=NONZERO
+
+== restore-prov-constant
+# expect: 5: restore= of a byte string, set or record is only 0
+owner a
+field x prov role=transient restore=NONZERO
+
+== restore-record-nonzero
+# expect: 5: restore= of a byte string, set or record is only 0
+owner a
+field x record role=transient restore=1
+
+== unless-names-nothing
+# expect: 5: unless=valid names no field of a
+owner a
+field x u8 unless=valid role=canonical
+
+== attribute-empty-value
+# expect: 5: role= has no value
+owner a
+field x u8 role=
+
+== attribute-no-name
+# expect: 5: an attribute with no name
+owner a
+field x u8 =canonical role=canonical
+
+== attribute-twice
+# expect: 5: role given twice
+owner a
+field x u8 role=canonical role=canonical
+
+== reset-rule-twice
+# expect: 6: reset.soft given twice
+owner a
+reset soft
+field x u8 role=canonical reset.soft=0 reset.soft=1
+
+== number-malformed
+# expect: 5: count=4x is a malformed number
+owner a
+field x u8 count=4x role=canonical
+
+== number-too-large
+# expect: 5: max=18446744073709551616 is a malformed number
+owner a
+field x u64 max=18446744073709551616 role=canonical
+
+== quantity-lowercase
+# expect: 5: count=four is neither a number nor a C constant
+owner a
+field x u8 count=four role=canonical
+
+== value-enum-on-integer
+# expect: 5: value red names an enumeration value, but x is no enumeration
+owner a
+field x u8 role=transient restore=red
+
+== value-not-in-enum
+# expect: 7: value blue is no value of colour
+enum colour prefix=COLOUR_
+value red
+owner a
+field x enum:colour role=transient restore=blue
+
+== ctype-pointer
+# expect: 5: C type set_t* is a pointer
+owner a
+field x u8 ctype=set_t* role=canonical
+
+== ctype-malformed
+# expect: 5: C type 9set_t is malformed
+owner a
+field x u8 ctype=9set_t role=canonical
+
+== member-type-only-star
+# bare
+# expect: 5: C type * is malformed
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner a struct=private
+member x type=*
+
+== path-malformed-character
+# expect: 4: path a?b.h is malformed
+include a?b.h
+
+== path-empty-component
+# expect: 4: path a//b.h is malformed
+include a//b.h
+
+== path-parent
+# expect: 4: path ../a.h is malformed
+include ../a.h
+
+== path-absolute
+# expect: 4: path /a.h is malformed
+include /a.h
+
+# --- Members ------------------------------------------------------------
+
+== member-outside-owner
+# expect: 4: a member line outside an owner
+member x type=uint8_t
+
+== member-no-type-word
+# expect: 5: member takes a name and type=
+owner a struct=private
+member x
+
+== member-name-uppercase
+# expect: 5: member name X is not lowercase letters, digits and _, starting with a letter, at most 47 bytes
+owner a struct=private
+member X type=uint8_t
+
+== member-twice
+# expect: 7: x is declared twice in a
+owner a struct=private
+member x type=uint8_t
+	means storage
+member x type=uint8_t
+
+== member-no-type
+# expect: 5: member x has no type=
+owner a struct=private
+member x count=2
+
+== member-type-no-value
+# expect: 5: type takes a value
+owner a struct=private
+member x type
+
+== member-count-zero
+# expect: 5: count=0 is below 1
+owner a struct=private
+member x type=uint8_t count=0
+
+== member-attribute-unknown
+# expect: 5: unknown member attribute colour
+owner a struct=private
+member x type=uint8_t colour=red
+
+== member-no-means
+# bare
+# expect: 5: member x has no means line
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner a struct=private
+member x type=uint8_t
+field y u8 role=canonical
+
+== private-transient-owner
+# bare
+# expect: 9: a transient field of a private owner cannot hold an owner
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner b
+field y bool role=transient restore=0
+owner a struct=private
+member m type=b_t
+	means storage
+field x owner:b role=transient
+
+# --- Descriptions -------------------------------------------------------
+
+== means-describes-nothing
+# expect: 4: a means line that describes no owner, field or member above it
+	means floating
+
+== means-after-reset
+# expect: 6: a means line that describes no owner, field or member above it
+owner a
+reset soft
+	means a kind of reset
+
+== means-empty
+# expect: 5: an empty means line
+owner a
+	means
+
+== means-tab
+# expect: 5: a tab in a means text
+owner a
+	means one	two
+
+== means-comment-end
+# expect: 5: a means text holding */
+owner a
+	means a */ b
+
+== means-comment-start
+# expect: 5: a means text holding /*
+owner a
+	means a /* b
+
+# --- Constraints: one planted mistake each ------------------------------
+
+== rule-missing
+# violates: 6 by 28
+owner a
+reset power_up
+field x u8 role=canonical
+
+== rule-undeclared-kind
+# violates: 5 by 32
+owner a
+field x u8 role=canonical reset.soft=0
+
+== rule-on-parameter
+# violates: 6 by 33
+owner a
+reset power_up
+field x u8 role=parameter reset.power_up=0
+
+== rule-power-up-keeps
+# violates: 6 by 35
+owner a
+reset power_up
+field x u8 role=canonical reset.power_up=keep
+
+== rule-value-for-owner
+# violates: 8 by 37
+owner b
+field y u8 role=canonical
+owner a
+reset soft
+field x owner:b role=canonical reset.soft=0
+
+== rule-value-for-bytes
+# violates: 6 by 38
+owner a
+reset soft
+field x bytes:4 role=canonical reset.soft=SOME_TAG
+
+== rule-nested-not-owner
+# violates: 6 by 40
+owner a
+reset soft
+field x u8 role=canonical reset.soft=nested
+
+== rule-nested-kind-missing
+# violates: 8 by 41
+owner b
+field y u8 role=canonical
+owner a
+reset soft
+field x owner:b role=canonical reset.soft=nested
+
+== rule-hook-without-hook
+# violates: 6 by 43
+owner a
+reset soft
+field x u8 role=canonical reset.soft=hook
+
+== nested-role-differs
+# violates: 7 by 45
+owner b
+field y u8 role=canonical
+owner a
+field x owner:b role=parameter
+
+== private-nested-in-public
+# bare
+# violates: 9 by 49
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_gen.c tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner b struct=private
+member m type=uint8_t
+	means storage
+field y u8 role=canonical
+owner a
+field x owner:b role=canonical
+owning tests/gen/case_owner.c
+
+== private-reset-kind
+# bare
+# violates: 5 by 50
+output tests/gen/case_types_gen.h tests/gen/case_gen.h tests/gen/case_private_gen.inc
+uses support/schema_context.h
+context schema_context_t
+owner a struct=private
+reset soft
+member m type=uint8_t
+	means storage
+field y u8 role=canonical reset.soft=0
+owning tests/gen/case_owner.c
+
+== member-of-public
+# violates: 5 by 51
+owner a
+member m type=uint8_t
+	means storage
+field y u8 role=canonical
+
+== transient-without-restore
+# violates: 5 by 54
+owner a
+field x bool role=transient
+
+== restore-on-canonical
+# violates: 5 by 55
+owner a
+field x u8 role=canonical restore=0
+
+== restore-on-owner
+# violates: 7 by 56
+owner b
+field y bool role=transient restore=0
+owner a
+field x owner:b role=transient restore=0
+
+== check-on-transient
+# violates: 5 by 58
+owner a
+field x bool role=transient restore=0 check
+
+== unless-not-bool
+# violates: 6 by 60
+owner a
+field valid u8 role=canonical
+field x u8 unless=valid role=canonical
+
+== unless-array
+# violates: 6 by 61
+owner a
+field valid bool count=2 role=canonical
+field x u8 unless=valid role=canonical
+
+== unless-role-differs
+# violates: 6 by 62
+owner a
+field valid bool role=parameter
+field x u8 unless=valid role=canonical
+
+== length-role-differs
+# violates: 6 by 66
+owner a
+field held u2 role=parameter
+field x u8 count=4 length=held role=canonical
+
+== live-without-hook
+# violates: 5 by 67
+owner a
+field x u8 count=4 live role=canonical
+
+== hook-reset-unused
+# violates: 4 by 73
+owner a hooks=reset
+reset soft
+field x u8 role=canonical reset.soft=0
+
+== hook-live-unused
+# violates: 4 by 73
+owner a hooks=live
+field x u8 role=canonical

@@ -1,0 +1,9 @@
+# Without WCS-SP-9 no field covers bit 127.
+# expect: bit 127 is covered by no field present in every word
+@@ old
+field WCS-SP-9 127 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbf5e
+@@ new
+@@ end

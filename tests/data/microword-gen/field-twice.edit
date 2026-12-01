@@ -1,0 +1,11 @@
+# A second field named ALU-SF.
+# expect: field ALU-SF defined twice
+# research: field ALU-SF defined twice
+@@ old
+field WCS-SP-9 127 1
+@@ new
+field ALU-SF 56 1
+  kind spare
+  cite S-UWDEFS
+field WCS-SP-9 127 1
+@@ end

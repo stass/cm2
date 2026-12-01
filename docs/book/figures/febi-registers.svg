@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 600" width="780" height="600" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The register block of the VME interface board</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+  </defs>
+
+  <text x="20" y="24" font-weight="bold">The 64 KB register block, as the program sees it</text>
+  <text x="20" y="42" font-size="11" fill="#4a5260">offsets from the board&#8217;s base address, in hexadecimal; each register answers anywhere in its 1 KB slot</text>
+
+  <!-- The block, one row per slot -->
+  <g font-size="12">
+    <g font-family="Menlo, Consolas, monospace" fill="#4a5260" text-anchor="end">
+      <text x="80" y="74">0x0000</text>
+      <text x="80" y="98">0x0400</text>
+      <text x="80" y="122">0x0800</text>
+      <text x="80" y="146">0x0C00</text>
+      <text x="80" y="170">0x1000</text>
+      <text x="80" y="194">0x1400</text>
+      <text x="80" y="218">0x1800</text>
+      <text x="80" y="242">0x1C00</text>
+      <text x="80" y="266">0x2000</text>
+      <text x="80" y="290">0x2400</text>
+      <text x="80" y="314">0x2800</text>
+      <text x="80" y="338">0x2C00</text>
+      <text x="80" y="362">0x3000</text>
+      <text x="80" y="398">0x4000</text>
+      <text x="80" y="434">0x4400</text>
+      <text x="80" y="470">0x8000</text>
+      <text x="80" y="514">0xA000</text>
+    </g>
+
+    <rect x="90" y="60" width="290" height="24" fill="#f1f4f8" stroke="#4a5568"/>
+    <text x="100" y="77">control/status register (CSR)</text>
+    <rect x="90" y="84" width="290" height="24" fill="#f1f4f8" stroke="#4a5568"/>
+    <text x="100" y="101">interrupt vector</text>
+    <rect x="90" y="108" width="290" height="24" fill="#f1f4f8" stroke="#4a5568"/>
+    <text x="100" y="125">last HBUS data</text>
+    <rect x="90" y="132" width="290" height="24" fill="#f1f4f8" stroke="#4a5568"/>
+    <text x="100" y="149">HBUS status (HSTAT)</text>
+
+    <rect x="90" y="156" width="290" height="24" fill="#e9e3f5" stroke="#6b4fa0"/>
+    <text x="100" y="173">Nexus status: Nexus register 0</text>
+    <rect x="90" y="180" width="290" height="24" fill="#e9e3f5" stroke="#6b4fa0"/>
+    <text x="100" y="197">Nexus shadow: register 1, 2 or 3</text>
+
+    <rect x="90" y="204" width="290" height="24" fill="#dbe7f7" stroke="#2b6cb0"/>
+    <text x="100" y="221">UCSR0: control and status</text>
+    <rect x="90" y="228" width="290" height="24" fill="#dbe7f7" stroke="#2b6cb0"/>
+    <text x="100" y="245">UCSR1: status register 1 (errors)</text>
+    <rect x="90" y="252" width="290" height="24" fill="#ffffff" stroke="#9aa3ae"/>
+    <text x="100" y="269" fill="#4a5260">UCSR2: used only with the CM-1</text>
+    <rect x="90" y="276" width="290" height="24" fill="#dbe7f7" stroke="#2b6cb0"/>
+    <text x="100" y="293">UCCSA: control-store address</text>
+    <rect x="90" y="300" width="290" height="24" fill="#dbe7f7" stroke="#2b6cb0"/>
+    <text x="100" y="317">UCCSD: control-store data</text>
+    <rect x="90" y="324" width="290" height="24" fill="#ffffff" stroke="#9aa3ae"/>
+    <text x="100" y="341" fill="#4a5260">HBUS no-op: forces a time-out</text>
+
+    <rect x="90" y="348" width="290" height="36" fill="#ffffff" stroke="#9aa3ae" stroke-dasharray="4 3"/>
+    <text x="100" y="370" fill="#4a5260">reserved</text>
+
+    <rect x="90" y="384" width="290" height="24" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+    <text x="100" y="401" font-weight="bold">UCFIFO: the FIFO register</text>
+
+    <rect x="90" y="408" width="290" height="48" fill="#ffffff" stroke="#9aa3ae" stroke-dasharray="4 3"/>
+    <text x="100" y="436" fill="#4a5260">reserved</text>
+
+    <rect x="90" y="456" width="290" height="44" fill="#f1f4f8" stroke="#4a5568"/>
+    <text x="100" y="474">EEPROM: 2,048 bytes,</text>
+    <text x="100" y="491">one in the low 8 bits of each word</text>
+
+    <rect x="90" y="500" width="290" height="24" fill="#ffffff" stroke="#9aa3ae" stroke-dasharray="4 3"/>
+    <text x="100" y="517" fill="#4a5260">to 0xFFFF: rest of the EEPROM slot</text>
+  </g>
+
+  <!-- Where each group lives -->
+  <g font-size="13">
+    <path d="M384,60 L396,60 L396,156 L384,156" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+    <line x1="396" y1="108" x2="430" y2="108" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="432" y="80" width="320" height="56" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+    <text x="444" y="102" font-weight="bold">on the interface board itself</text>
+    <text x="444" y="122" font-size="12" fill="#4a5260">settings, interrupts and the state of the HBUS</text>
+
+    <path d="M384,156 L396,156 L396,204 L384,204" fill="none" stroke="#6b4fa0" stroke-width="1.5"/>
+    <line x1="396" y1="180" x2="430" y2="180" stroke="#6b4fa0" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="432" y="152" width="320" height="56" rx="6" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+    <text x="444" y="174" font-weight="bold">in the Nexus, over the HBUS</text>
+    <text x="444" y="194" font-size="12" fill="#4a5260">who is connected to which sequencer</text>
+
+    <path d="M384,204 L396,204 L396,324 L384,324" fill="none" stroke="#2b6cb0" stroke-width="1.5"/>
+    <path d="M384,384 L396,384 L396,408 L384,408" fill="none" stroke="#2b6cb0" stroke-width="1.5"/>
+    <line x1="396" y1="264" x2="430" y2="264" stroke="#2b6cb0" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <path d="M396,396 L414,396 L414,290 L430,290" fill="none" stroke="#2b6cb0" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="432" y="236" width="320" height="76" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="444" y="258" font-weight="bold">in the sequencer, over the HBUS,</text>
+    <text x="444" y="276" font-weight="bold">the Nexus and the GBUS</text>
+    <text x="444" y="298" font-size="12" fill="#4a5260">its state, its control store and its two FIFOs</text>
+
+    <path d="M384,456 L396,456 L396,500 L384,500" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+    <line x1="396" y1="478" x2="430" y2="478" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="432" y="452" width="320" height="52" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+    <text x="444" y="474" font-weight="bold">on the interface board itself</text>
+    <text x="444" y="492" font-size="12" fill="#4a5260">a small memory that keeps a maintenance log</text>
+  </g>
+
+  <text x="20" y="556" font-size="12" fill="#4a5260">Writing the FIFO register puts a word into the sequencer&#8217;s input FIFO; reading it takes a word</text>
+  <text x="20" y="574" font-size="12" fill="#4a5260">from the output FIFO.</text>
+</svg>

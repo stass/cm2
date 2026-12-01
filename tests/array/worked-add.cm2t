@@ -1,0 +1,24 @@
+cm2-array-test 1
+# The bit-serial add of design-array 6.16: processor 0 adds b = 3 into
+# a = 1, least significant bit first, carry in flag 0. a is in rows 0-1,
+# b in rows 2-3. Per bit: LOADB of b's bit with COND from flag 7 (zero)
+# inverted and the sum table 0x96, LOADA of a's bit with the carry flag
+# and the carry table 0xE8, STORE of a's bit with FLAGW 0.
+machine processors 32 memory-bits 64 chip beta
+cite CMIS p. 16; TS90 p. 91; BETA pp. 4-5, 11; design-array 6.16
+init memory chip=0 row=0 data=0x0001
+init memory chip=0 row=1 data=0x0000
+init memory chip=0 row=2 data=0x0001
+init memory chip=0 row=3 data=0x0001
+loadb addr=2 cond=zero inv=1 alus=0x96
+loada addr=0 flagr=carry aluc=0xe8
+store addr=0 flagw=carry we-cntl=hi-lo
+# bit 0: n = 4A + 2B + F = 6; sum 0, carry 1
+expect memory chip=0 row=0 data=0x0000
+expect plane flag0 chip=0 value=0x0001
+loadb addr=3 cond=zero inv=1 alus=0x96
+loada addr=1 flagr=carry aluc=0xe8
+store addr=1 flagw=carry we-cntl=hi-lo
+# bit 1: n = 3; sum 0, carry 1: the result 0, 0 with carry out 1 is 4
+expect memory chip=0 row=1 data=0x0000
+expect plane flag0 chip=0 value=0x0001

@@ -1,0 +1,29 @@
+# Thirty-three view members, one more than the 32 bits of the view mask
+# of microword_reads_t: the table names eight, and five formed members
+# read 25 more.
+# expect: the table names more than 32 view members
+@@ old
+member cycle fp_ld_stat 1 formed=LIT-VERT cite=
+@@ new
+member cycle fp_ld_stat 1 formed=LIT-VERT view=v1,v2,v3,v4,v5,v6 cite=
+@@ end
+@@ old
+member cycle fp_dynamic 1 formed=LIT-VERT cite=
+@@ new
+member cycle fp_dynamic 1 formed=LIT-VERT view=v7,v8,v9,v10,v11,v12 cite=
+@@ end
+@@ old
+view=loads bits=
+@@ new
+view=loads,v13,v14,v15,v16,v17 bits=
+@@ end
+@@ old
+view=ybus@FPARG-INSTR
+@@ new
+view=ybus@FPARG-INSTR,v18,v19,v20,v21,v22
+@@ end
+@@ old
+view=ybus@ARG-INSTR,odd@CM-OP-SF cite=
+@@ new
+view=ybus@ARG-INSTR,odd@CM-OP-SF,v23,v24,v25 cite=
+@@ end

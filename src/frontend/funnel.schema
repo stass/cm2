@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The front-end funnel's state, the snapshot's funnel root
+# (docs/design-snapshot.md 5.4): the stream, the funnel's times and its
+# credit, which a rest point holds, and the members that are not state.
+# The funnel's times live in nested structs that its code uses as values,
+# so the fields are flat and the access hooks of src/frontend/funnel.c,
+# the owning file, map each to its member. The stream's route is not in
+# the form: the snapshot's header names it, and fe_restore_state() sets
+# it. The funnel's rules read no configuration, so its functions take
+# none: the context pointer is NULL.
+output src/frontend/funnel_state_types_gen.h src/frontend/funnel_state_gen.h src/frontend/funnel_state_gen.inc
+owning src/frontend/funnel.c
+uses cm2/config.h
+uses frontend/frontend.h
+context cm2_config_t
+
+owner fe_funnel struct=private hooks=relations
+	means The front-end contract's one entry: its stream, its times and its
+	means credit, and what is not state.
+member port type=fe_port_t
+	means not state: the machine's port, set when the funnel is made
+member stream type=fe_stream_t
+	means storage of start_ns, quantum_ns, bus_timeout_ns, instruction_ns
+	means and posting; its route is not state: the snapshot's header
+	means names it
+member end type=fe_end_info_t
+	means not state: how the run ended, valid once ended, but recording,
+	means which notes the first failure to write or close the recording
+	means whenever it happens; a rest point has not ended
+member record_ident type=fe_record_ident_t
+	means not state: the recording's identity, valid while record_fd >= 0;
+	means a restored run has its own
+member latest_completion_ns type=uint64_t
+	means storage of last_completion_ns
+member latest_reply_ns type=uint64_t
+	means storage of last_reply_ns
+member before_reply type=fe_times_t
+	means storage of before_completion_ns and before_reply_ns: the two times
+	means before the latest delivery point moved them
+member records type=uint64_t
+	means not state: the records drawn since the stream began or was
+	means restored, which END counts
+member credit_left type=uint32_t
+	means storage of credit
+member record_fd type=int
+	means not state: the recording's descriptor, -1 for none
+member phase type=funnel_phase_t
+	means not state: where the funnel is in its life, fresh, filled by a
+	means restore, restored or begun (funnel.c)
+member ended type=bool
+	means not state: whether the run has ended
+member restored_snapshot type=cm2_sha256_digest_t
+	means not state: the digest of the snapshot whose restore filled the
+	means fields, valid from FUNNEL_RESTORED on
+field start_ns u63 role=canonical
+	means the stream's start
+field quantum_ns u63 role=canonical
+	means the quantum; 0 for no quantum rule
+field bus_timeout_ns u63 role=canonical
+	means the bus timeout; 0 for no bus timer
+field instruction_ns u32 role=canonical
+	means the front end's instruction time as it was announced; 0 for none
+field posting bool role=canonical
+	means posted writes allowed
+field last_completion_ns u63 role=canonical
+	means the last completion: T at a rest point
+field last_reply_ns u63 role=canonical
+	means the last reply
+field before_completion_ns u63 role=canonical
+	means the last completion before the latest delivery point
+field before_reply_ns u63 role=canonical
+	means the last reply before the latest delivery point
+field credit u16 role=canonical
+	means the writes that may still be posted

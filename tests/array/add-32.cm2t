@@ -1,0 +1,364 @@
+cm2-array-test 1
+# A 32-bit add in every processor, least significant bit first, with
+# the carry in flag 0: per bit, LOADB of b's bit with COND forced to 1
+# and the sum table, LOADA of a's bit with the carry flag and the carry
+# table, STORE of the sum to a's bit and the carry to flag 0. a is in
+# rows 0-31, b in rows 32-63; processor 0 carries through every bit.
+machine processors 32 memory-bits 64 chip beta
+cite CMIS p. 16; TS90 p. 91; BETA pp. 4-5, 11; design-array 6.16
+init plane flag0 chip=0 value=0x0000
+init plane flag0 chip=1 value=0x0000
+init memory chip=0 row=0 data=0xbe05
+init memory chip=1 row=0 data=0x7f34
+init memory chip=0 row=1 data=0x5479
+init memory chip=1 row=1 data=0x8f25
+init memory chip=0 row=2 data=0xd4b1
+init memory chip=1 row=2 data=0xc3a6
+init memory chip=0 row=3 data=0x0bd9
+init memory chip=1 row=3 data=0xdb14
+init memory chip=0 row=4 data=0xeb91
+init memory chip=1 row=4 data=0x8b7f
+init memory chip=0 row=5 data=0x4d89
+init memory chip=1 row=5 data=0x6155
+init memory chip=0 row=6 data=0xe779
+init memory chip=1 row=6 data=0xdac6
+init memory chip=0 row=7 data=0xe359
+init memory chip=1 row=7 data=0x2519
+init memory chip=0 row=8 data=0x1691
+init memory chip=1 row=8 data=0x2d38
+init memory chip=0 row=9 data=0xb339
+init memory chip=1 row=9 data=0x29ba
+init memory chip=0 row=10 data=0x5071
+init memory chip=1 row=10 data=0x4382
+init memory chip=0 row=11 data=0xd891
+init memory chip=1 row=11 data=0x0a46
+init memory chip=0 row=12 data=0xe9a9
+init memory chip=1 row=12 data=0x209d
+init memory chip=0 row=13 data=0x4db9
+init memory chip=1 row=13 data=0x3056
+init memory chip=0 row=14 data=0x8989
+init memory chip=1 row=14 data=0xa651
+init memory chip=0 row=15 data=0xd1c1
+init memory chip=1 row=15 data=0x1bde
+init memory chip=0 row=16 data=0x5551
+init memory chip=1 row=16 data=0xdc56
+init memory chip=0 row=17 data=0x6451
+init memory chip=1 row=17 data=0x9431
+init memory chip=0 row=18 data=0x4821
+init memory chip=1 row=18 data=0x56f7
+init memory chip=0 row=19 data=0x74c1
+init memory chip=1 row=19 data=0x30cd
+init memory chip=0 row=20 data=0x2cd1
+init memory chip=1 row=20 data=0x6c5a
+init memory chip=0 row=21 data=0x49a9
+init memory chip=1 row=21 data=0xacb4
+init memory chip=0 row=22 data=0x6849
+init memory chip=1 row=22 data=0x963a
+init memory chip=0 row=23 data=0x3bf1
+init memory chip=1 row=23 data=0x228f
+init memory chip=0 row=24 data=0x12f1
+init memory chip=1 row=24 data=0x1b76
+init memory chip=0 row=25 data=0xad61
+init memory chip=1 row=25 data=0x307c
+init memory chip=0 row=26 data=0x5c11
+init memory chip=1 row=26 data=0xcee1
+init memory chip=0 row=27 data=0xdee9
+init memory chip=1 row=27 data=0x5fa6
+init memory chip=0 row=28 data=0xf151
+init memory chip=1 row=28 data=0x7e08
+init memory chip=0 row=29 data=0x91f9
+init memory chip=1 row=29 data=0x9e7c
+init memory chip=0 row=30 data=0xe129
+init memory chip=1 row=30 data=0xf370
+init memory chip=0 row=31 data=0xa851
+init memory chip=1 row=31 data=0x2ea9
+init memory chip=0 row=32 data=0xe84d
+init memory chip=1 row=32 data=0x723f
+init memory chip=0 row=33 data=0x5874
+init memory chip=1 row=33 data=0x9dee
+init memory chip=0 row=34 data=0x6998
+init memory chip=1 row=34 data=0x64ea
+init memory chip=0 row=35 data=0x8140
+init memory chip=1 row=35 data=0x1d83
+init memory chip=0 row=36 data=0x75a0
+init memory chip=1 row=36 data=0xa249
+init memory chip=0 row=37 data=0xf200
+init memory chip=1 row=37 data=0xef2c
+init memory chip=0 row=38 data=0xf938
+init memory chip=1 row=38 data=0x7095
+init memory chip=0 row=39 data=0x2540
+init memory chip=1 row=39 data=0xfb52
+init memory chip=0 row=40 data=0x23d8
+init memory chip=1 row=40 data=0x2a38
+init memory chip=0 row=41 data=0x8bf8
+init memory chip=1 row=41 data=0xa047
+init memory chip=0 row=42 data=0x21d8
+init memory chip=1 row=42 data=0x805d
+init memory chip=0 row=43 data=0x43a8
+init memory chip=1 row=43 data=0xacd4
+init memory chip=0 row=44 data=0xc020
+init memory chip=1 row=44 data=0x060f
+init memory chip=0 row=45 data=0xef10
+init memory chip=1 row=45 data=0x7f17
+init memory chip=0 row=46 data=0xf2c8
+init memory chip=1 row=46 data=0x5c46
+init memory chip=0 row=47 data=0xfac0
+init memory chip=1 row=47 data=0x1639
+init memory chip=0 row=48 data=0xb218
+init memory chip=1 row=48 data=0x7f42
+init memory chip=0 row=49 data=0xfda0
+init memory chip=1 row=49 data=0xaa35
+init memory chip=0 row=50 data=0x3110
+init memory chip=1 row=50 data=0xd9de
+init memory chip=0 row=51 data=0x6028
+init memory chip=1 row=51 data=0x9364
+init memory chip=0 row=52 data=0xb5d0
+init memory chip=1 row=52 data=0x9797
+init memory chip=0 row=53 data=0x2848
+init memory chip=1 row=53 data=0xb869
+init memory chip=0 row=54 data=0x9098
+init memory chip=1 row=54 data=0x04f1
+init memory chip=0 row=55 data=0xdf38
+init memory chip=1 row=55 data=0x899c
+init memory chip=0 row=56 data=0x4198
+init memory chip=1 row=56 data=0x1cde
+init memory chip=0 row=57 data=0x26c8
+init memory chip=1 row=57 data=0xf1fb
+init memory chip=0 row=58 data=0x73c8
+init memory chip=1 row=58 data=0x48f3
+init memory chip=0 row=59 data=0x8640
+init memory chip=1 row=59 data=0x31fb
+init memory chip=0 row=60 data=0xe220
+init memory chip=1 row=60 data=0x5b4e
+init memory chip=0 row=61 data=0x3dd8
+init memory chip=1 row=61 data=0x8ffc
+init memory chip=0 row=62 data=0x0690
+init memory chip=1 row=62 data=0x60e9
+init memory chip=0 row=63 data=0xa9d8
+init memory chip=1 row=63 data=0x81a8
+loadb addr=32 cond=zero inv=1 alus=0x96
+loada addr=0 flagr=carry aluc=0xe8
+store addr=0 flagw=carry we-cntl=hi-lo
+loadb addr=33 cond=zero inv=1 alus=0x96
+loada addr=1 flagr=carry aluc=0xe8
+store addr=1 flagw=carry we-cntl=hi-lo
+loadb addr=34 cond=zero inv=1 alus=0x96
+loada addr=2 flagr=carry aluc=0xe8
+store addr=2 flagw=carry we-cntl=hi-lo
+loadb addr=35 cond=zero inv=1 alus=0x96
+loada addr=3 flagr=carry aluc=0xe8
+store addr=3 flagw=carry we-cntl=hi-lo
+loadb addr=36 cond=zero inv=1 alus=0x96
+loada addr=4 flagr=carry aluc=0xe8
+store addr=4 flagw=carry we-cntl=hi-lo
+loadb addr=37 cond=zero inv=1 alus=0x96
+loada addr=5 flagr=carry aluc=0xe8
+store addr=5 flagw=carry we-cntl=hi-lo
+loadb addr=38 cond=zero inv=1 alus=0x96
+loada addr=6 flagr=carry aluc=0xe8
+store addr=6 flagw=carry we-cntl=hi-lo
+loadb addr=39 cond=zero inv=1 alus=0x96
+loada addr=7 flagr=carry aluc=0xe8
+store addr=7 flagw=carry we-cntl=hi-lo
+loadb addr=40 cond=zero inv=1 alus=0x96
+loada addr=8 flagr=carry aluc=0xe8
+store addr=8 flagw=carry we-cntl=hi-lo
+loadb addr=41 cond=zero inv=1 alus=0x96
+loada addr=9 flagr=carry aluc=0xe8
+store addr=9 flagw=carry we-cntl=hi-lo
+loadb addr=42 cond=zero inv=1 alus=0x96
+loada addr=10 flagr=carry aluc=0xe8
+store addr=10 flagw=carry we-cntl=hi-lo
+loadb addr=43 cond=zero inv=1 alus=0x96
+loada addr=11 flagr=carry aluc=0xe8
+store addr=11 flagw=carry we-cntl=hi-lo
+loadb addr=44 cond=zero inv=1 alus=0x96
+loada addr=12 flagr=carry aluc=0xe8
+store addr=12 flagw=carry we-cntl=hi-lo
+loadb addr=45 cond=zero inv=1 alus=0x96
+loada addr=13 flagr=carry aluc=0xe8
+store addr=13 flagw=carry we-cntl=hi-lo
+loadb addr=46 cond=zero inv=1 alus=0x96
+loada addr=14 flagr=carry aluc=0xe8
+store addr=14 flagw=carry we-cntl=hi-lo
+loadb addr=47 cond=zero inv=1 alus=0x96
+loada addr=15 flagr=carry aluc=0xe8
+store addr=15 flagw=carry we-cntl=hi-lo
+loadb addr=48 cond=zero inv=1 alus=0x96
+loada addr=16 flagr=carry aluc=0xe8
+store addr=16 flagw=carry we-cntl=hi-lo
+loadb addr=49 cond=zero inv=1 alus=0x96
+loada addr=17 flagr=carry aluc=0xe8
+store addr=17 flagw=carry we-cntl=hi-lo
+loadb addr=50 cond=zero inv=1 alus=0x96
+loada addr=18 flagr=carry aluc=0xe8
+store addr=18 flagw=carry we-cntl=hi-lo
+loadb addr=51 cond=zero inv=1 alus=0x96
+loada addr=19 flagr=carry aluc=0xe8
+store addr=19 flagw=carry we-cntl=hi-lo
+loadb addr=52 cond=zero inv=1 alus=0x96
+loada addr=20 flagr=carry aluc=0xe8
+store addr=20 flagw=carry we-cntl=hi-lo
+loadb addr=53 cond=zero inv=1 alus=0x96
+loada addr=21 flagr=carry aluc=0xe8
+store addr=21 flagw=carry we-cntl=hi-lo
+loadb addr=54 cond=zero inv=1 alus=0x96
+loada addr=22 flagr=carry aluc=0xe8
+store addr=22 flagw=carry we-cntl=hi-lo
+loadb addr=55 cond=zero inv=1 alus=0x96
+loada addr=23 flagr=carry aluc=0xe8
+store addr=23 flagw=carry we-cntl=hi-lo
+loadb addr=56 cond=zero inv=1 alus=0x96
+loada addr=24 flagr=carry aluc=0xe8
+store addr=24 flagw=carry we-cntl=hi-lo
+loadb addr=57 cond=zero inv=1 alus=0x96
+loada addr=25 flagr=carry aluc=0xe8
+store addr=25 flagw=carry we-cntl=hi-lo
+loadb addr=58 cond=zero inv=1 alus=0x96
+loada addr=26 flagr=carry aluc=0xe8
+store addr=26 flagw=carry we-cntl=hi-lo
+loadb addr=59 cond=zero inv=1 alus=0x96
+loada addr=27 flagr=carry aluc=0xe8
+store addr=27 flagw=carry we-cntl=hi-lo
+loadb addr=60 cond=zero inv=1 alus=0x96
+loada addr=28 flagr=carry aluc=0xe8
+store addr=28 flagw=carry we-cntl=hi-lo
+loadb addr=61 cond=zero inv=1 alus=0x96
+loada addr=29 flagr=carry aluc=0xe8
+store addr=29 flagw=carry we-cntl=hi-lo
+loadb addr=62 cond=zero inv=1 alus=0x96
+loada addr=30 flagr=carry aluc=0xe8
+store addr=30 flagw=carry we-cntl=hi-lo
+loadb addr=63 cond=zero inv=1 alus=0x96
+loada addr=31 flagr=carry aluc=0xe8
+store addr=31 flagw=carry we-cntl=hi-lo
+expect memory chip=0 row=0 data=0x5648
+expect memory chip=1 row=0 data=0x0d0b
+expect memory chip=0 row=1 data=0xa408
+expect memory chip=1 row=1 data=0x60ff
+expect memory chip=0 row=2 data=0xe55c
+expect memory chip=1 row=2 data=0x3868
+expect memory chip=0 row=3 data=0xd228
+expect memory chip=1 row=3 data=0x0131
+expect memory chip=0 row=4 data=0x97e0
+expect memory chip=1 row=4 data=0xf6b0
+expect memory chip=0 row=5 data=0xd618
+expect memory chip=1 row=5 data=0x0536
+expect memory chip=0 row=6 data=0x77c0
+expect memory chip=1 row=6 data=0x411e
+expect memory chip=0 row=7 data=0x2f20
+expect memory chip=1 row=7 data=0x248e
+expect memory chip=0 row=8 data=0xd410
+expect memory chip=1 row=8 data=0xfc51
+expect memory chip=0 row=9 data=0x1b18
+expect memory chip=1 row=9 data=0xa2c5
+expect memory chip=0 row=10 data=0xd250
+expect memory chip=1 row=10 data=0xeae5
+expect memory chip=0 row=11 data=0xbac0
+expect memory chip=1 row=11 data=0xa788
+expect memory chip=0 row=12 data=0x6830
+expect memory chip=1 row=12 data=0x2ec4
+expect memory chip=0 row=13 data=0x6300
+expect memory chip=1 row=13 data=0x4f5e
+expect memory chip=0 row=14 data=0xb6f8
+expect memory chip=1 row=14 data=0xca00
+expect memory chip=0 row=15 data=0xe288
+expect memory chip=1 row=15 data=0x39b0
+expect memory chip=0 row=16 data=0x3e88
+expect memory chip=1 row=16 data=0xb54b
+expect memory chip=0 row=17 data=0x48a0
+expect memory chip=1 row=17 data=0x6052
+expect memory chip=0 row=18 data=0x8c60
+expect memory chip=1 row=18 data=0x111c
+expect memory chip=0 row=19 data=0x65f8
+expect memory chip=1 row=19 data=0x7d5e
+expect memory chip=0 row=20 data=0xe900
+expect memory chip=1 row=20 data=0x6928
+expect memory chip=0 row=21 data=0x5530
+expect memory chip=1 row=21 data=0x820a
+expect memory chip=0 row=22 data=0xd018
+expect memory chip=1 row=22 data=0x2e3e
+expect memory chip=0 row=23 data=0xcc00
+expect memory chip=1 row=23 data=0x3fe2
+expect memory chip=0 row=24 data=0x6890
+expect memory chip=1 row=24 data=0x8735
+expect memory chip=0 row=25 data=0x9850
+expect memory chip=1 row=25 data=0xd959
+expect memory chip=0 row=26 data=0x0830
+expect memory chip=1 row=26 data=0xb6ec
+expect memory chip=0 row=27 data=0x2f60
+expect memory chip=1 row=27 data=0x26ae
+expect memory chip=0 row=28 data=0xc5b8
+expect memory chip=1 row=28 data=0x7cb5
+expect memory chip=0 row=29 data=0x5e60
+expect memory chip=1 row=29 data=0x4aca
+expect memory chip=0 row=30 data=0x5660
+expect memory chip=1 row=30 data=0x0ce5
+expect memory chip=0 row=31 data=0xa010
+expect memory chip=1 row=31 data=0x5c79
+expect memory chip=0 row=32 data=0xe84d
+expect memory chip=1 row=32 data=0x723f
+expect memory chip=0 row=33 data=0x5874
+expect memory chip=1 row=33 data=0x9dee
+expect memory chip=0 row=34 data=0x6998
+expect memory chip=1 row=34 data=0x64ea
+expect memory chip=0 row=35 data=0x8140
+expect memory chip=1 row=35 data=0x1d83
+expect memory chip=0 row=36 data=0x75a0
+expect memory chip=1 row=36 data=0xa249
+expect memory chip=0 row=37 data=0xf200
+expect memory chip=1 row=37 data=0xef2c
+expect memory chip=0 row=38 data=0xf938
+expect memory chip=1 row=38 data=0x7095
+expect memory chip=0 row=39 data=0x2540
+expect memory chip=1 row=39 data=0xfb52
+expect memory chip=0 row=40 data=0x23d8
+expect memory chip=1 row=40 data=0x2a38
+expect memory chip=0 row=41 data=0x8bf8
+expect memory chip=1 row=41 data=0xa047
+expect memory chip=0 row=42 data=0x21d8
+expect memory chip=1 row=42 data=0x805d
+expect memory chip=0 row=43 data=0x43a8
+expect memory chip=1 row=43 data=0xacd4
+expect memory chip=0 row=44 data=0xc020
+expect memory chip=1 row=44 data=0x060f
+expect memory chip=0 row=45 data=0xef10
+expect memory chip=1 row=45 data=0x7f17
+expect memory chip=0 row=46 data=0xf2c8
+expect memory chip=1 row=46 data=0x5c46
+expect memory chip=0 row=47 data=0xfac0
+expect memory chip=1 row=47 data=0x1639
+expect memory chip=0 row=48 data=0xb218
+expect memory chip=1 row=48 data=0x7f42
+expect memory chip=0 row=49 data=0xfda0
+expect memory chip=1 row=49 data=0xaa35
+expect memory chip=0 row=50 data=0x3110
+expect memory chip=1 row=50 data=0xd9de
+expect memory chip=0 row=51 data=0x6028
+expect memory chip=1 row=51 data=0x9364
+expect memory chip=0 row=52 data=0xb5d0
+expect memory chip=1 row=52 data=0x9797
+expect memory chip=0 row=53 data=0x2848
+expect memory chip=1 row=53 data=0xb869
+expect memory chip=0 row=54 data=0x9098
+expect memory chip=1 row=54 data=0x04f1
+expect memory chip=0 row=55 data=0xdf38
+expect memory chip=1 row=55 data=0x899c
+expect memory chip=0 row=56 data=0x4198
+expect memory chip=1 row=56 data=0x1cde
+expect memory chip=0 row=57 data=0x26c8
+expect memory chip=1 row=57 data=0xf1fb
+expect memory chip=0 row=58 data=0x73c8
+expect memory chip=1 row=58 data=0x48f3
+expect memory chip=0 row=59 data=0x8640
+expect memory chip=1 row=59 data=0x31fb
+expect memory chip=0 row=60 data=0xe220
+expect memory chip=1 row=60 data=0x5b4e
+expect memory chip=0 row=61 data=0x3dd8
+expect memory chip=1 row=61 data=0x8ffc
+expect memory chip=0 row=62 data=0x0690
+expect memory chip=1 row=62 data=0x60e9
+expect memory chip=0 row=63 data=0xa9d8
+expect memory chip=1 row=63 data=0x81a8
+expect plane flag0 chip=0 value=0xa9d9
+expect plane flag0 chip=1 value=0xa3a8

@@ -1,0 +1,4 @@
+cm2-array-test 1
+machine processors 4096 memory-bits 64 sections 4 first-chip 64 chip beta
+read chip-select.3=0x1fff chip-select.0=0x1040 addr=3
+expect stop part-unmodeled

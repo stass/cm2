@@ -1,0 +1,68 @@
+<p class="lede">The chapters describe the machine&rsquo;s registers where
+they matter to the story, and the reference manual gives their full bit
+layouts. This appendix is a finder: for each register, what it holds,
+which chapter of this book explains it, and where the manual and its
+microcode companion lay it out bit by bit. The bit maps themselves are
+kept in one place only, the manual, so that they cannot drift apart.</p>
+
+<h2 id="reg-front-end">Registers the front end reaches</h2>
+
+<table>
+<caption>The interface board, the Nexus and the sequencer, as the front end sees them</caption>
+<thead>
+<tr><th>Register</th><th>What it holds</th><th>In this book</th><th>Bit layout</th></tr>
+</thead>
+<tbody>
+<tr><td>the VME interface board&rsquo;s register block</td><td>the addresses at which a Sun front end reaches the board, the Nexus and the sequencer</td><td><a data-chapter="febi"></a></td><td><a data-manual="10.2"></a></td></tr>
+<tr><td>the board&rsquo;s control/status register</td><td>its settings, interrupt enables and recorded events</td><td><a data-chapter="febi"></a></td><td><a data-manual="10.2"></a></td></tr>
+<tr><td>HSTAT</td><td>the live state of the HBUS and of the sequencer&rsquo;s FIFOs</td><td><a data-chapter="febi"></a></td><td><a data-manual="10.2"></a></td></tr>
+<tr><td>Nexus registers 0 to 3</td><td>the connections between front ends and sequencers, a software lock, the Nexus&rsquo;s small non-volatile memory, errors and the choice of clock</td><td><a data-chapter="febi"></a></td><td><a data-manual="3.3"></a></td></tr>
+<tr><td><a data-term="ucsr0">UCSR0</a></td><td>the sequencer&rsquo;s control register: run, reset, error masks, trap requests, FIFO state</td><td><a data-chapter="febi"></a></td><td><a data-manual="10.2"></a></td></tr>
+<tr><td>status register 1 (UCSR1)</td><td>the errors the sequencer has recorded</td><td><a data-chapter="traps"></a></td><td><a data-manual="8.5"></a></td></tr>
+<tr><td>UCCSA and UCCSD</td><td>the control-store address and data, through which microcode is loaded and a trap&rsquo;s address and microword are read</td><td><a data-chapter="cold-boot"></a></td><td><a data-manual="10.3"></a></td></tr>
+<tr><td>sequencer register 2</td><td>the sequencer&rsquo;s configuration: its number, the machine size, its share of processors, the memory size, and the enable and status bits for writing the small non-volatile memories</td><td><a data-chapter="cold-boot"></a></td><td><a data-manual="10.3"></a></td></tr>
+<tr><td>sequencer register 3</td><td>the interface to the sequencer&rsquo;s small non-volatile memory</td><td><a data-chapter="febi"></a></td><td><a data-manual="10.3"></a></td></tr>
+</tbody>
+</table>
+
+<h2 id="reg-inside">Registers inside the machine</h2>
+
+<table>
+<caption>Registers of the sequencer and of the chips</caption>
+<thead>
+<tr><th>Register</th><th>What it holds</th><th>In this book</th><th>Bit layout</th></tr>
+</thead>
+<tbody>
+<tr><td>the sequencer&rsquo;s 64 ALU registers, and their names in IMPs</td><td>working registers of the microcode and of <a data-term="imp">IMPs</a></td><td><a data-chapter="sequencer-board"></a>, <a data-chapter="imps-cmis"></a></td><td><a data-manual="13.3"></a></td></tr>
+<tr><td><a data-term="maddr">MADDR</a> and the bound registers</td><td>the memory address for the processors, and the limits it is checked against</td><td><a data-chapter="sequencer-board"></a>, <a data-chapter="memory"></a></td><td><a data-microcode="2.8"></a></td></tr>
+<tr><td>the chip-select register</td><td>the chip that a READ or a LOADI acts on, or, with bit 12 set, a board&rsquo;s matrix RUG</td><td><a data-chapter="memory"></a></td><td><a data-manual="5.8"></a></td></tr>
+<tr><td>a matrix board&rsquo;s matrix RUG</td><td>the board&rsquo;s status, its configuration memory, and the clearing of its bus parity error</td><td><a data-chapter="memory"></a></td><td><a data-manual="5.8"></a></td></tr>
+<tr><td>the <a data-term="dispatch-register">dispatch register</a></td><td>an address or count the microcode has computed: the dispatch code of each command from the front end, the entry of each IMP step, the target of a computed jump, or a loop count for the sequencer chip&rsquo;s counter</td><td><a data-chapter="dispatch"></a>, <a data-chapter="imps-cmis"></a></td><td><a data-microcode="4.3"></a></td></tr>
+<tr><td>the time-sharing register</td><td>the state the microcode reports to the front end while programs take turns</td><td><a data-chapter="driver"></a></td><td><a data-microcode="2.10"></a></td></tr>
+<tr><td>the processor chip&rsquo;s <a data-term="rug">RUG</a> registers</td><td>chip settings: error flags, cube and router controls, the flipper</td><td><a data-chapter="memory"></a></td><td><a data-manual="4.3"></a></td></tr>
+<tr><td>the SPRINT chip&rsquo;s configuration register</td><td>error enables, memory size, test modes</td><td><a data-chapter="sprint"></a></td><td><a data-manual="6.2"></a></td></tr>
+</tbody>
+</table>
+
+<p>Where the manual itself gives only a summary, as for the RUG registers
+of the processor chip, the source it cites holds the detail: the chip
+specification <ref>BETA pp. 15-18</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>This appendix says where each register is described, in this book and
+in the reference manual and its companion.</li>
+<li>The bit layouts are kept only in the manual, so that the book and the
+manual cannot disagree about them.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The register layouts the finder points to come from the driver and its
+headers in the 1992 software, Thinking Machines&rsquo; Lisp code for the
+interface board and the Nexus on the 1991 tapes, the cold-boot loader, the
+sequencer drawings of 1987 and the Beta chip specification, as cited in the
+reference manual, <a data-manual="3.3"></a>, <a data-manual="10.2"></a>
+and <a data-manual="10.3"></a>, and in the microcode companion,
+<a data-microcode="2"></a>.</p>
+</section>

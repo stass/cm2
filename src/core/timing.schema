@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The cost model's state, in saved-form order (docs/design-timing.md
+# section 5.2). Its hooks are in src/core/timing.c: the check of a pending
+# record's CLK-CNTL code and the state's relations, which bound the next
+# start, keep the records of sections the machine lacks the reset word's
+# and hold a waiting refresh request to the refresh interval.
+output src/core/timing_state_types_gen.h src/core/timing_state_gen.h src/core/timing_state_gen.c
+include cm2/bundle.h
+uses core/timing_impl.h
+context cm2_timing_context_t
+
+owner cm2_timing_record struct=declared
+	means A word's timing codes, as microword-gen writes them.
+reset power_up
+field clk_cntl u4 ctype=uint8_t role=canonical check reset.power_up=0
+field ref_cntl bool role=canonical reset.power_up=0
+field sync_cntl bool role=canonical reset.power_up=0
+field new_page bool role=canonical reset.power_up=0
+
+owner cm2_timing_state hooks=relations restore
+	means When the next slot starts, each section's pending record, the
+	means sections in use, and whether a refresh request waits.
+reset power_up
+field next_start_tick u64 role=canonical reset.power_up=0
+	means the next slot's start, in ticks
+field pending owner:cm2_timing_record count=CM2_ARRAY_MAX_SECTIONS role=canonical reset.power_up=nested
+	means the record of the last word each section's core issued
+field sections u8 ctype=uint32_t role=parameter
+	means the sections in use: 1, 2 or 4
+field refresh_pending bool role=canonical reset.power_up=0
+	means a refresh request waits

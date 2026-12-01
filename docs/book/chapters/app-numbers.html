@@ -1,0 +1,94 @@
+<p class="lede">This appendix collects the machine&rsquo;s main quantities
+on one page, each with its source and the chapter that explains it. The
+reference manual keeps a longer table of the same kind
+(<a data-manual="A"></a>).</p>
+
+<h2 id="num-array">The processors and their memory</h2>
+
+<table>
+<caption>The processor array</caption>
+<thead>
+<tr><th>Quantity</th><th>Value</th><th>Explained in</th></tr>
+</thead>
+<tbody>
+<tr><td>processors per processor chip</td><td>16 <ref>TS90 p. 95</ref></td><td><a data-chapter="one-bit-processor"></a></td></tr>
+<tr><td>processor chips in a full machine</td><td>4,096, so 65,536 processors <ref>TS87 p. 24; TS90 p. 95</ref></td><td><a data-chapter="hypercube"></a></td></tr>
+<tr><td>dimensions of the hypercube between chips</td><td>12 <ref>TS90 p. 95</ref></td><td><a data-chapter="hypercube"></a></td></tr>
+<tr><td>truth tables per instruction</td><td>two of 8 bits each <ref>TS90 p. 91; BETA pp. 4-5</ref></td><td><a data-chapter="one-bit-processor"></a></td></tr>
+<tr><td>flags per processor</td><td>8 numbers: 4 general, 2 reserved, the router&rsquo;s and a constant 0 <ref>BETA p. 5; ARC61 tape 2, cm-optional defs/beta/f6101/chip-specification.sbin4</ref></td><td><a data-chapter="one-bit-processor"></a></td></tr>
+<tr><td>memory per processor</td><td>64K, 256K or 1M bits, by the size of the memory chips <ref>TS87 p. 24; TS90 p. 12; CMIS p. 7; PARIS60 pp. 700-701</ref></td><td><a data-chapter="memory"></a></td></tr>
+<tr><td>bit address</td><td>20 bits <ref>CMIS p. 7</ref></td><td><a data-chapter="memory"></a></td></tr>
+<tr><td>memory word of one chip</td><td>16 data bits and 6 check bits <ref>TS90 p. 92</ref></td><td><a data-chapter="memory"></a></td></tr>
+<tr><td>processors per floating-point unit</td><td>32, the two chips of a node <ref>CMIS p. 7</ref></td><td><a data-chapter="sprint"></a></td></tr>
+<tr><td>transposer</td><td>32 &times; 32 bits <ref>CMIS p. 8</ref></td><td><a data-chapter="sprint"></a></td></tr>
+<tr><td>floating-point instruction</td><td>9-bit static and 24-bit dynamic part <ref>CMIS p. 9</ref></td><td><a data-chapter="weitek"></a></td></tr>
+<tr><td>front-panel lights</td><td>one per processor chip, 4,096 in a full machine, red, on the front and the back <ref>TR88 p. 7; TS90 p. 85</ref></td><td><a data-chapter="memory"></a></td></tr>
+</tbody>
+</table>
+
+<h2 id="num-sequencer">The sequencer</h2>
+
+<table>
+<caption>The sequencer</caption>
+<thead>
+<tr><th>Quantity</th><th>Value</th><th>Explained in</th></tr>
+</thead>
+<tbody>
+<tr><td>sequencers per machine</td><td>up to 4 <ref>TS87 p. 30</ref></td><td><a data-chapter="big-idea"></a></td></tr>
+<tr><td>microword</td><td>128 bits <ref>rev-4-uwdefs</ref></td><td><a data-chapter="microword"></a></td></tr>
+<tr><td>control store</td><td>65,536 microwords <ref>SEQSCH sheet 25</ref></td><td><a data-chapter="sequencer-board"></a></td></tr>
+<tr><td>ALU registers</td><td>64 <ref>IMP p. 11</ref></td><td><a data-chapter="sequencer-board"></a></td></tr>
+<tr><td><a data-term="scratch-ram">scratch RAM</a></td><td>16K words, that is 16,384; 64K on a later sequencer that the 1991 definitions call rev 5 <ref>IMP p. 21; ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp</ref></td><td><a data-chapter="sequencer-board"></a></td></tr>
+<tr><td>input FIFO</td><td>512 words of 32 bits in the chips, 513 with the word waiting at the head <ref>SEQSCH sheet 1; ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref></td><td><a data-chapter="dispatch"></a></td></tr>
+<tr><td>the CM clock</td><td>7&nbsp;MHz on a CM-2; 8 or 10&nbsp;MHz on a CM-200 <ref>RN611 p. 12</ref></td><td><a data-chapter="timing"></a></td></tr>
+<tr><td>a cycle when the microword names no other length</td><td>4 ticks <ref>rev-4-uwdefs, CLK CNTL</ref></td><td><a data-chapter="timing"></a></td></tr>
+</tbody>
+</table>
+
+<h2 id="num-outside">Front ends and I/O</h2>
+
+<table>
+<caption>Front ends and I/O</caption>
+<thead>
+<tr><th>Quantity</th><th>Value</th><th>Explained in</th></tr>
+</thead>
+<tbody>
+<tr><td>front ends per machine</td><td>up to 4, through the Nexus <ref>TS87 p. 12</ref></td><td><a data-chapter="febi"></a></td></tr>
+<tr><td>the interface board&rsquo;s register block</td><td>64 kilobytes <ref>ARC611 sys/cmreg.h</ref></td><td><a data-chapter="febi"></a></td></tr>
+<tr><td>CMIO bus</td><td>64 data, 8 parity and 8 control lines; up to 16 devices; up to 50 megabytes a second <ref>TS90 pp. 101-103</ref></td><td><a data-chapter="io"></a></td></tr>
+<tr><td>framebuffer</td><td>2,048 &times; 1,024 pixels <ref>TS90 pp. 115-116</ref></td><td><a data-chapter="io"></a></td></tr>
+</tbody>
+</table>
+
+<h2 id="num-image">The recovered microcode</h2>
+
+<table>
+<caption>The microcode image of the 1992 software</caption>
+<thead>
+<tr><th>Quantity</th><th>Value</th><th>Explained in</th></tr>
+</thead>
+<tbody>
+<tr><td>size of the image file</td><td>1,788,796 bytes <ref>ARC611 microcode-cm2/paris-ucode.cs</ref></td><td><a data-chapter="archaeology"></a></td></tr>
+<tr><td>microwords in the image&rsquo;s shared pool</td><td>79,031 <ref>ARC611 microcode-cm2/paris-ucode.cs</ref></td><td><a data-chapter="archaeology"></a></td></tr>
+<tr><td>addresses used</td><td>60,812 in the primary layout, 63,342 in the alternate one for machines with WTL3164s <ref>ARC611 microcode-cm2/paris-ucode.cs</ref></td><td><a data-chapter="cold-boot"></a></td></tr>
+</tbody>
+</table>
+
+<section class="in-short">
+<ul>
+<li>A full CM-2 has 4,096 chips of 16 processors, joined by a 12-dimensional
+hypercube, with up to a million bits of memory per processor.</li>
+<li>Up to four sequencers, each with a control store of 65,536 microwords
+of 128 bits, run at a 7&nbsp;MHz clock on a CM-2.</li>
+<li>The recovered microcode holds a pool of 79,031 microwords, arranged in
+two layouts.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>Each number is cited to the document it comes from; the counts for the
+microcode image were measured on the image of the 1992 software and are
+recorded in this project&rsquo;s research survey. The reference
+manual&rsquo;s table of key numbers, <a data-manual="A"></a>, gives more of
+them.</p>
+</section>

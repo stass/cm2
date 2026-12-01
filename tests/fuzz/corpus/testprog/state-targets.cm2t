@@ -1,0 +1,8 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta
+init pipeline section=0 entry=1 global-cycle=1 read=driven read-data=0x1234
+init written machine alu-sum value=1
+init machine cond-source=loadi-unmatched
+store
+expect sense global=0 read=0x1234 error=0
+expect inference power-up-zero

@@ -1,0 +1,8 @@
+# A view member naming a field.
+# expect: member source view=ODD-PARITY is not field=, view or formed=
+# research: member source view=ODD-PARITY is not field=, view or formed=
+@@ old
+member cycle odd 1 view cite=
+@@ new
+member cycle odd 1 view=ODD-PARITY cite=
+@@ end

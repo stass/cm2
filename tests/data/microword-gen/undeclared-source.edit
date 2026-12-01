@@ -1,0 +1,8 @@
+# DP-CN cites a source no source line declares.
+# expect: cite of undeclared source S-NONE
+# research: cite of undeclared source S-NONE
+@@ old
+  cite S-UWDEFS:0x5f35
+@@ new
+  cite S-NONE:0x5f35
+@@ end

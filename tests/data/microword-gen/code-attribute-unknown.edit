@@ -1,0 +1,9 @@
+# A misspelt code attribute, use= for uses=: were it ignored, the word
+# would use the performance monitor without its read set saying so.
+# expect: code PM-LOW: unknown attribute use
+# research: code PM-LOW: unknown attribute use
+@@ old
+  code 14 PM-LOW            uses=pm
+@@ new
+  code 14 PM-LOW            use=pm
+@@ end

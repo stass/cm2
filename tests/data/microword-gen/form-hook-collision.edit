@@ -1,0 +1,8 @@
+# A formed member whose hook, microword_form_ and its name, is the name
+# of the generated member table, microword_form_members.
+# expect: the generated name microword_form_members is not unique
+@@ old
+member cycle fp_ld_stat 1 formed=LIT-VERT
+@@ new
+member cycle members 1 formed=LIT-VERT
+@@ end

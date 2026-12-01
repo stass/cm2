@@ -1,0 +1,10 @@
+# A second requires rule for DBUS-SRC-SEL and LIT-VERT that shares the
+# premise value 11 with the first.
+# expect: requires rule for LIT-VERT under DBUS-SRC-SEL 11 repeats line {old-line}
+# research: requires rule for LIT-VERT under DBUS-SRC-SEL 11 repeats line {old-line}
+@@ old
+requires DBUS-SRC-SEL:11 => LIT-VERT:0,1,2 cite=S-UWDEFS:0x61e8
+@@ new
+requires DBUS-SRC-SEL:11 => LIT-VERT:0,1,2 cite=S-UWDEFS:0x61e8
+requires DBUS-SRC-SEL:10,11 => LIT-VERT:0 cite=S-UWDEFS
+@@ end

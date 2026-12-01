@@ -1,0 +1,8 @@
+cm2-array-test 1
+machine processors 16384 memory-bits 64 sections 2 chip beta io framebuffer:3:2
+init written all
+nop io-cntl=1 io-select=0x3ff
+raw opcode=0 instr=0x8f00 io-cntl=2 io-select=0x3 addr=0
+loada addr=0 io-cntl=3 io-select=0x12
+store addr=0 we-cntl=hi-lo io-cntl=6 io-select=0x10
+nop io-cntl=7

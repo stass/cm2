@@ -1,0 +1,10 @@
+# A recorder member named microword with a bit named TEXT-MAX makes the
+# generated bit constant CM2_MICROWORD_TEXT_MAX, which cm2/microcode.h, a
+# hand-written header that src/seq/microword_gen.h includes, defines. The
+# macro would replace the generated name, so the table is refused.
+# expect: the generated name CM2_MICROWORD_TEXT_MAX meets a macro of include/cm2/microcode.h
+@@ old
+member recorder seq_marks 32 view bits=SEQ-START-AT-ZERO,
+@@ new
+member recorder microword 32 view bits=TEXT-MAX,
+@@ end

@@ -1,0 +1,7 @@
+# A bits= list naming MADDR twice.
+# expect: member provenance names bit MADDR twice
+@@ old
+bits=MADDR,CHIP-SELECT,ODD,ALU-BYTE
+@@ new
+bits=MADDR,CHIP-SELECT,ODD,MADDR
+@@ end

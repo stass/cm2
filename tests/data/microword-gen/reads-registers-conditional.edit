@@ -1,0 +1,8 @@
+# IO-CNTL-SF, present under some LIT-VERT values only, made a register
+# address.
+# expect: field IO-CNTL-SF reads registers but is not present in every word
+@@ old
+field IO-CNTL-SF 50 3 when=LIT-VERT:2,3
+@@ new
+field IO-CNTL-SF 50 3 when=LIT-VERT:2,3 reads=registers
+@@ end

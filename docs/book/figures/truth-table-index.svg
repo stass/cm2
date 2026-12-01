@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 300" width="780" height="300" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>How the ALU looks up a result in a truth table</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+  </defs>
+
+  <!-- the three inputs -->
+  <text x="40" y="34" font-size="13" fill="#4a5260">the three inputs</text>
+  <g text-anchor="middle">
+    <rect x="40" y="46" width="56" height="44" rx="6" fill="#e6f4ea" stroke="#2f855a" stroke-width="2"/>
+    <text x="68" y="66" font-size="12">A</text><text x="68" y="83" font-weight="bold" font-size="16">1</text>
+    <rect x="106" y="46" width="56" height="44" rx="6" fill="#e6f4ea" stroke="#2f855a" stroke-width="2"/>
+    <text x="134" y="66" font-size="12">B</text><text x="134" y="83" font-weight="bold" font-size="16">1</text>
+    <rect x="172" y="46" width="56" height="44" rx="6" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="2"/>
+    <text x="200" y="66" font-size="12">F</text><text x="200" y="83" font-weight="bold" font-size="16">0</text>
+  </g>
+  <g text-anchor="middle" font-size="12" fill="#4a5260">
+    <text x="68" y="108">worth 4</text><text x="134" y="108">worth 2</text><text x="200" y="108">worth 1</text>
+  </g>
+
+  <!-- the position -->
+  <line x1="236" y1="68" x2="282" y2="68" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="290" y="44" width="200" height="48" rx="6" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="390" y="64" text-anchor="middle" font-size="13">4&#215;1 + 2&#215;1 + 1&#215;0</text>
+  <text x="390" y="83" text-anchor="middle" font-weight="bold">= position 6</text>
+
+  <!-- the table -->
+  <text x="190" y="164" text-anchor="end" font-size="13">truth table for</text>
+  <text x="190" y="181" text-anchor="end" font-size="13">&#8220;A and B&#8221;</text>
+  <g text-anchor="middle" font-size="12" fill="#4a5260">
+    <text x="226" y="146">7</text><text x="270" y="146">6</text><text x="314" y="146">5</text><text x="358" y="146">4</text>
+    <text x="402" y="146">3</text><text x="446" y="146">2</text><text x="490" y="146">1</text><text x="534" y="146">0</text>
+  </g>
+  <text x="580" y="146" font-size="12" fill="#4a5260">position</text>
+  <g fill="#fff4e5" stroke="#c05621" stroke-width="1.5">
+    <rect x="204" y="154" width="44" height="40"/>
+    <rect x="248" y="154" width="44" height="40" fill="#fde2c2" stroke-width="3"/>
+    <rect x="292" y="154" width="44" height="40"/><rect x="336" y="154" width="44" height="40"/>
+    <rect x="380" y="154" width="44" height="40"/><rect x="424" y="154" width="44" height="40"/>
+    <rect x="468" y="154" width="44" height="40"/><rect x="512" y="154" width="44" height="40"/>
+  </g>
+  <g text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18">
+    <text x="226" y="180">1</text><text x="270" y="180" font-weight="bold">1</text><text x="314" y="180">0</text><text x="358" y="180">0</text>
+    <text x="402" y="180">0</text><text x="446" y="180">0</text><text x="490" y="180">0</text><text x="534" y="180">0</text>
+  </g>
+  <text x="580" y="179" font-size="12" fill="#4a5260">output bit</text>
+
+  <!-- pointer from the position to the table -->
+  <path d="M390,92 L390,118 L270,118 L270,150" fill="none" stroke="#c05621" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- the result -->
+  <line x1="270" y1="196" x2="270" y2="234" stroke="#c05621" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="270" y="256" text-anchor="middle" font-weight="bold">output = 1</text>
+  <text x="380" y="240" font-size="12" fill="#4a5260">Written with position 7 on the left, the table reads</text>
+  <text x="380" y="256" font-size="12" fill="#4a5260">11000000: 1 only where A and B are both 1</text>
+  <text x="380" y="272" font-size="12" fill="#4a5260">(positions 6 and 7), whatever F is.</text>
+</svg>

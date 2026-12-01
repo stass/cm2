@@ -1,0 +1,7 @@
+# Two codes of YBUS-SRC-SEL named ALU.
+# expect: field YBUS-SRC-SEL has two codes named ALU
+@@ old
+  code 1 BYPASS  ALU bypass buffer
+@@ new
+  code 1 ALU     ALU bypass buffer
+@@ end

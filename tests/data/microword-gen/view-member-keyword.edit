@@ -1,0 +1,8 @@
+# A view member named by a C keyword, which cannot be a member of
+# microword_datapath_t.
+# expect: view member int is not a valid C member name
+@@ old
+member cycle fp_ld_stat 1 formed=LIT-VERT cite=
+@@ new
+member cycle fp_ld_stat 1 formed=LIT-VERT view=int cite=
+@@ end

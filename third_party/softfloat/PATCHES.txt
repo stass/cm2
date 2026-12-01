@@ -1,0 +1,41 @@
+cm2's local patches to Berkeley SoftFloat Release 3e
+====================================================
+
+This tree is the Release 3e distribution (docs/design.md section 2.2 gives
+its URL and SHA-256) with the three changes below and this file. Each
+change removes undefined behavior that UndefinedBehaviorSanitizer reports
+when TestFloat's testsoftfloat checks the half-precision and 80-bit
+functions (make check-ubsan; the function list is TESTFLOAT_FUNCTIONS in
+the top-level Makefile). None changes a result or an exception flag: each
+patched path produced, on the hosts cm2 runs on, the value the patch now
+computes without the undefined operation, and testsoftfloat finds no
+errors in any rounding mode, rounding precision or tininess mode at
+levels 1 and 2. Each changed line carries a "cm2 patch (PATCHES.txt)"
+comment.
+
+The berkeley-softfloat-3 repository at revision
+b64af41c3276f97f0e181920400ee056b9c88037 (the copy QEMU 11.1.2 bundles)
+has the same code at all three places. When SoftFloat is updated,
+reapply the changes that the new release does not make itself.
+
+1. source/f16_rem.c, in f16_rem
+   `rem' is a uint16_t, so `rem<<(expDiff + 30)' shifts a promoted int,
+   and shifts of up to 29 places overflow it. The computation is meant
+   to be modulo 2^16 (the result is stored back into the uint16_t), so
+   the patch converts `rem' to uint32_t before the shift.
+
+2. source/s_addMagsExtF80.c, in softfloat_addMagsExtF80
+   When both operands have a zero exponent, the sum of their
+   significands goes to softfloat_normSubnormalExtF80Sig, which needs a
+   non-zero significand: for zero it shifts a 64-bit value by 64. Adding
+   two zeros reached it. The patch returns the zero of the result's sign
+   directly when the sum is zero, which is what the rounding path made
+   of the unshifted zero.
+
+3. source/s_normRoundPackToExtF80.c, in softfloat_normRoundPackToExtF80
+   When the whole 128-bit significand is zero (an exact zero remainder
+   from extF80_rem), the leading-zero count is 64, and
+   softfloat_shortShiftLeft128, whose shift must be 1 to 63, shifted by
+   64 (include/primitives.h, lines 273 and 274). The patch skips the
+   shift when the significand is zero; there is nothing to normalize, and
+   rounding a zero significand packs a zero as before.

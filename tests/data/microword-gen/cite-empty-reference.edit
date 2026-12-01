@@ -1,0 +1,8 @@
+# A cite with an empty reference between two commas.
+# expect: bad citation S-UWDEFS,,0xad7
+# research: bad citation S-UWDEFS,,0xad7
+@@ old
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7
+@@ new
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS,,0xad7
+@@ end

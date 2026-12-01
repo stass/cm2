@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The SPRINT part's state (design-sprint-fpu.md 5.5, decision D27): the
+# private root, whose owning file src/sprint/sprint.c keeps every node's
+# fields in block-major arrays and gathers one node's element from them;
+# one control element per section, one block element per block and one
+# node element per node, each array's live count the machine's number of
+# those; and the FPU's control and per-node owners (design-fpu.md 5.4),
+# which a machine without FPUs keeps zero and saves none of.
+#
+# The FPU's control owners are generated here rather than declared in
+# src/fpu/fpu.h: a declared struct must hold its fields unpadded, and
+# their 64-bit clocks beside narrow fields pad.
+output src/sprint/sprint_state_types_gen.h src/sprint/sprint_state_gen.h src/sprint/sprint_state_gen.c src/sprint/sprint_state_gen.inc
+owning src/sprint/sprint.c
+include fpu/fpu.h
+uses sprint/sprint_impl.h
+context sprint_context_t
+
+owner fpu_result
+	means A result in flight: empty with writes 0 and every field zero
+	means (design-fpu.md 5.1).
+field clock u64 role=canonical
+	means the clock at whose end it lands
+field writes u12 role=canonical
+	means the FPU_WRITE_ bits: what it writes
+field reg u5 role=canonical
+	means with FPU_WRITE_REG, the register, 0 to 31
+field dreg u5 role=canonical
+	means with FPU_WRITE_DREG, the WTL3164's D register, 0 to 31
+field temp u2 role=canonical
+	means with FPU_WRITE_TEMP, the temporary, 1 to 3
+
+owner fpu_drive
+	means A store's word in flight: empty when all zero (design-fpu.md
+	means 5.1).
+field valid bool role=canonical
+	means whether the stage holds a word
+field clock u64 role=canonical
+	means the word is on the float bus in the word after this clock
+
+owner fpu_pending
+	means The WTL3132's instruction formed but not yet decided
+	means (design-fpu.md 6.1).
+field valid bool role=canonical
+	means whether an instruction is pending
+field clock u64 role=canonical
+	means the word that formed it
+field static_field u9 role=canonical
+	means the static latch it formed from
+field dynamic_field u24 role=canonical
+	means the dynamic latch it formed from
+field bus u2 role=canonical
+	means an fpu_bus_t: who drove its bus word
+field unwritten bool role=canonical
+	means whether it read a class its section has not written
+field finishing_writes u8 role=canonical
+	means the FPU_WRITE_ bits of the result finishing in its first cycle,
+	means 0 for none: the C write a floadrc or an fload overrides and the
+	means Status update fclsr's clear follows derive from it at decide time
+field finishing_reg u5 role=canonical
+	means with FPU_WRITE_REG in finishing_writes, that result's register;
+	means 0 otherwise
+
+owner fpu_control
+	means What every FPU of a section shares, kept once per block
+	means (design-fpu.md 5.1); all zero on a machine without FPUs.
+field static_latch u9 role=canonical
+	means fp_instr bits 8:0 at the last LD STAT
+field dynamic_latch u24 role=canonical
+	means fp_instr bits 23:0 of the last dynamic word
+field mode u13 role=canonical
+	means the WTL3132 mode register, M12:M0
+field mode_clock u64 role=canonical
+	means WTL3132: the acting word of the last fmode
+field code_reg u42 role=canonical
+	means WTL3164: the code register, the code word C41:C0
+field code_clock u64 role=canonical
+	means WTL3164: the latest status code landed at the end of it
+field fpex_clock u64 role=canonical
+	means WTL3164: the latest FPEX event took place at the end of it
+field written u64 count=2 role=canonical
+	means the section's written FPU classes: latches, mode, the model's
+field pending owner:fpu_pending role=canonical
+	means the WTL3132's pending instruction
+field result owner:fpu_result count=FPU_RESULT_STAGES role=canonical
+	means results due two words after their acting word, at clock mod 3
+field longop owner:fpu_result count=FPU_LONG_STAGES role=canonical
+	means WTL3164 divides and square roots
+field drive owner:fpu_drive count=FPU_DRIVE_STAGES role=canonical
+	means stores' words, at clock mod 3
+
+owner wtl3132_node
+	means One node's WTL3132 (design-fpu.md 5.2).
+field reg u32 count=32 role=canonical
+	means the register file
+field treg u32 count=3 role=canonical
+	means temporaries 1 to 3
+field flags u3 role=canonical
+	means Zero, Condition and Status in bits 0 to 2
+field result u32 count=FPU_RESULT_STAGES role=canonical
+	means each result stage's value
+field result_flags u3 count=FPU_RESULT_STAGES role=canonical
+	means the flags each result stage writes
+field drive u32 count=FPU_DRIVE_STAGES role=canonical
+	means each drive stage's word
+field operand u32 count=6 role=canonical
+	means each operand bank's bus or stored word, A and B: bank k at 3k
+
+owner wtl3164_node
+	means One node's WTL3164 (design-fpu.md 5.2).
+field reg u64 count=32 role=canonical
+	means the register file
+field xyt u64 count=4 role=canonical
+	means X, Y, T0 and T1
+field sr u8 count=12 role=canonical
+	means the status registers SR0 to SR11
+field lines u5 role=canonical
+	means the status code on S3 to S0 in bits 3:0, and in bit 4 FPEX for
+	means the clock control.fpu.fpex_clock names
+field result_c u64 count=FPU_RESULT_STAGES role=canonical
+	means each result stage's C value, the ALU's
+field result_d u64 count=FPU_RESULT_STAGES role=canonical
+	means each result stage's D value, the multiplier's
+field result_exc u8 count=FPU_RESULT_STAGES role=canonical
+	means the result exceptions each result stage raised
+field result_code u7 count=FPU_RESULT_STAGES role=canonical
+	means the status code each result stage drives in bits 3:0, its FPEX
+	means bit in bit 4, its carry in bit 5 and its compare condition in
+	means bit 6
+field longop u64 count=FPU_LONG_STAGES role=canonical
+	means each long stage's value
+field longop_exc u8 count=FPU_LONG_STAGES role=canonical
+	means the exceptions each long stage raised
+field longop_code u5 count=FPU_LONG_STAGES role=canonical
+	means the status code and FPEX each long stage drives
+field drive u32 count=FPU_DRIVE_STAGES role=canonical
+	means each drive stage's word
+
+owner sprint_control
+	means What every node of a section shares, kept once per block and
+	means equal in every block of the section (design-sprint-fpu.md 5.3).
+field settled u64 role=canonical
+	means the section clock the blocks are settled to
+field last_word u64 role=canonical
+	means the clock after the last SOP, ISOP, SPRINT-RUG, LBL or LBH; 0
+	means before any
+field last_facts u7 role=canonical
+	means the SPRINT_LAST_ bits of that word
+field captured bool role=canonical
+	means whether a status capture has run since power-up
+field ia_clock u64 role=canonical
+	means the clock at whose end the address in flight lands, 0 when
+	means none is in flight
+field fpu owner:fpu_control role=canonical
+	means the FPU's control state
+
+owner sprint_block hooks=relations
+	means One block's written SPRINT classes (design-sprint-fpu.md 5.3).
+field written u64 count=3 role=canonical
+	means a bit per class of SPRINT state, SPRINT_CLASSES in use
+
+owner sprint_node hooks=relations,live
+	means One node's SPRINT chip and its FPU, as the saved form holds it.
+field vp_base u20 role=canonical
+	means SPRINT-RUG register 0: the indirect-address base
+field vp_size u20 role=canonical
+	means register 1: the indirect-address bound
+field vp_scratch u20 role=canonical
+	means register 2: the scratch address
+field status u18 role=canonical
+	means register 3: the error flags and the two syndromes
+field config u19 mask=0x70fff role=canonical
+	means register 4 as stored, bits 15:12 never stored
+field ptr u5 count=4 role=canonical
+	means register 5: the pointers of transposers A to D
+field status_ptr u5 role=canonical
+	means register 6: the status pointer
+field ras_cas u20 role=canonical
+	means register 7 as landed: column in bits 9:0, row in 19:10
+field ras_cas_flags u4 role=canonical
+	means how the landed address was formed (SPRINT_IA_ bits), and
+	means whether it landed over a register-7 write
+	means (SPRINT_RAS_CAS_OVER_WRITE)
+field fb_low u16 role=canonical
+	means register 8
+field fb_high u16 role=canonical
+	means register 9
+field bypass u32 role=canonical
+	means the bypass register
+field condition u32 role=canonical
+	means the condition register
+field rows u32 count=128 role=canonical
+	means transposers A to D: row r of transposer d at 32d + r
+field slices u32 count=13 role=canonical
+	means the status transposer: slice j holds status bit j of 32 captures
+field ia_addr u20 role=canonical
+	means the RAS/CAS value of the address in flight, formed and not yet
+	means landed
+field ia_flags u3 role=canonical
+	means how it was formed (SPRINT_IA_ bits)
+field wtl3132 owner:wtl3132_node count=1 live role=canonical
+	means the node's WTL3132, in use on a WTL3132 machine
+field wtl3164 owner:wtl3164_node count=1 live role=canonical
+	means the node's WTL3164, in use on a WTL3164 machine
+
+owner sprint struct=private hooks=relations,live
+	means Every node's SPRINT chip and FPU, each block's written bits and
+	means each section's control.
+member config_storage type=sprint_config_t
+	means storage of the fields version, fpu, nodes and sections; its
+	means other members, the blocks, memory size, models and fast paths,
+	means are the configuration, not state
+member control_storage type=sprint_control_t*
+	means storage of the field control, one element per block
+member block_storage type=sprint_block_t*
+	means storage of the field block, one element per block
+member node_arrays type=sprint_nodes_t
+	means storage of the field node: the block-major node arrays
+member fpu_nodes type=fpu_nodes_t
+	means storage of the field node's FPU owners: the configured model's
+	means block-major node arrays (design-fpu.md 5.2), in fpu_storage
+member fpu_storage type=void*
+	means the one allocation that holds fpu_nodes' arrays
+member fpu_config type=fpu_config_t
+	means not state: the configuration the FPU model runs under
+member armed type=uint8_t*
+	means not state: each block's arming summary, rebuilt by restore
+member work type=sprint_work_t
+	means not state: the effects and next control state of a receive,
+	means which commit installs and discard drops
+member restoring type=bool
+	means not state: whether a restore is open, which the set hooks
+	means require
+member budget type=cm2_budget_t*
+	means not state: the budget the part is charged to
+member charge type=uint64_t
+	means not state: what the part charged to it
+field version u1 role=parameter
+	means the SPRINT version every node has, a cm2_sprint_t value
+field fpu u2 max=2 role=parameter
+	means the FPU type every node has, a cm2_fpu_t value
+field nodes u32 max=2048 role=parameter
+	means the machine's nodes, processors / 32
+field sections u3 max=4 role=parameter
+	means the machine's sections
+field control owner:sprint_control count=4 live role=canonical
+	means each section's control state; set writes every block of it
+field block owner:sprint_block count=64 live role=canonical
+	means each block's written bits
+field node owner:sprint_node count=2048 live role=canonical
+	means each node's SPRINT and FPU, gathered from the node arrays

@@ -1,0 +1,7 @@
+# A view read gated on nine fields, one more than FT_MAX_GATES.
+# expect: view read ybus@FLAG+ALU-SF+PMODE+ARG-INSTR+CM-OP-SF+LIT-VERT+LIT+DP-A+DP-B has more than 8 gate fields
+@@ old
+view=ybus@ARG-INSTR,odd@CM-OP-SF cite=
+@@ new
+view=ybus@FLAG+ALU-SF+PMODE+ARG-INSTR+CM-OP-SF+LIT-VERT+LIT+DP-A+DP-B,odd@CM-OP-SF cite=
+@@ end

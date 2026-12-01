@@ -1,0 +1,29 @@
+cm2-array-test 1
+# Read data two and three words after a READ, in a machine of four
+# sections: a READ's word reaches RDATA two cycles after the READ and
+# stays until the next READ's word replaces it, so the routine that
+# samples two words after each of two READs and the routines that sample
+# three words after both get their words; the two-word pattern rests on
+# the inference read-data-timing. A section whose chip select names no
+# chip of it reads 0xFFFF.
+machine processors 4096 memory-bits 64 sections 4 chip beta
+cite ARC61 tape 2 cm-optional cmis/uc/f6101/mi-read-write.lisp, paris/hardware/common/f6101/common-ucode-uc.lisp; design-array 6.10
+init memory chip=65 row=8 data=0x1234
+init memory chip=65 row=9 data=0x5678
+# Two words after each of two READs.
+read addr=8 chip-select=65
+nop
+expect sense section=1 read=0x1234
+expect sense section=0 read=0xffff
+read addr=9 chip-select=65
+nop
+expect sense section=1 read=0x5678
+expect sense section=2 read=0xffff
+# Three words after a READ.
+read addr=8 chip-select=65
+nop
+nop
+expect sense section=1 read=0x1234
+expect sense section=3 read=0xffff
+expect inference read-data-timing
+expect inference undriven-bus-ones

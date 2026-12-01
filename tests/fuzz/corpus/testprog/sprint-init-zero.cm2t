@@ -1,0 +1,6 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta sprint version-2
+init sprint node.config node=0 value=0
+init sprint block.written block=0 index=2 value=0
+nop sprint-op=rug rug-rw=write rug-reg=4
+expect sprint node.config node=0 value=0

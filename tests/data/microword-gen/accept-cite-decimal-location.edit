@@ -1,0 +1,11 @@
+# A cite whose bare location after an ID:LOCATION reference is decimal:
+# "SEQSCH:sheet12,29" names sheets 12 and 29 of SEQSCH. The 29 also reads
+# as a source ID, and must be taken as a location in SEQSCH, not refused
+# as an undeclared source.
+# accept
+# research: accept
+@@ old
+SEQSCH:sheet12 SEQSCH:sheet29
+@@ new
+SEQSCH:sheet12,29
+@@ end

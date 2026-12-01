@@ -1,0 +1,4 @@
+cm2-array-test 1
+machine processors 4096 memory-bits 64 sections 4 chip beta
+init counter cycle=1000000000000
+loadb addr=9 addr.1=8 addr.2=7 addr.3=6 alus=9 alus.1=8 alus.2=7 alus.3=6 cond=1 cond.1=2 cond.2=3 cond.3=7 chip-select=9 chip-select.1=8 chip-select.2=7 chip-select.3=6 inv=1 pmode.1=1 odd.2=1

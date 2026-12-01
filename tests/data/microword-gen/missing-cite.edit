@@ -1,0 +1,7 @@
+# BR-CNTL without its cite line.
+# expect: field BR-CNTL has no cite
+# research: field BR-CNTL has no cite
+@@ old
+  cite S-UWDEFS:0x3615 S-UCODE S-DISP S-FIFOTEST SEQSCH:sheet2 SEQSCH:sheet21 SEQSCH:sheet38
+@@ new
+@@ end

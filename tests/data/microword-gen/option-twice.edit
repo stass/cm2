@@ -1,0 +1,8 @@
+# The show option given twice.
+# expect: field option show given twice
+# research: field option show given twice
+@@ old
+field SEQ-I 96 4 show=always
+@@ new
+field SEQ-I 96 4 show=always show=always
+@@ end

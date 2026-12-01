@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 390" width="780" height="390" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The IEEE 754 single and double precision formats</title>
+  <defs>
+    <marker id="arrow-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/></marker>
+  </defs>
+  <text x="20" y="26" font-weight="bold">Single precision: 32 bits, shown holding 5.5 = 1.011 &#215; 2&#178;</text>
+  <text x="64" y="76" text-anchor="middle" font-size="11" fill="#4a5260">31</text>
+  <text x="85" y="76" text-anchor="middle" font-size="11" fill="#4a5260">30</text>
+  <text x="232" y="76" text-anchor="middle" font-size="11" fill="#4a5260">23</text>
+  <text x="253" y="76" text-anchor="middle" font-size="11" fill="#4a5260">22</text>
+  <text x="715" y="76" text-anchor="middle" font-size="11" fill="#4a5260">0</text>
+  <rect x="54" y="84" width="21" height="30" fill="#b9dfc5" stroke="#2f855a" stroke-width="1"/>
+  <text x="64" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="75" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="85" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="96" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="106" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="117" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="127" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="138" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="148" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="159" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="169" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="180" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="190" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="201" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="211" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="222" y="84" width="21" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="1"/>
+  <text x="232" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="243" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="253" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="264" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="274" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="285" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="295" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="306" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="316" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="327" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="337" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="348" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="358" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="369" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="379" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="390" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="400" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="411" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="421" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="432" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="442" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="453" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="463" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="474" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="484" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="495" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="505" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="516" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="526" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="537" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="547" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="558" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="568" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="579" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="589" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="600" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="610" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="621" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="631" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="642" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="652" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="663" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="673" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="684" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="694" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="705" y="84" width="21" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="1"/>
+  <text x="715" y="104" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="54" y="84" width="21" height="30" fill="none" stroke="#2f855a" stroke-width="2"/>
+  <rect x="75" y="84" width="168" height="30" fill="none" stroke="#2f855a" stroke-width="2"/>
+  <rect x="243" y="84" width="483" height="30" fill="none" stroke="#2f855a" stroke-width="2"/>
+  <text x="64" y="136" text-anchor="middle" font-size="12">sign</text>
+  <text x="64" y="151" text-anchor="middle" font-size="11" fill="#4a5260">+</text>
+  <text x="159" y="136" text-anchor="middle" font-size="12">exponent, 8 bits</text>
+  <text x="159" y="151" text-anchor="middle" font-size="11" fill="#4a5260">129 = 2 + bias 127</text>
+  <text x="484.5" y="136" text-anchor="middle" font-size="12">significand after the point, 23 bits</text>
+  <text x="484.5" y="151" text-anchor="middle" font-size="11" fill="#4a5260">011, then zeros</text>
+  <text x="273" y="46" font-size="12" fill="#4a5260">the leading &#8220;1.&#8221; (the hidden bit) is not stored</text>
+  <path d="M269,42 L243,42 L243,62" fill="none" stroke="#4a5568" stroke-width="1.2" marker-end="url(#arrow-g)"/>
+  <path d="M56,170 L56,176 L136,176 L136,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="96" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">4</text>
+  <path d="M140,170 L140,176 L220,176 L220,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="180" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">0</text>
+  <path d="M224,170 L224,176 L304,176 L304,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="264" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">B</text>
+  <path d="M308,170 L308,176 L388,176 L388,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="348" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">0</text>
+  <path d="M392,170 L392,176 L472,176 L472,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="432" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">0</text>
+  <path d="M476,170 L476,176 L556,176 L556,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="516" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">0</text>
+  <path d="M560,170 L560,176 L640,176 L640,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="600" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">0</text>
+  <path d="M644,170 L644,176 L724,176 L724,170" fill="none" stroke="#4a5568" stroke-width="1"/>
+  <text x="684" y="194" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="bold">0</text>
+  <text x="390" y="214" text-anchor="middle" font-size="12" fill="#4a5260">the same 32 bits, grouped in fours and written in hexadecimal</text>
+  <text x="20" y="284" font-weight="bold">Double precision: 64 bits</text>
+  <rect x="54" y="312" width="10" height="30" fill="#b9dfc5" stroke="#2f855a" stroke-width="2"/>
+  <rect x="64" y="312" width="110" height="30" fill="#e6f4ea" stroke="#2f855a" stroke-width="2"/>
+  <rect x="174" y="312" width="520" height="30" fill="#ffffff" stroke="#2f855a" stroke-width="2"/>
+  <text x="59" y="360" text-anchor="middle" font-size="12">sign</text>
+  <text x="59" y="375" text-anchor="middle" font-size="11" fill="#4a5260">bit 63</text>
+  <text x="119.0" y="332" text-anchor="middle" font-size="12">exponent, 11 bits</text>
+  <text x="84" y="360" font-size="11" fill="#4a5260">bits 62 to 52, bias 1023</text>
+  <text x="434" y="332" text-anchor="middle" font-size="12">significand after the point, 52 bits</text>
+  <text x="434" y="360" text-anchor="middle" font-size="11" fill="#4a5260">bits 51 to 0, plus a hidden leading 1</text>
+</svg>

@@ -1,0 +1,9 @@
+# A view= list on a view member, which copies its own view member and has
+# no hook to read others.
+# expect: member maddr: view= is for a formed member only
+# research: member maddr: view= is for a formed member only
+@@ old
+member cycle maddr 20 view cite=
+@@ new
+member cycle maddr 20 view view=ybus cite=
+@@ end

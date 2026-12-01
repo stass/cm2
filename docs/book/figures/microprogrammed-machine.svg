@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 400" width="780" height="400" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>A microprogrammed controller</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+  </defs>
+
+  <!-- Control store and the rest of the machine -->
+  <rect x="40" y="30" width="280" height="70" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+  <text x="180" y="60" text-anchor="middle" font-weight="bold">control store</text>
+  <text x="180" y="80" text-anchor="middle" font-size="12" fill="#4a5260">one microinstruction at each address</text>
+
+  <rect x="460" y="30" width="280" height="70" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="600" y="60" text-anchor="middle" font-weight="bold">rest of the machine</text>
+  <text x="600" y="80" text-anchor="middle" font-size="12" fill="#4a5260">registers, memories, outputs</text>
+
+  <!-- Pipeline register, divided into fields -->
+  <text x="40" y="144" font-weight="bold">pipeline register</text>
+  <text x="172" y="144" font-size="12" fill="#4a5260">holds the microinstruction being carried out</text>
+  <g stroke="#2b6cb0" stroke-width="1.5" fill="#dbe7f7">
+    <rect x="40" y="152" width="140" height="48"/>
+    <rect x="180" y="152" width="110" height="48"/>
+    <rect x="290" y="152" width="130" height="48"/>
+    <rect x="420" y="152" width="170" height="48" fill="#fff4e5" stroke="#c05621"/>
+    <rect x="590" y="152" width="150" height="48" fill="#f1f4f8" stroke="#4a5568"/>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <text x="110" y="172">sequencer chip</text>
+    <text x="110" y="188">instruction</text>
+    <text x="235" y="172">which test</text>
+    <text x="235" y="188">to look at</text>
+    <text x="355" y="172">branch</text>
+    <text x="355" y="188">address</text>
+    <text x="505" y="180">ALU fields</text>
+    <text x="665" y="180">other controls</text>
+  </g>
+
+  <!-- Sequencer chip and ALU -->
+  <rect x="40" y="270" width="340" height="62" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+  <text x="210" y="297" text-anchor="middle" font-weight="bold">sequencer chip</text>
+  <text x="210" y="316" text-anchor="middle" font-size="12" fill="#4a5260">picks the address of the next microinstruction</text>
+
+  <rect x="440" y="270" width="200" height="62" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="540" y="297" text-anchor="middle" font-weight="bold">ALU</text>
+  <text x="540" y="316" text-anchor="middle" font-size="12" fill="#4a5260">built from bit-slice chips</text>
+
+  <g stroke="#4a5568" stroke-width="1.5" fill="none">
+    <!-- the word read goes into the pipeline register -->
+    <line x1="250" y1="100" x2="250" y2="125" marker-end="url(#arrow)"/>
+    <!-- fields down to the sequencer chip and the ALU -->
+    <line x1="110" y1="200" x2="110" y2="268" marker-end="url(#arrow)"/>
+    <line x1="235" y1="200" x2="235" y2="268" marker-end="url(#arrow)"/>
+    <line x1="355" y1="200" x2="355" y2="268" marker-end="url(#arrow)"/>
+    <line x1="505" y1="200" x2="505" y2="268" marker-end="url(#arrow)"/>
+    <!-- other controls up to the rest of the machine -->
+    <line x1="665" y1="152" x2="665" y2="102" marker-end="url(#arrow)"/>
+    <!-- test results from the ALU -->
+    <line x1="440" y1="312" x2="382" y2="312" marker-end="url(#arrow)"/>
+    <!-- next address back to the control store -->
+    <polyline points="40,301 15,301 15,65 38,65" marker-end="url(#arrow)"/>
+  </g>
+  <text x="258" y="118" font-size="12" fill="#4a5260">the word at that address</text>
+  <text x="411" y="300" text-anchor="middle" font-size="12" fill="#4a5260">tests</text>
+  <text x="22" y="248" font-size="12" fill="#4a5260">next</text>
+  <text x="22" y="262" font-size="12" fill="#4a5260">address</text>
+
+  <text x="40" y="370" font-size="12" fill="#4a5260">At the end of every cycle the pipeline register takes in the word the control store has read,</text>
+  <text x="40" y="386" font-size="12" fill="#4a5260">and the next cycle begins.</text>
+</svg>

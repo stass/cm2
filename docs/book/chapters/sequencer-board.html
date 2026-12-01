@@ -1,0 +1,748 @@
+<p class="lede"><a data-chapter="bit-slice"></a> described the kit: a control store, a pipeline
+register, a bit-slice ALU and a sequencer chip. This chapter opens the
+CM-2&rsquo;s sequencer board itself, as its 1987 schematics draw it. Around
+the standard chips sit the parts that make it a Connection Machine
+sequencer: queues to and from the front end, a scratch memory, the memory
+address register and its checkers, sixteen things to test, a register for
+computed jumps, and the circuits that build each nanoinstruction and decide
+how long each cycle lasts.</p>
+
+<h2 id="board-drawings">The drawings</h2>
+
+<p>The schematics of the sequencer board survive as 44 sheets of drawings,
+marked revision 4. Each sheet is a drawing of chips and the wires between
+them, with every wire named. The title blocks of sheets 1 to 42 carry
+dates from 13 June to 11 July 1987, most of them 11 July
+<ref>SEQSCH sheets 1-42</ref>. Sheet 43, dated 25 August 1987, is a block
+diagram of the whole board <ref>SEQSCH sheet 43</ref>; the end of this
+chapter shows it. Sheet 44 is nearly blank in the surviving scan. The documentation of the microcode
+assembler describes the same board as the &ldquo;rev 4&rdquo; controller
+and mentions an earlier one <ref>rev-4-uwdefs</ref>. Thinking
+Machines&rsquo; manuals call the sequencer the microcontroller
+<ref>CMIS p. 7</ref> or the microsequencer <ref>IMP p. 19</ref>.</p>
+
+<p>Much of the board is built from a kind of chip that needs a word of
+explanation. A
+<dfn data-term="pal" data-gloss="Programmable array logic: a small logic chip whose logic is programmed into it after manufacture. The sequencer board uses many; its drawings name each one's inputs and outputs but not its logic.">PAL</dfn>,
+short for programmable array logic, is a small chip of logic gates whose
+connections are programmed into it after it is made, so that one standard
+part can serve as many different small circuits. The sequencer board uses
+dozens. Its drawings name each PAL&rsquo;s inputs and outputs, but not the
+logic programmed into it, so where a PAL makes a decision, the drawings show
+what the decision depends on and not how it is made
+(<a data-microcode="2"></a>). That is the source of several of the
+unknowns in this part of the book.</p>
+
+<p>The drawings show the board as it stood in 1987, and Thinking
+Machines&rsquo; later software records a few changes since then
+(<a data-manual="8.2"></a>). A bit of the microinstruction that the
+board treats as spare gained a job, which <a data-chapter="microword"></a>
+traces <ref>SEQSCH sheet 27; rev-4-uwdefs, STATIC FPARG INSTR</ref>. A
+later sequencer, revision 5 in Thinking Machines&rsquo; definitions and
+in the notes for release 6.1.2, has four times the scratch memory described
+below
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp; RN612 p. 5</ref>.
+A test of 1991 accepts either of two address bits on one of the wires
+that carry the memory address to the processors,
+<span class="certainty inference">very likely the boards before and after
+a change</span> (<a data-chapter="memory#page-length"></a>)
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-maddr.sbin4</ref>.
+And the documentation and the drawing disagree about which bus loads one
+small register, as the list of other registers below explains. No later
+drawing of the board is known, nor a manual for it, nor the logic
+programmed into its PALs (research survey &sect;14).</p>
+
+<p class="unknown">Whether the boards that ran the 1991 microcode match
+the drawings of 1987 in everything else is not known
+(<a data-chapter="open-questions#q22-later-boards"></a>).</p>
+
+<h2 id="board-map">A map of the board</h2>
+
+<p><a data-fig="sequencer-board"></a> redraws the main paths of that
+diagram. The right-hand column is the controller of
+<a data-chapter="bit-slice"></a>: the control store, 65,536 words of 128
+bits held in eight memory modules of 64K &times; 16 bits each
+<ref>SEQSCH sheet 25</ref>; the pipeline register, which holds all 128 bits
+of the microinstruction being carried out <ref>SEQSCH sheet 27</ref>; and
+the sequencer chip, which picks the next address. Everything else on the
+board is laid out around two buses, which are sets of parallel wires that
+several parts take turns to drive.</p>
+
+<p>The
+<dfn data-term="d-bus" data-gloss="The sequencer's 32-bit bus into its ALU. A microinstruction field chooses which of 16 sources drives it.">D-bus</dfn>
+is the ALU&rsquo;s input. It is 32 bits wide, and a four-bit field of the
+microinstruction chooses which of 16 sources drives it in each cycle: the
+word at the head of the input queue from the front end, a constant from the
+microinstruction, the scratch memory, the memory address register, and
+others <ref>rev-4-uwdefs, DBUS SRC SEL</ref>. Some sources come in two
+forms, the second with the two 16-bit halves of the word exchanged; the
+schematics have a sheet of word swappers for that
+<ref>SEQSCH sheet 11</ref>.</p>
+
+<p>The
+<dfn data-term="y-bus" data-gloss="The sequencer's 32-bit bus out of its ALU. It carries either the ALU's result or, through a bypass, the ALU's input, to one register that a microinstruction field chooses, and to the logic that builds the nanoinstruction.">Y-bus</dfn>
+carries results away. One bit of the microinstruction chooses what goes on
+it: the ALU&rsquo;s result, or the ALU&rsquo;s input passed straight
+through by a bypass, so that a value can move from a D-bus source to a
+destination without disturbing the ALU <ref>rev-4-uwdefs, YBUS SRC SEL;
+SEQSCH sheet 12</ref>. Another field chooses at most one register to load
+from the Y-bus: the output queue, a register for computed jumps, the scratch
+memory&rsquo;s address counter, and a few others
+<ref>rev-4-uwdefs, YBUS DEST SEL</ref>. The Y-bus also feeds the logic that
+builds the nanoinstruction <ref>SEQSCH sheet 31</ref>.</p>
+
+<p>One source of the D-bus is the microinstruction itself. Bits 32 to 63
+of every microinstruction form a 32-bit
+<dfn data-term="literal-field" data-gloss="A 32-bit part of every CM-2 microinstruction that holds a constant: a number for the D-bus, a branch address, a count, or parts of the nanoinstruction and the floating-point instruction, depending on a format field.">literal field</dfn>,
+a constant written into the program <ref>rev-4-uwdefs, LIT</ref>. It can
+hold a number for the ALU, a branch address or a loop count, or pieces of
+the nanoinstruction, and a small field says which; the schematics sheet
+that serves it is titled &ldquo;literal mux and zero extend&rdquo;
+<ref>rev-4-uwdefs, LIT VERT; SEQSCH sheet 17</ref>.
+<a data-chapter="microword"></a> takes its formats apart.</p>
+
+<figure data-fig="sequencer-board" data-svg="sequencer-board.svg" data-forward
+ data-alt="Simplified block diagram of the sequencer board. Across the top, the D-bus is fed by the input FIFO of 512 words, which the front end fills, by the literal field of the microinstruction and by the scratch RAM of 16K words, and by other sources such as MADDR, the shift register, read data and the performance monitor. The D-bus feeds the ALU, made of two IDT49C402A chips with 64 registers, and a bypass. A selector puts the ALU's result or the bypass onto the Y-bus, which feeds the output FIFO, read by the front end, the scratch-RAM counter, the nanoinstruction logic and the dispatch register. The ALU's result also goes straight to MADDR, a 20-bit address checked by the bounds checkers and the new-page logic. The nanoinstruction logic and MADDR feed a bar labelled to the processors. On the right, the control store of 64K words of 128 bits feeds the pipeline register, whose fields go to the whole board; the condition multiplexer, which receives the ALU's zero, carry and sign, sends tests to the sequencer chip, which sends the next address back to the control store. The branch-address bus enters the sequencer chip from the dispatch register, the trap logic and the literal field.">
+<figcaption>The main paths of the sequencer board as drawn in 1987,
+redrawn and simplified from sheet 43 and the sheets it
+summarizes.</figcaption>
+</figure>
+
+<h2 id="alu-and-chip">The ALU and the sequencer chip</h2>
+
+<p>The ALU is two IDT49C402A slices side by side, each the equivalent of
+four Am2901s, making one 32-bit ALU with 64 registers and a Q register
+<ref>SEQSCH sheet 10; IDT402 p. 1; rev-4-uwdefs, DP SOURCE</ref>. The
+manual for programs inside the sequencer calls the registers %R0 to %R63
+<ref>IMP p. 11</ref>. Each microinstruction carries the slices&rsquo;
+ten-bit instruction and the numbers of the two registers it reads, six bits
+each, in fields of its own <ref>rev-4-uwdefs, DP A; IDT402 p. 8</ref>.</p>
+
+<p>When the ALU shifts a result, a bit must come in at one end. A PAL
+supplies those end bits <ref>SEQSCH sheet 10</ref>. Its inputs show what it
+can and cannot do: it sees which way the shift goes, but neither end bit of
+the register being shifted, so the ALU cannot rotate a register (move the
+bit falling off one end round to the other) and cannot shift while keeping
+the sign (<a data-microcode="2.6"></a>).</p>
+
+<p class="inference">A shift toward bit 0 brings in a 0, since the
+microcode halves numbers that way. What an upward shift brings in is not
+known; the PAL&rsquo;s logic is not on the drawing
+(<a data-microcode="2.6"></a>).</p>
+
+<p>A Thinking Machines design document for the sequencer, of March 1987,
+tells the same story about rotation. A design review of November 1986
+planned a rotate of the registers, but from late February 1987 the
+registers and the Q register shift plainly, without rotating
+<ref>DEF5 pp. 20, 27</ref>. It does not say what comes in at the
+ends.</p>
+
+<p>The sequencer chip is an IDT49C410A <ref>SEQSCH sheet 21</ref>, the
+16-bit member of the Am2910 family from <a data-chapter="bit-slice"></a>.
+Sheet 21 shows how it is wired, and three details of that wiring matter
+later (<a data-fig="seqsch-sequencer"></a>):</p>
+
+<ul>
+<li>Its D input, the address it jumps to, comes from an 18-bit bus that has
+three sources, described below. The chip takes the low 16 bits
+<ref>SEQSCH sheet 21</ref>.</li>
+<li>Its carry input is tied high, so the micro-PC always holds the next
+address in order; and its input that would load the counter whatever the
+instruction is tied off, so only instructions load the counter
+<ref>SEQSCH sheet 21; IDT410 p. 2</ref>.</li>
+<li>The three outputs with which the chip says who should drive its D
+input are not connected <ref>SEQSCH sheet 21</ref>. The microinstruction
+itself chooses the source, and so JMAP, which was meant to fetch an address
+from a mapping memory, simply jumps to the address on the bus. The
+assembler&rsquo;s documentation describes JMAP as its plain unconditional
+jump <ref>rev-4-uwdefs, SEQ I</ref>.</li>
+</ul>
+
+<p>The chip&rsquo;s stack-full output is wired to the error logic, so a
+microprogram that nests too deeply is caught rather than silently losing a
+return address <ref>SEQSCH sheets 21, 22</ref>. The chip&rsquo;s address
+outputs are switched off whenever the sequencer is not running
+<ref>SEQSCH sheet 21; IDT410 p. 3</ref>.</p>
+
+<p class="inference">When the sequencer is stopped, the front end&rsquo;s
+own address for the control store takes over those lines, so that the front
+end can write the program into it. <a data-chapter="cold-boot"></a> covers
+the loading (<a data-microcode="2.2"></a>).</p>
+
+<p>The bus that feeds the D input is the
+<dfn data-term="branch-address-bus" data-gloss="The 18-bit bus on the CM-2 sequencer board that carries a jump address to the sequencer chip's D input from one of three sources.">branch-address bus</dfn>.
+It is 18 bits wide and is driven from one of three places: the low 18 bits
+of the literal field, a register for computed jumps described below, or
+the logic that handles
+errors, which can force a jump to a fixed address
+<ref>SEQSCH sheets 21, 22</ref>. A field of the microinstruction chooses
+between the first two <ref>rev-4-uwdefs, BR BUS SRC SEL</ref>; the error
+logic overrides both.</p>
+
+<h2 id="conditions">Sixteen things to test</h2>
+
+<p>The sequencer chip tests one condition at a time. Choosing which is the
+job of the
+<dfn data-term="condition-mux" data-gloss="The chip on the CM-2 sequencer board that chooses which of 16 signals the sequencer chip tests, as a microinstruction field directs, and can invert it.">condition multiplexer</dfn>,
+a chip that passes one of its 16 inputs through to its output: here a
+74AS851 <ref>SEQSCH sheet 21</ref>. A four-bit field of the
+microinstruction picks the input, and one more bit inverts it
+<ref>rev-4-uwdefs, BR CNTL</ref>. The inversion costs nothing extra: the
+74AS851 has two outputs, one carrying the chosen input and one its
+opposite <ref>AS851 p. 1</ref>, and the inversion bit decides which of the
+two drives the line <ref>SEQSCH sheet 21</ref>.</p>
+
+<p>The rule for the microprogrammer is simple. A test passes when the chosen
+condition, inverted if the bit says so, is true
+<ref>rev-4-uwdefs, BR CNTL</ref>. On the board the condition drives the
+chip&rsquo;s enable input for its test, and the condition pin itself is tied
+to a fixed level, which gives that rule <ref>SEQSCH sheet 21;
+IDT410 p. 2</ref>. Condition 0 is a constant false, so a test of it never
+passes, and an inverted test of it always does. That is how the microcode
+makes an unconditional jump out of a conditional instruction: in the
+WTL3132 version of the microcode shipped with the 1992 system software,
+nearly 10,000 words use
+an inverted condition 0 <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>
+(<a data-microcode="2.3"></a>).</p>
+
+<table>
+<caption>The sixteen conditions</caption>
+<thead>
+<tr><th class="num">Code</th><th>True when</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>never (a constant false)</td></tr>
+<tr><td class="num">1</td><td>the saved global bit is 1: the latched answer of the <a data-term="global-or">global OR</a></td></tr>
+<tr><td class="num">2</td><td>bit 31 of the shift register is 1</td></tr>
+<tr><td class="num">3</td><td>bit 0 of the shift register is 1</td></tr>
+<tr><td class="num">4</td><td>the I/O system is ready</td></tr>
+<tr><td class="num">5</td><td>the input queue holds a word</td></tr>
+<tr><td class="num">6</td><td>the Nexus reports the output queues half full (see the queues below)</td></tr>
+<tr><td class="num">7</td><td>the Nexus reports the output queues empty (see the queues below)</td></tr>
+<tr><td class="num">8</td><td>the ALU result was zero</td></tr>
+<tr><td class="num">9</td><td>the ALU produced a carry out</td></tr>
+<tr><td class="num">10</td><td>the ALU result was negative (bit 31 is 1)</td></tr>
+<tr><td class="num">11</td><td>the input queue holds a word and the I/O system is not ready</td></tr>
+<tr><td class="num">12</td><td>the bit at the top end of an ALU shift is 1</td></tr>
+<tr><td class="num">13</td><td>the bit at the bottom end of an ALU shift is 1</td></tr>
+<tr><td class="num">14</td><td>the front end has raised a request bit, one of two that a small register selects</td></tr>
+<tr><td class="num">15</td><td>reserved; wired as a constant true</td></tr>
+</tbody>
+</table>
+
+<p>The names come from the assembler&rsquo;s documentation and the wires
+from sheet 21, and the two lists match one for one
+<ref>rev-4-uwdefs, BR CNTL; SEQSCH sheet 21</ref>. Condition 14 serves the
+sharing of one machine among several users, which
+<a data-chapter="driver"></a> describes.</p>
+
+<p>The ALU conditions, 8 to 10, 12 and 13, have a twist. The ALU&rsquo;s
+status does not go to the condition multiplexer directly but through a
+register that loads on every clock of the sequencer
+<ref>SEQSCH sheet 21</ref>. So a test of &ldquo;the result was zero&rdquo;
+looks at the ALU result of the microinstruction before, not at the one
+the testing microinstruction computes. A microprogram that wants to branch
+on a result computes it in one word and tests it in the next, and the
+microcode does exactly that (<a data-microcode="2.3"></a>).</p>
+
+<h2 id="dispatch-register">Computed jumps: the dispatch register</h2>
+
+<p>The literal field gives a jump address fixed when the microcode is
+written. Sometimes the address is known only while the program runs: the
+microcode must go to one routine or another depending on a number it has
+just read. For that the board has the
+<dfn data-term="dispatch-register" data-gloss="A 16-bit register on the CM-2 sequencer board, loaded from the Y-bus, that can drive the branch-address bus; it lets the microcode jump to or call an address it has computed, or load the sequencer chip&rsquo;s loop counter with a computed count.">dispatch register</dfn>,
+a 16-bit register loaded from the Y-bus that can drive the branch-address
+bus <ref>SEQSCH sheet 21; rev-4-uwdefs, YBUS DEST SEL</ref>. On the
+drawing it is a pair of AM29823A register chips. The two high bits of the
+bus are tied to 0 on its side, so a computed jump always lands in the first
+65,536 addresses <ref>SEQSCH sheet 21</ref>.</p>
+
+<p>A computed jump takes two steps. One microinstruction computes the
+address in the ALU and loads it into the dispatch register through the
+Y-bus; a later one jumps, choosing the dispatch register as the source of
+the branch-address bus. <a data-chapter="dispatch"></a> shows the most
+important use: choosing the routine that carries out each command the
+front end sends.</p>
+
+<p>The same path also carries counts. The sequencer chip loads its
+<a data-term="loop-counter">loop counter</a> from its D input
+<ref>IDT410 pp. 5-8</ref>, so a word that selects the dispatch register
+hands the counter a number the microcode has just computed. The 1991
+microcode source loads loop counts this way throughout
+<ref>ARC61 tape 2, cm-optional paris/hardware/integer/f6101/bitwise-booleans.lisp;
+ARC61 tape 2, cm-optional paris/hardware/router/f6102/sprint-router.lisp</ref>,
+and in the microcode of the 1992 system software more words use the
+register for counts than for jumps and calls <ref>ARC611
+microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<p>Sheet 21 of the schematics puts the sequencer chip, the condition
+multiplexer and the dispatch register on one page
+(<a data-fig="seqsch-sequencer"></a>).</p>
+
+<figure data-fig="seqsch-sequencer" data-crop="SEQSCH" data-page="21"
+ data-box="0.02 0.03 0.98 0.835" data-dpi="200"
+ data-alt="A schematic sheet. In the middle, a chip labelled IDT49C410A, 16-bit microsequencer, takes branch-bus bits 15 to 0 on its D inputs and the four sequencer-instruction bits, and drives bits 15 to 0 of the microinstruction address; its stack-full output is labelled STACK FULL, its clock is the microcode clock, and its output enable comes from the RUN signal. At the top, a PAL labelled BANKSW PAL takes the instruction bits and branch-bus bits 17 and 16 and drives bits 17 and 16 of the microinstruction address. On the left, two AM29823A registers load Y-bus bits 15 to 0 and drive the branch bus. On the right, an F374 register holds the ALU's zero, carry, sign and shift-end bits, and a chip labelled AS851 mux takes sixteen condition signals, is selected by four branch-control bits, and drives the condition line through its two complementary outputs, enabled by the invert-branch bit.">
+<figcaption>Sheet 21: the sequencer chip in the middle, the dispatch
+register on the left, the condition multiplexer and the status register on
+the right, and the PAL for two extra address bits at the top
+<ref>SEQSCH sheet 21</ref>.</figcaption>
+</figure>
+
+
+<h2 id="fifos">The queues to and from the front end</h2>
+
+<p>The front end and the sequencer do not wait for each other. The front
+end writes its commands into a queue, and the sequencer takes them out when
+it is ready. A queue of this kind, in which words come out in the order they
+went in, is a
+<dfn data-term="fifo" data-gloss="First in, first out: a queue whose words come out in the order they went in. The CM-2 sequencer has an input FIFO that the front end fills and an output FIFO that it empties.">FIFO</dfn>,
+for &ldquo;first in, first out&rdquo;. The board has one in each direction
+<ref>rev-4-uwdefs; SEQSCH sheets 1-3</ref>.</p>
+
+<p>The input FIFO is built from four FIFO chips side by side, 7201As that
+each hold 512 words of 9 bits. Together they hold 512 words of 32 bits,
+with one more bit for <a data-term="parity">parity</a>
+<ref>SEQSCH sheet 1</ref>. The front end writes into it through its
+interface board, which <a data-chapter="febi"></a> describes. The
+microcode reads the word at the head of the queue on the D-bus, in one of
+three forms <ref>rev-4-uwdefs, DBUS SRC SEL</ref>:</p>
+
+<ul>
+<li>the whole word as it is;</li>
+<li>the whole word with its two 16-bit halves exchanged;</li>
+<li>the top 12 bits alone, bits 31 to 20, moved down to bits 11 to 0 with
+zeros above them. On sheet 1 this is two separate registers that put
+those twelve bits on lines 11 to 0 of the D-bus and drive lines 15 to 12
+to zero <ref>SEQSCH sheet 1</ref>. <a data-chapter="dispatch"></a>
+shows why those twelve bits get a form of their own.</li>
+</ul>
+
+<p>Reading the head word does not remove it from the queue. A separate
+microinstruction code takes it out, so the microcode can look at the same
+word several times before it moves on <ref>rev-4-uwdefs, ENC FLD A</ref>.
+On sheet 1 the chips&rsquo; read signal comes from a PAL whose inputs are
+the queue&rsquo;s empty flags, an empty signal that comes in from the
+backplane, the code that removes a word, a parity error, an I/O ready
+signal and reset, and nothing that tells it a D-bus read is under way;
+the D-bus reads the word from registers that the same read signal loads
+<ref>SEQSCH sheets 1, 38</ref> (<a data-fig="seqsch-input-fifo"></a>).</p>
+
+<p>So the head of the queue is held in a register filled ahead of time. A
+test Thinking Machines shipped in 1991 shows it: it writes one word to a
+sequencer whose microcode never takes a word out, and expects the FIFO
+chips to report themselves empty, so the word has moved on into the
+register. It expects the chips to report full only after 513 words, 512 in
+the chips and one in the register
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref>
+(research survey &sect;31).
+<span class="certainty inference">The next word very likely moves into
+the register as soon as it is empty and the queue is not, and condition 5,
+&ldquo;the input queue holds a word&rdquo;, would then say that the
+register is full.</span> The block diagram draws the parts in that
+order: queue, register, D-bus <ref>SEQSCH sheet 43</ref> (<a data-microcode="2.10"></a>). The FIFO
+chips leave no other way: a 7201A puts a word on its outputs only while
+it is being read, and every read moves it on to the next word
+<ref>IDT7201 pp. 4, 10</ref>, so a word that is read again without being
+removed must come from a register.</p>
+
+<p>A 7201A also ignores a write while it is full, and a read while it is
+empty <ref>IDT7201 p. 4</ref>. The board answers every write to the FIFO
+register, whatever the queue holds: the part that makes its answer
+has no input from the FIFOs <ref>SEQSCH sheets 7, 8</ref>. Nothing on the
+board records a word the chips ignore, and no wire tells the rest of the
+machine that the queue is full <ref>SEQSCH sheets 1, 2, 42</ref>.
+<span class="certainty inference">So a word the front end writes into a
+full input FIFO is simply lost, with no error</span>
+(research survey &sect;31; <a data-manual="12.1"></a>).</p>
+
+<figure data-fig="seqsch-input-fifo" data-crop="SEQSCH" data-page="1"
+ data-box="0.02 0.03 0.98 0.815" data-dpi="200"
+ data-alt="A schematic sheet titled input FIFO. On the left, four 7201A-50 FIFO chips of 512 by 9 bits are stacked, each taking eight or nine data bits from the front end's bus and putting out eight or nine bits labelled IF, with empty, half-full and full flags. In the middle, four F374 registers pass the 32 IF bits to D-bus bits 31 to 0. On the right, two more F374 registers put IF bits 31 to 20 on D-bus bits 11 to 0 and drive bits 15 to 12 from ground. Below them, a PAL labelled IF PAL takes the empty flags, an empty signal named for the Nexus, four encoded-field bits, a parity error, Nexus I/O ready and reset, and drives the FIFO read strobe.">
+<figcaption>Sheet 1, the input FIFO: four FIFO chips on the left, the
+registers that put the head word on the D-bus in the middle, the 12-bit
+form on the right, and the PAL that makes the read strobe below it
+<ref>SEQSCH sheet 1</ref>.</figcaption>
+</figure>
+
+<p>The output FIFO runs the other way. It too is four 7201A chips
+<ref>SEQSCH sheet 3</ref>. The microcode writes it from the Y-bus, either
+a whole 32-bit word at once or in two 16-bit halves, the word going into
+the queue once both halves are written
+<ref>rev-4-uwdefs, YBUS DEST SEL</ref>. On sheet 3 each half passes
+through registers of its own, and a PAL that sees the two half writes
+and the chips&rsquo; full flags makes the chips&rsquo; write signal
+<ref>SEQSCH sheet 3</ref>. The registers of the upper half also take a
+two-bit value that the chips keep beside the word, in spare bits of two
+of the four; <a data-chapter="febi"></a> describes the value and its
+likely use <ref>SEQSCH sheets 3, 34</ref>. The front end reads the queue through its
+interface board.</p>
+
+<p>Thinking Machines&rsquo; 1991 tests expect the output queue to take one
+word more than its chips hold: a word the microcode writes while the queue
+is full is kept, and comes out after the 512 before it
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref>
+(research survey &sect;31).
+<span class="certainty inference">The PAL very likely holds back the
+chips&rsquo; write until the front end has read a word, while the
+registers keep the new one; a second word written meanwhile would very
+likely replace it.</span></p>
+
+<p>Conditions 6 and 7, which tell the microcode how full the output
+queue is, take a longer road. Each FIFO chip has a half-full output,
+which it turns on once it holds more than 256 of its 512 words, and an
+empty output <ref>IDT7201 pp. 4, 8</ref>. The four output chips&rsquo;
+half-full and empty outputs go into a PAL, and the PAL&rsquo;s answers,
+held in a register, leave the board on the backplane connector. Two
+separate wires come back in from the backplane, named for the Nexus;
+each is inverted and held in a register, and they are conditions 6 and
+7 <ref>SEQSCH sheets 2, 3, 21, 38, 42</ref>. The front end can read the
+same two signals (<a data-chapter="febi"></a>), and the March 1987
+design document calls them the half-full and empty signals of all the
+sequencers together <ref>SEQSCH sheet 4; DEF5 p. 16</ref>.</p>
+
+<p>On the drawing, the wire that comes back for condition 6 is named,
+once inverted, for a half-full queue, and the wire for condition 7 for an
+empty queue <ref>SEQSCH sheets 2, 21, 38</ref>. So condition 6 is true
+when the Nexus reports the output queues half full, and condition 7 when
+it reports them empty. The assembler&rsquo;s names for condition 6, and
+the way the microcode waits on it before it writes the queue, fit that
+reading <ref>rev-4-uwdefs, BR CNTL</ref>. A 1991 test measures where
+condition 6 turns on. It runs a short microcode routine 513 times without
+reading the queue, and each run writes one word into the output queue:
+all ones while condition 6 says the queue is less than half full, zeros
+otherwise. The test expects 257 words of ones before the zeros begin
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref>
+(research survey &sect;31).
+So condition 6 turns on at 257 words, the same count as each chip&rsquo;s
+own half-full output. <span class="certainty inference">That the
+test&rsquo;s branch is condition 6 turned around rests on how the
+assembler names its conditions</span> (<a data-microcode="2.3"></a>).</p>
+
+<p class="inference">The PAL&rsquo;s answers very likely go to the Nexus,
+which combines them for all the sequencers before it sends them back, as
+the 1987 document&rsquo;s word for the signals suggests
+<ref>DEF5 p. 16</ref>.</p>
+
+<p class="unknown">Neither the PAL&rsquo;s logic nor the Nexus&rsquo;s is
+drawn, and the test ran in Thinking Machines&rsquo; diagnostic set-up. So
+whose queues the two conditions cover when a partition has several
+sequencers, and at what count condition 6 turns on then, are not
+known.</p>
+
+<h2 id="scratch-ram">Scratch memory</h2>
+
+<p>The ALU&rsquo;s 64 registers are not much room. The board adds a
+<dfn data-term="scratch-ram" data-gloss="The CM-2 sequencer's own data memory of 32-bit words, 16K of them on the board drawn in 1987 and 64K on a later revision, addressed by a counter of its own that can step without the ALU.">scratch RAM</dfn>,
+a memory of 16K words of 32 bits that belongs to the sequencer alone
+<ref>IMP p. 21; SEQSCH sheet 13</ref>. It is built from eight static memory
+chips of 16K &times; 4 bits, plus one more for parity
+<ref>SEQSCH sheet 13</ref>. The later sequencer that Thinking
+Machines&rsquo; definitions call revision 5 has 64K words, and the
+notes for release 6.1.2 give 16K words to revision 4 and 64K to revision 5
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp; RN612 p. 5</ref>.
+The front end&rsquo;s start-up program accepts either: it loads the
+scratch memory&rsquo;s address counter with all ones and reads back how
+many bits it kept (<a data-chapter="cold-boot"></a>)
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>The scratch RAM has its own address counter, 14 bits wide on the
+board of 1987, which the
+microcode loads from the Y-bus and can step up or down by one without the
+ALU <ref>SEQSCH sheet 13; rev-4-uwdefs, ENC FLD A</ref>. The 1991 paper
+points out what this buys: a routine can step through a table in the
+scratch RAM while the ALU does other work, and only a jump to some other
+place in the table costs an ALU cycle <ref>TGF p. 4</ref>. The data are read on the D-bus, plain or with
+their halves exchanged, and a bit of the microinstruction writes the word
+at the counter&rsquo;s address <ref>rev-4-uwdefs, SRAM W</ref>.</p>
+
+<p>Thinking Machines&rsquo; 1991 test of the scratch RAM adds a few
+details <ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-scratch-memory.sbin4</ref>
+(research survey &sect;33). It expects the counter to be 14 bits wide on
+a board of 16K words and 16 bits on one of 64K, and to read 0 in the
+bits above its width. A step down from 0 or up from the top value sets
+an error bit that the front end can read. And a microinstruction that
+both writes the scratch RAM and steps the counter up writes at the
+address the counter held before the step, so a single repeated microinstruction
+can fill a table. <span class="certainty unknown">The test never looks
+at the counter after a step past either end, so what it then holds is
+not known</span> (<a data-microcode="2.9"></a>).</p>
+
+<h2 id="maddr">The memory address and its checks</h2>
+
+<p>Every nanoinstruction the processors receive comes with a bit address
+for their memories. On the board that address is held in
+<dfn data-term="maddr" data-gloss="The 20-bit register on the CM-2 sequencer board that holds the bit address sent to the processors' memories with each nanoinstruction. It is loaded from the ALU's output.">MADDR</dfn>,
+the memory address register, 20 bits wide <ref>CMIS p. 7; rev-4-uwdefs,
+LD MADDR</ref>.</p>
+
+<p>MADDR is loaded straight from the ALU&rsquo;s output, not from the Y-bus
+<ref>SEQSCH sheets 10, 12, 29</ref>. That detail lets one microinstruction
+do two things: put a newly computed address into MADDR, and at the same
+time send a value from the D-bus through the bypass to a Y-bus destination.
+The assembler&rsquo;s documentation asks that MADDR be loaded only in a
+microinstruction that also sends an operation to the processors, or when
+the address names an I/O register <ref>rev-4-uwdefs, LD MADDR</ref>.
+As MADDR takes in each new address, three PALs rearrange its bits
+according to the memory-size code, as <a data-chapter="memory"></a> described
+<ref>SEQSCH sheet 29</ref>.</p>
+
+<p>The address and the nanoinstruction leave the board through separate
+registers, clocked by two different outputs of the clock logic
+<ref>SEQSCH sheets 29, 31</ref>. A microinstruction&rsquo;s
+nanoinstruction reaches the processors in the cycle after the
+microinstruction&rsquo;s own, as <a data-chapter="timing"></a> shows
+<ref>SEQSCH sheets 20, 27, 31</ref>.</p>
+
+<p class="inference">The address the same microinstruction loads into MADDR
+very likely arrives in that same cycle, together with the nanoinstruction;
+the drawings do not show the relative timing of the two clocks. The
+microcode relies on that pairing: its routines that make one memory access
+load MADDR in the same word that issues the access
+(<a data-microcode="2.5"></a>).</p>
+
+<p>Beside MADDR sits logic that compares each new address with the one
+before. Two PALs compare bits 19 to 8 of the address being loaded with the
+address MADDR holds, each also taking a two-bit code for the size of the
+memory, and a third PAL combines their results with a page mode set by the
+microcode into a signal called &ldquo;new page&rdquo;
+<ref>SEQSCH sheet 29</ref>. That signal is an input of the circuit that
+times each cycle <ref>SEQSCH sheet 20</ref>. The block diagram labels the
+comparison &ldquo;DRAM page compare&rdquo; and feeds it the memory size as
+well <ref>SEQSCH sheet 43</ref>.</p>
+
+<p class="inference">This is how a <a data-term="page-fault">page
+fault</a> lengthens a cycle. <a data-chapter="memory"></a> described the
+rule: an access to a new DRAM page takes 8 ticks instead of 4
+<ref>IMP p. 19</ref>. The new-page logic notices the change of page and
+tells the clock logic to stretch the cycle. The drawings show the signal
+and where it goes, but not the PALs&rsquo; logic.</p>
+
+<p>The same address goes to two bounds checkers, Am29337 chips, one for
+each of the two windows of memory that <a data-chapter="memory"></a>
+described <ref>SEQSCH sheet 30; AMD88 pp. 3-104 to 3-107</ref>. Each
+checker holds a lower and an upper limit and compares address bits 19 to 4
+with them as the address is loaded. The error logic records a bound error
+only when the microinstruction asks for the check
+<ref>SEQSCH sheets 22, 30; rev-4-uwdefs, BOUND CHK</ref>. Whether an
+address equal to a limit counts as inside the window is set by two
+inputs of each checker <ref>AMD88 p. 3-109</ref>, and on the board one
+PAL drives those inputs on both checkers <ref>SEQSCH sheet 30</ref>.</p>
+
+<p>The drawing does not give that PAL&rsquo;s logic, but the 1991
+documentation states the rule for an address being loaded: every limit
+counts as inside its window <ref>rev-4-uwdefs, LD MADDR</ref>
+(<a data-chapter="memory"></a>).</p>
+
+<p class="unknown">What the checkers do in a step that asks for the
+check without loading a new address is not known
+(<a data-chapter="open-questions"></a>, question 21).</p>
+
+<p class="unknown">The PAL that forms the operation code for the processors
+also receives the three bound errors <ref>SEQSCH sheet 32</ref>. Whether a
+bound error changes the operation sent to the processors, for example by
+cancelling a write, is not known (<a data-microcode="2.8"></a>).</p>
+
+<h2 id="bank-bits">Two extra address bits</h2>
+
+<p>The sequencer chip puts out 16-bit addresses. Yet the front end&rsquo;s
+software sees an 18-bit address for the microinstruction being
+fetched: it reads it as the low
+18 bits of a register on the interface board <ref>ARC611 sys/cm.c</ref>.
+The two extra bits come from a PAL beside the sequencer chip, called
+BANKSW on the drawing, which watches the sequencer instruction and the top
+two bits of the branch-address bus <ref>SEQSCH sheet 21</ref>.</p>
+
+<p>Those two bits do not reach the control store. Its address buffers carry
+only bits 15 to 0, and its 65,536 words need no more
+<ref>SEQSCH sheets 23-25</ref>. The extra bits reach only the register the
+front end reads <ref>SEQSCH sheet 7</ref>. The block diagram labels the
+PAL &ldquo;Page Reg.&rdquo; and draws 18 address bits running into a store
+of 64K words <ref>SEQSCH sheet 43</ref>.</p>
+
+<p class="inference">BANKSW looks like a bank register for a larger control
+store that this board never had. Its two bits can be seen from the front
+end but do not change which word is fetched. The microcode never needs
+them: the project&rsquo;s survey of the microcode found no jump target
+that needs more than 16 bits (research survey &sect;13; <a data-microcode="2.4"></a>).</p>
+
+<h2 id="traps-and-errors">Trap and error logic</h2>
+
+<p>Sheet 22 holds the logic that steps in when something goes wrong or
+when the front end needs the sequencer&rsquo;s attention. It can replace
+the sequencer instruction of the current microinstruction and put a fixed
+address on the branch-address bus, so that the sequencer
+jumps to a handler instead of going on <ref>SEQSCH sheets 21, 22</ref>.
+Such a forced jump is a
+<a data-term="trap" data-forward>trap</a>. Beside it, error registers latch
+the bound errors, parity errors, a full stack and other faults
+<ref>SEQSCH sheet 22</ref>.</p>
+
+<p>The microinstructions themselves are checked too. The 128 bits of each
+word carry odd parity, and a checker on the pipeline register reports a
+word with bad parity to the same logic <ref>SEQSCH sheets 22, 28</ref>.
+<a data-chapter="traps"></a> follows all of this in detail.</p>
+
+<h2 id="other-state">Other registers on the board</h2>
+
+<p>A few smaller parts complete the board <ref>rev-4-uwdefs</ref>:</p>
+
+<ul>
+<li><strong>A 32-bit shift register</strong>, loaded from the Y-bus, read
+on the D-bus and shifted one place toward bit 0 at a time. Its end bits are
+conditions 2 and 3, and its bit 0 can be sent out as the sequencer&rsquo;s
+global bit, while the global bit that comes back enters at bit 31
+<ref>SEQSCH sheet 16</ref>. Thinking Machines&rsquo; 1991 test checks
+that a shift moves every bit one place toward bit 0, but not what
+enters at bit 31
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-shift-register.sbin4</ref>.
+<a data-chapter="scans"></a> describes the
+global bit itself.</li>
+<li><strong>A latch for the global result</strong>, tested as condition 1
+<ref>SEQSCH sheets 8, 16</ref>.</li>
+<li><strong>An &ldquo;odd&rdquo; flip-flop</strong>, a one-bit register
+that the microcode can clear or flip to mark alternate cycles. It can
+make writes alternate between the two memory write enables (the signals
+that let a cycle write the processors&rsquo; memory), and in one kind of
+cycle,
+<span class="certainty inference">very likely the router&rsquo;s</span>, it supplies one bit of the
+nanoinstruction; <a data-chapter="microword"></a> returns to it.</li>
+<li><strong>Chip select and I/O select registers</strong>, loaded from the
+Y-bus, which pick processor chips, boards and I/O devices
+(<a data-term="chip-select">chip select</a> was explained in
+<a data-chapter="memory"></a>).</li>
+<li><strong>A read-data register</strong> that latches the lines that carry
+the nanoinstruction <ref>SEQSCH sheet 31</ref>. In a READ cycle a chosen
+processor chip drives those lines with the data it reads from memory
+<ref>BETA p. 8</ref>, and the microcode takes that data from this
+register: the 1991 routine that reads one value from a processor&rsquo;s
+memory reads the register after each of its two READ cycles <ref>ARC61 tape 2, cm-optional
+cmis/uc/f6101/mi-read-write.lisp</ref>.
+<span class="certainty unknown">How many microinstructions after a READ
+its word arrives in the register, and whether the register keeps the word
+until the next READ, are not known: the 1991 routines take the word two
+microinstructions after the READ in one routine and three in others
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp, paris/hardware/common/f6101/common-ucode-uc.lisp</ref></span>
+(<a data-microcode="2.11"></a>). Comments in the routines that read
+single values say that a sequencer whose part of the machine holds no
+selected chip reads all ones <ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>;
+<span class="certainty inference">so where no chip drives the lines,
+they very likely read as ones</span>.</li>
+<li><strong>A <span data-forward>performance monitor</span></strong>, a 40-bit counter
+<ref>SEQSCH sheet 15</ref>, which <a data-chapter="timing"></a>
+describes.</li>
+<li><strong>A small register through which the microcode signals the
+front end</strong>, used when several users share the machine
+<ref>rev-4-uwdefs, YBUS DEST SEL</ref>. The documentation loads it from
+the Y-bus; on the drawing it loads from the low three bits of the D-bus
+<ref>SEQSCH sheet 4</ref>. In six places the microcode&rsquo;s source
+puts 0 on the Y-bus for it while the D-bus carries the word at the head
+of the input FIFO
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>
+(research survey &sect;27).
+<span class="certainty inference">So the boards that ran the 1991
+microcode very likely load it from the Y-bus, as documented</span>. The
+March 1987 design document has no such register
+<ref>DEF5 pp. 6, 16</ref>; <span class="certainty inference">it was very
+likely added between then and the drawings</span>
+(<a data-microcode="2.10"></a>).</li>
+<li><strong>A strobe for the front-panel lights.</strong> One
+microinstruction code latches the lights <ref>rev-4-uwdefs, ENC FLD
+A; DEF5 pp. 8, 12</ref>. The board buffers the strobe and sends it to the
+processor boards beside the operation code for the processor chips
+<ref>SEQSCH sheets 36, 41</ref>, with the other controls listed at the
+end of this chapter (<a data-manual="11.4"></a>).</li>
+</ul>
+
+<h2 id="board-clocks">Clocks</h2>
+
+<p>The sequencer does not make its own time. The Nexus sends every sequencer
+board two clock signals, a fast one and a slow one, and the board has no
+divider between them <ref>SEQSCH sheets 20, 42</ref>. On sheet 20 a single
+programmable sequencing chip, an 82S105B, runs on the fast clock and
+produces the clocks for the rest of the board. Its inputs include the
+microinstruction&rsquo;s field for the cycle length, the refresh and
+synchronization fields, the run and stop signals, a request for a forced
+jump, and the
+new-page signal <ref>SEQSCH sheet 20</ref>. Its program is not on the
+drawings. <a data-chapter="timing"></a> explains what is known about the
+lengths it produces.</p>
+
+<h2 id="board-outputs">What leaves the board</h2>
+
+<p>In every cycle the sequencer drives, toward the processor boards
+<ref>rev-4-uwdefs; SEQSCH sheets 29, 31, 32</ref>:</p>
+
+<ul>
+<li>the three-bit operation code for the processor chips and a three-bit
+code for the <a data-term="sprint-chip">SPRINT</a> chips;</li>
+<li>the 16 bits of the nanoinstruction and a parity bit for them;</li>
+<li>a 24-bit instruction and two control signals for the floating-point
+chips;</li>
+<li>the 20-bit address from MADDR;</li>
+<li>from the chip-select register, a chip address, a board address and a
+line named REG0, with a parity bit <ref>SEQSCH sheet 36</ref>;</li>
+<li>the two memory write enables, the controls for the
+<a data-term="cube-wire">cube wires</a>, the I/O controls and the strobe
+that latches the lights <ref>SEQSCH sheets 36, 41</ref>.</li>
+</ul>
+
+<p><a data-chapter="microword"></a> shows which bits of a microinstruction
+make each of these.</p>
+
+<h2 id="board-diagram">The designers&rsquo; own diagram</h2>
+
+<p>With every part named, the block diagram that the designers drew of
+the whole board can be read (<a data-fig="seqsch-block"></a>). It shows
+the same two buses, the queues on the left, the address logic along the
+bottom, and the controller on the right.</p>
+
+<figure data-fig="seqsch-block" data-forward data-crop="SEQSCH" data-page="43"
+ data-box="0 0.03 1 0.885" data-dpi="150"
+ data-alt="A hand-drawn block diagram. Across the top runs the D-bus. Below it, on the left, the input and output FIFOs of 512 words of 33 bits, each with parity logic, connect to a bus of the front end, which also reaches status and control registers and the control-store address and data registers. In the middle, a box labelled 2901-equivalent ALU, 64 registers, 32-bit data, takes the D-bus through a word swapper; a bypass multiplexer chooses its output or its input for the Y-bus, which runs across the middle of the sheet. Below the Y-bus, the memory-address bus feeds four bound registers with their compare logic, a DRAM page compare and the MADDR register. Further right are the chip select and I/O select registers, the RDATA register, an odd flip-flop, the instruction register and the opcode and FP register, all feeding a line marked nano instruction to matrix, I/O, buffer. On the right, the literal, scratch memory of 16K words of 32 bits with its counter, the performance monitor and a shift register with global in and out connect to the D-bus and the Y-bus; below them the dispatch register drives the branch bus into a 2910-equivalent 16-bit microsequencer, with a branch multiplexer of 16 conditions, a page register, a trap multiplexer and trap logic, and a control store of 64K words of 128 bits feeding the pipeline register for the microinstructions.">
+<figcaption>The board&rsquo;s own block diagram, sheet 43 of the
+schematics, dated 25 August 1987 <ref>SEQSCH sheet 43</ref>.</figcaption>
+</figure>
+
+
+<section class="in-short">
+<ul>
+<li>The sequencer is one board, drawn on 44 schematic sheets of 1987,
+including a block diagram of the whole.</li>
+<li>Its ALU takes its input from the D-bus, chosen from 16 sources, and
+puts its result or a bypassed input on the Y-bus, which loads one chosen
+register. MADDR, the 20-bit memory address, loads straight from the ALU.</li>
+<li>A 74AS851 condition multiplexer gives the sequencer chip 16 conditions,
+any of them inverted. Condition 0 is false, so its inverse makes a
+conditional instruction unconditional. The ALU conditions are those of the
+previous microinstruction.</li>
+<li>The branch-address bus brings a jump address from the literal field,
+the dispatch register or the logic that forces jumps.</li>
+<li>Input and output FIFOs of 512 words connect the sequencer to the front
+end; a read of the input FIFO does not remove the word.</li>
+<li>A scratch RAM of 16K words (64K on a later revision) with its own
+counter, bounds checkers, new-page logic and a clock state machine
+complete the board. Where the logic sits inside a PAL or the clock chip,
+the drawings do not show it.</li>
+<li>The drawings are of 1987. Later software records a few changes to the
+board; whether the boards of 1991 match the drawings in everything else
+is not known.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>Almost everything here comes from the 44 sheets of the rev 4 sequencer
+schematics of 1987, read sheet by sheet for the reference manual, and from
+the documentation of the microinstruction fields in the source of the
+microcode assembler of 1991. The data sheets of the IDT49C410A, the
+IDT49C402A, the 74AS851, the Am29337 and the IDT7201A explain the
+standard chips. Thinking Machines&rsquo; definition of the sequencer of
+March 1987, an earlier design, adds a few points; its tests of the
+sequencer of 1991, read from their compiled code, its later definitions
+and the notes for release 6.1.2 add what changed later and what the
+drawings leave open. The
+reference manual&rsquo;s microcode companion covers the same ground in
+<a data-microcode="2"></a>, sections 2.1 to 2.12, with the evidence for
+each inference; the manual&rsquo;s overview of the sequencer is
+<a data-manual="8.2"></a>.</p>
+</section>

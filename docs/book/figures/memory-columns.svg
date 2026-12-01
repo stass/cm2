@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 440" width="780" height="440" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>A node's memory as a table of bits</title>
+  <text x="136" y="46" text-anchor="end" font-size="12" fill="#4a5260">bit address</text>
+  <rect x="154" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="175" y="44" text-anchor="middle" font-size="12" font-weight="bold">P0</text>
+  <rect x="204" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="225" y="44" text-anchor="middle" font-size="12" font-weight="bold">P1</text>
+  <rect x="254" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="275" y="44" text-anchor="middle" font-size="12" font-weight="bold">P2</text>
+  <rect x="304" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="325" y="44" text-anchor="middle" font-size="12" font-weight="bold">P3</text>
+  <rect x="354" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="375" y="44" text-anchor="middle" font-size="12" font-weight="bold">P4</text>
+  <rect x="404" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="425" y="44" text-anchor="middle" font-size="12" font-weight="bold">P5</text>
+  <rect x="454" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="475" y="44" text-anchor="middle" font-size="12" font-weight="bold">P6</text>
+  <rect x="504" y="28" width="42" height="22" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="525" y="44" text-anchor="middle" font-size="12" font-weight="bold">P7</text>
+  <text x="136" y="73" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="150" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="175" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="200" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="225" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="250" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="275" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="300" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="325" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="350" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="375" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="400" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="425" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="450" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="475" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="500" y="58" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="525" y="74" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <text x="136" y="95" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="150" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="175" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="200" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="225" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="250" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="275" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="300" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="325" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="350" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="375" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="400" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="425" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="450" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="475" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="500" y="80" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="525" y="96" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <text x="136" y="117" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">2</text>
+  <rect x="150" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="175" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="200" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="225" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="250" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="275" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="300" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="325" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="375" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="400" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="425" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="450" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="475" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="500" y="102" width="50" height="22" fill="#ffffff" stroke="#c9ced6" stroke-width="0.8"/>
+  <text x="525" y="118" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <text x="136" y="139" text-anchor="end" fill="#4a5260">...</text>
+  <text x="175" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="225" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="275" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="325" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="375" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="425" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="475" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="525" y="139" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="136" y="161" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">100</text>
+  <rect x="150" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="175" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="200" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="225" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="250" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="275" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="300" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="325" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="350" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="375" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="400" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="425" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="450" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="475" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="500" y="146" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="525" y="162" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <text x="136" y="183" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">101</text>
+  <rect x="150" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="175" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="200" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="225" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="250" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="275" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="300" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="325" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="375" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="400" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="425" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="450" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="475" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="500" y="168" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="525" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <text x="136" y="205" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">102</text>
+  <rect x="150" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="175" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="200" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="225" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="250" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="275" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="300" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="325" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="375" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="400" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="425" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="450" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="475" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="500" y="190" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="525" y="206" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <text x="136" y="227" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">103</text>
+  <rect x="150" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="175" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="200" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="225" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="250" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="275" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="300" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="325" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="375" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="400" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="425" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="450" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="475" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="500" y="212" width="50" height="22" fill="#e6f4ea" stroke="#2f855a" stroke-width="0.8"/>
+  <text x="525" y="228" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <text x="136" y="249" text-anchor="end" fill="#4a5260">...</text>
+  <text x="175" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="225" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="275" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="325" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="375" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="425" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="475" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="525" y="249" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="136" y="271" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">200</text>
+  <rect x="150" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="175" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="200" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="225" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="250" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="275" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="300" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="325" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="375" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="400" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="425" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="450" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="475" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="500" y="256" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="525" y="272" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <text x="136" y="293" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">201</text>
+  <rect x="150" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="175" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="200" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="225" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="250" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="275" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="300" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="325" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="375" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="400" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="425" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="450" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="475" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="500" y="278" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="525" y="294" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <text x="136" y="315" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">202</text>
+  <rect x="150" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="175" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="200" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="225" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="250" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="275" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="300" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="325" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="375" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="400" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="425" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="450" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="475" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="500" y="300" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="525" y="316" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <text x="136" y="337" text-anchor="end" font-family="Menlo, Consolas, monospace" font-size="13">203</text>
+  <rect x="150" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="175" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="200" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="225" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="250" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="275" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="300" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="325" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="350" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="375" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="400" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="425" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">1</text>
+  <rect x="450" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="475" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <rect x="500" y="322" width="50" height="22" fill="#efe9fa" stroke="#6b4fa0" stroke-width="0.8"/>
+  <text x="525" y="338" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">0</text>
+  <text x="136" y="359" text-anchor="end" fill="#4a5260">...</text>
+  <text x="175" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="225" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="275" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="325" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="375" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="425" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="475" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <text x="525" y="359" text-anchor="middle" fill="#9aa3ae">...</text>
+  <rect x="148" y="25" width="54" height="345" rx="5" fill="none" stroke="#c05621" stroke-width="3"/>
+  <text x="175" y="388" text-anchor="middle" font-size="12" fill="#c05621">column of</text>
+  <text x="175" y="403" text-anchor="middle" font-size="12" fill="#c05621">processor 0</text>
+  <path d="M558,148 L566,148 L566,232 L558,232" fill="none" stroke="#2f855a" stroke-width="2"/>
+  <text x="576" y="184" font-weight="bold" fill="#2f855a">field A</text>
+  <text x="576" y="202" font-size="12" fill="#4a5260">4 bits at bit address 100</text>
+  <path d="M558,258 L566,258 L566,342 L558,342" fill="none" stroke="#6b4fa0" stroke-width="2"/>
+  <text x="576" y="294" font-weight="bold" fill="#6b4fa0">field B</text>
+  <text x="576" y="312" font-size="12" fill="#4a5260">4 bits at bit address 200</text>
+  <path d="M558,91 L576,91" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="582" y="88" font-size="12" fill="#4a5260">one row: one bit for each</text>
+  <text x="582" y="103" font-size="12" fill="#4a5260">processor, at one bit address</text>
+  <text x="576" y="388" font-size="12" fill="#4a5260">a field holds one value</text>
+  <text x="576" y="403" font-size="12" fill="#4a5260">in every processor</text>
+</svg>

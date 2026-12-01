@@ -1,0 +1,221 @@
+<p class="lede">Every cycle, the sequencer sends the processor chips a
+3-bit opcode and, in all but one kind of cycle, a 16-bit instruction, and
+the SPRINT chips an opcode of their own; some cycles also carry a floating-point instruction. This
+appendix lays out what each of them holds. <a data-chapter="one-bit-processor"></a>
+introduces the eight kinds of cycle, and <a data-chapter="microword"></a>
+shows how the sequencer builds them from its microword.</p>
+
+<h2 id="nano-processor-chips">The processor chips&rsquo; instruction</h2>
+
+<p>The opcode travels on three wires of its own; the 16 instruction bits,
+I0 to I15, travel beside it with a seventeenth bit, I16, which is even
+parity over the other sixteen. The text of the specification gives the
+parity bit on every cycle except NOP, but the table on the same page marks
+I16, like I0 to I15, as undriven in a READ. The section on errors first
+spares only NOP and a READ by a chip that is not selected, then says the
+chip checks instruction parity on every cycle except READ and NOP
+<ref>BETA pp. 7, 21</ref>. What the 16 bits mean depends on the opcode.
+In LOADA, LOADB, STORE and RUG cycles the specification marks the bits the
+cycle leaves unused &ldquo;must be 0&rdquo;: they are the 0 entries in the
+table below. LOADI and ROUTE use all 16 bits, and in a NOP the chip
+ignores them all. In a READ the direction is reversed: a chosen chip
+drives the lines with the bits it reads from memory, and the other chips
+leave them undriven <ref>BETA pp. 7-8</ref>.</p>
+
+<table>
+<caption>The instruction bits of each kind of cycle <ref>BETA pp. 7-9</ref></caption>
+<thead>
+<tr><th class="num">Code</th><th>Cycle</th><th>I0&ndash;I3</th><th>I4&ndash;I11</th><th>I12&ndash;I14</th><th>I15</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>NOP</td><td colspan="4">ignored</td></tr>
+<tr><td class="num">1</td><td><a data-term="loada">LOADA</a></td><td>I0&ndash;I2: the flag read as the ALU&rsquo;s third input; I3: also load the B latch, from the router or with bits received over the cube wires <ref>BETA pp. 7, 16, 23</ref></td><td>the Carry truth table</td><td>0</td><td>parity mode</td></tr>
+<tr><td class="num">2</td><td><a data-term="loadb">LOADB</a></td><td>I0&ndash;I2: the flag read into the condition latch; I3: invert it</td><td>the Sum truth table</td><td>0</td><td>parity mode</td></tr>
+<tr><td class="num">3</td><td><a data-term="store-cycle">STORE</a></td><td>I0&ndash;I2: the flag written; I3: 0</td><td>I4&ndash;I6: 0; I7: load the edge latch; I8&ndash;I11: cube-wire selection</td><td>0</td><td>parity mode</td></tr>
+<tr><td class="num">4</td><td>READ</td><td colspan="4">a chosen chip drives all sixteen lines with the bits it reads from memory</td></tr>
+<tr><td class="num">5</td><td><a data-term="loadi">LOADI</a></td><td colspan="4">sixteen data bits, one for each processor of the chip</td></tr>
+<tr><td class="num">6</td><td>ROUTE</td><td>I0&ndash;I3: low bits of <code>cycle</code></td><td>I4&ndash;I5: high bits of <code>cycle</code>; I6&ndash;I7: <code>check</code>; I8&ndash;I11: <code>xor</code></td><td><code>snarf</code></td><td><code>odd</code></td></tr>
+<tr><td class="num">7</td><td><a data-term="rug">RUG</a></td><td>I0: read or write; I1: the A or the C latch; I2: the NEWS form; I3: 0</td><td>I4&ndash;I8: register number; I9&ndash;I11: 0</td><td>0</td><td>parity mode</td></tr>
+</tbody>
+</table>
+
+<p>The microcode shipped with the 1992 system software does not keep
+the must-be-0 rule everywhere. In 73 of its microwords, LOADA, LOADB,
+STORE and RUG cycles set some of those bits, and every one of the 73 also
+issues a SPRINT transfer step, SOP, and asserts both memory write enables
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<p class="inference">The SPRINT chips very likely take their controls from
+the same 16 instruction lines, and the bits set are controls for the SOP
+that the processor chips&rsquo; cycle in the same word does not use. The
+assembler&rsquo;s SPRINT macros name the instruction fields among their
+constants <ref>ARC611 cm-optional/mop/beta/f5300/sprint-macros</ref>, and
+nearly every word that issues SOP with no processor-chip operation still
+carries instruction bits <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.
+The reference manual draws the same conclusion
+(<a data-manual="4.3"></a>).</p>
+
+<p class="unknown">Whether the processor chips ignore the bits marked 0.
+The specification says only that they must be 0.</p>
+
+<p>Parity mode, in the cycles that have it, makes the memory access use a
+parity bit instead of the <a data-term="ecc">error-correcting code</a>
+<ref>BETA p. 8</ref>. A ROUTE always uses parity
+<ref>BETA pp. 8-9</ref>. <span class="certainty inference">LOADI gives
+instruction bit <var>i</var> to processor <var>i</var> of each chosen
+chip</span>, so that a LOADI and a STORE can write a 16-bit pattern from
+the sequencer into the chip&rsquo;s sixteen processors
+(<a data-microcode="3.11"></a>).</p>
+
+<p>Two further pins, which send and latch bits on the cube wires, act
+independently of the cycle, except in ROUTE and in the RUG cycles for the
+cube and for NEWS <ref>BETA p. 7</ref>; the sequencer drives them from a
+small field of its literal (<a data-chapter="app-microword"></a>).</p>
+
+<h3 id="nano-flags">Flag numbers</h3>
+
+<p>The three-bit flag fields of LOADA, LOADB and STORE name one of eight
+flags <ref>BETA p. 5</ref>, and the definitions of 1991 give the general
+ones their names <ref>ARC61 tape 2, cm-optional defs/beta/f6101/chip-specification.sbin4</ref>:</p>
+
+<table>
+<caption>The flags of a processor <ref>BETA p. 5</ref></caption>
+<thead>
+<tr><th class="num">Number</th><th>Flag</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>general; the carry in 1991</td></tr>
+<tr><td class="num">1</td><td>general; the context flag in 1991</td></tr>
+<tr><td class="num">2</td><td>general; the test flag in 1991</td></tr>
+<tr><td class="num">3</td><td>general; the overflow flag in 1991</td></tr>
+<tr><td class="num">4, 5</td><td>reserved: not writable, and the effect of a write undefined; the 1991 software writes them, and no 1991 program is known to read them (<a data-chapter="one-bit-processor"></a>)</td></tr>
+<tr><td class="num">6</td><td>the router&rsquo;s flag: writing it asks to send, reading it says whether the request was granted</td></tr>
+<tr><td class="num">7</td><td>always reads 0; writes to it are discarded</td></tr>
+</tbody>
+</table>
+
+<h3 id="nano-truth-tables">Truth tables</h3>
+
+<p>Each truth table is 8 bits. The ALU&rsquo;s three inputs form an index,
+4A&nbsp;+&nbsp;2B&nbsp;+&nbsp;F, and bit <var>n</var> of the table is the
+output for index <var>n</var> <ref>BETA pp. 4-5</ref>. So the table for A
+AND B is binary 11000000, hexadecimal C0; the sum of an addition, A XOR B
+XOR F, is 96; and its carry, the majority of the three, is E8
+(<a data-microcode="3.11"></a>).</p>
+
+<h3 id="nano-route">The fields of ROUTE</h3>
+
+<p>The router&rsquo;s own fields are defined by the 1991 software
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/router-utils.sbin4</ref>
+and their use by the router microcode&rsquo;s schedule
+<ref>ARC61 tape 2, cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>
+(<a data-chapter="router"></a>):</p>
+
+<table>
+<caption>The ROUTE fields <ref>ARC61 tape 2, cm-optional defs/beta/f6101/router-utils.sbin4, paris/hardware/router/f6102/router-uc.lisp</ref></caption>
+<thead>
+<tr><th>Field</th><th>Bits</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>cycle</code></td><td>I0&ndash;I5</td><td>2<var>d</var>&nbsp;+&nbsp;1 makes the heart&rsquo;s column for dimension <var>d</var> decide which messages cross; 61 makes every column decide at once, a use for testing; 62 is the idle value; by inference, the value also sets what each column does at the next ROUTE (below)</td></tr>
+<tr><td><code>check</code></td><td>I6&ndash;I7</td><td>what the zero detectors of the buffer rows accept for the current bit: 0 nothing, 1 a 0, 2 a 1, 3 either</td></tr>
+<tr><td><code>xor</code></td><td>I8&ndash;I11</td><td>a dimension, 0 to 11, or 15 for none</td></tr>
+<tr><td><code>snarf</code></td><td>I12&ndash;I14</td><td>what the chip latches from the router: 0 nothing, 1 whether a buffer is empty, 2 reset the zero detectors, 3 whether a message is present, 4 reserved, 5 the result of a match, 6 a cell address, 7 delivery</td></tr>
+<tr><td><code>odd</code></td><td>I15</td><td>which half of the memory pins feeds the router and which half receives from it</td></tr>
+</tbody>
+</table>
+
+<p class="inference">The value of <code>cycle</code> also sets what each
+column of the heart does at the router&rsquo;s next ROUTE. At the ROUTE
+after one whose <code>cycle</code> is <var>c</var>, the column for
+dimension <var>d</var> keeps back its own address bit if <var>c</var> is
+from 2<var>d</var>&nbsp;+&nbsp;2 to 2<var>d</var>&nbsp;+&nbsp;12, lets
+the kept bit go if <var>c</var> is 2<var>d</var>&nbsp;+&nbsp;13, and
+otherwise passes bits straight on. Read this way, the heart reproduces
+all 1,536 values that Thinking Machines&rsquo; heart diagnostic records
+for messages going forward <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/heart-tester.lisp</ref>;
+<a data-chapter="router#cm2-heart"></a> explains it.</p>
+
+<p class="unknown">What <code>xor</code> does is not known. The 1991
+schedule names dimension <var>k</var> in it at the <code>cycle</code>
+values 2<var>k</var> and 2<var>k</var>&nbsp;+&nbsp;13 <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>, and the
+heart diagnostic&rsquo;s step-by-step tests, which leave it at 15,
+record nothing that depends on it
+(<a data-chapter="open-questions#q4-router"></a>).</p>
+
+<h2 id="nano-sprint">The SPRINT opcode</h2>
+
+<p>Bits 85 to 87 of the microword carry a separate three-bit opcode for
+the floating-point interface chips of <a data-chapter="sprint"></a>
+<ref>rev-4-uwdefs, SPRINT OP SF</ref>. The assembler&rsquo;s macros
+name the operations and their parts <ref>ARC611 cm-optional/mop/beta/f5300/sprint-macros</ref>:</p>
+
+<table>
+<caption>The SPRINT opcodes <ref>rev-4-uwdefs, SPRINT OP SF</ref></caption>
+<thead>
+<tr><th class="num">Code</th><th>Name</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>NOP</td><td>nothing</td></tr>
+<tr><td class="num">1</td><td>SOP</td><td>a transfer step: which device the memory bus uses, how its pointer moves and in which direction; the same for the float bus; and the pointer and enable of the status transposer</td></tr>
+<tr><td class="num">2</td><td>LBL</td><td rowspan="2"><span class="certainty inference">load the low or the high half of the bypass register from the instruction</span></td></tr>
+<tr><td class="num">3</td><td>LBH</td></tr>
+<tr><td class="num">4</td><td>RUG</td><td>read or write one of the chip&rsquo;s registers</td></tr>
+<tr><td class="num">5</td><td>ISOP</td><td>the form of SOP used for indirect addressing, with a choice between the even and the odd memory</td></tr>
+<tr><td class="num">6, 7</td><td>&ndash;</td><td>not defined</td></tr>
+</tbody>
+</table>
+
+<h2 id="nano-fpu">The floating-point instruction</h2>
+
+<p>A floating-point instruction has two parts. The 9-bit
+<a data-term="static-part">static part</a> chooses the operation; the
+24-bit <a data-term="dynamic-part">dynamic part</a> names the registers
+and the data transfer, and starts one operation <ref>CMIS p. 9</ref>.
+Both travel in the microword&rsquo;s literal, in the formats FP-STATIC and
+FP-DYNAMIC, so one cycle carries at most one of them
+<ref>rev-4-uwdefs, LIT VERT; TGF p. 4</ref>. The static part is latched on
+the processor boards and stays in force <ref>CMIS p. 9; TGF p. 4</ref>.</p>
+
+<table>
+<caption>The fields of the two parts <ref>CMIS pp. 24, 29-30</ref></caption>
+<thead>
+<tr><th>Chip</th><th>Static part</th><th>Dynamic part</th></tr>
+</thead>
+<tbody>
+<tr><td><a data-term="wtl3132">WTL3132</a></td><td>a group of functions, such as add, subtract or multiply-and-add</td><td>three registers, the multiplier&rsquo;s second input, the adder&rsquo;s second input, where the adder&rsquo;s result goes, whether the chip&rsquo;s condition register is enabled, and whether a word moves to or from the port</td></tr>
+<tr><td><a data-term="wtl3164">WTL3164</a></td><td>a 5-bit function code and four 1-bit choices of input for the adder and the multiplier</td><td>four register addresses and the port&rsquo;s transfer</td></tr>
+</tbody>
+</table>
+
+<p><a data-chapter="weitek"></a> explains the fields and the
+transfer codes <ref>NS32580 pp. 20-21</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>The processor chips receive a 3-bit opcode and 16 instruction bits,
+plus an even parity bit, which the chip checks in every cycle but NOP and
+READ; the meaning of the 16 bits depends on the opcode.</li>
+<li>LOADA and LOADB carry a truth table and a flag number, STORE a flag
+number and cube-wire controls, ROUTE the router&rsquo;s five fields, RUG
+a register number, and LOADI sixteen data bits.</li>
+<li>Flags 0 to 3 are general; 6 belongs to the router and 7 is always
+0.</li>
+<li>The SPRINT chips have a 3-bit opcode of their own, and the
+floating-point units a 9-bit static and a 24-bit dynamic instruction
+part.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The cycles, instruction bits, flags and truth-table order are those of
+the Beta chip specification of January 1987; the router fields, the
+SPRINT opcodes and the literal formats come from the definitions and
+macros of the 1991 microcode tools and the router microcode; the
+floating-point fields from the CMIS manual. The microcode companion,
+<a data-microcode="3.11"></a>, and the reference manual,
+<a data-manual="4.3"></a> and <a data-manual="7.2"></a>, give the same
+facts in more detail.</p>
+</section>

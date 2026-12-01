@@ -1,0 +1,805 @@
+<p class="lede">The router lets every processor send a message to any other
+processor, all at the same time. This chapter answers two questions: how
+does each of up to 65,536 messages find its way across the hypercube of
+<a data-chapter="hypercube"></a>, and what happens when messages compete
+for a wire or arrive at the same place? The answers explain most of what
+a router node on every chip does.</p>
+
+<h2 id="router-job">What the router is for</h2>
+
+<p>In Paris, the router's main operation is called <code>send</code>.
+Every processor taking part holds a value to send and the address of the
+processor that should receive it, and one <code>send</code> delivers all
+the values at once <ref>TS90 p. 85</ref>. The reverse operation,
+<code>get</code>, lets every processor fetch a value from any other
+processor <ref>TS90 p. 86</ref>. The Technical Summaries offer two ways
+to think of this. Either every processor sends a message to any other,
+all messages travelling at the same time; or the router turns the 65,536
+small memories into one large shared memory, in which every processor
+can read or write any location at once <ref>TS90 pp. 94-95; TS87 p. 11</ref>.</p>
+
+<p>Nothing stops several processors from sending to the same place. Paris
+therefore comes with variants of <code>send</code> that say what the
+receiver should end up with: one of the messages, chosen arbitrarily, or
+their sum, product, maximum, minimum, or bitwise AND, OR or exclusive OR
+<ref>TS90 pp. 85-86</ref>. Exclusive OR, a word that will come up often
+in this chapter, compares two bits and gives 1 when they differ and 0
+when they are the same.</p>
+
+<p>So the router has to solve three problems. Each message must find a
+path across up to twelve cube wires. Messages that want the same wire at
+the same moment must take turns, or go another way. And messages that
+arrive at the same processor must be combined as the program asked. The
+rest of this chapter takes them in turn.</p>
+
+<h2 id="message">A message, bit by bit</h2>
+
+<p>Like everything else in the machine, the router works one bit at a
+time. A message is a stream of bits that passes through the router
+nodes, and wires, one bit after another <ref>RTR89 p. 4</ref>. The 1989
+paper on the router describes the stream as the first Connection Machine
+built it <ref>RTR89 pp. 4, 6</ref>:</p>
+
+<ol>
+<li>one bit that says whether this stream holds a message at all, since
+the hardware moves bits along every path whether or not a message is
+there;</li>
+<li>twelve bits of chip address, explained in the next section;</li>
+<li>four bits naming one of the sixteen processors on the destination
+chip;</li>
+<li>a number of bits, chosen by the software, that pick a virtual
+processor within that processor;</li>
+<li>the data, of any length the software chooses;</li>
+<li>a parity bit, which lets the receiver detect any single bit changed
+on the way.</li>
+</ol>
+
+<p>A 32-bit message with no virtual-processor bits is therefore 50 bits
+long <ref>RTR89 p. 12</ref>. The paper's own example is
+<a data-fig="rtr89-message"></a>. Thinking Machines' 1991 microcode for
+the CM-2 builds the message slightly differently: after the chip address
+it puts two bits that pick a group of virtual processors, called a bank,
+and only then the processor's number <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>.
+<a data-fig="message-format"></a> sets the two side by side.</p>
+
+<figure data-fig="message-format" data-svg="message-format.svg"
+ data-alt="Two horizontal bars divided into fields, sent from left to right. The first, for the first Connection Machine: a 1-bit message-present flag, a 12-bit relative chip address, a 4-bit processor number, a VP address of v bits, data of d bits and a parity bit; a note says a 32-bit message with no VP address is 50 bits long. The second, for the CM-2 as the 1991 microcode builds it: the same present bit and 12-bit chip address, then 2 bank bits, then the 4-bit processor number, the data and the parity bit.">
+<figcaption>The fields of a router message, in the order they are sent.
+Both machines send the chip address first, lowest bit first; the CM-2's
+microcode adds two bank bits for virtual processors before the
+processor's number.</figcaption>
+</figure>
+
+<figure data-fig="rtr89-message" data-crop="RTR89" data-page="6"
+ data-box="0.10 0.06 0.92 0.36"
+ data-alt="A row of bits from the router paper, labelled from right to left MSGP, CUBE-ADDRESS, PROC-ADDRESS, VP-ADDRESS, DATA and PARITY, with values written below: MSGP 1, a cube address of 26 meaning dimensions 1, 3 and 4 must be crossed, processor address 4, VP address 2 and data 0.">
+<figcaption>The 1989 router paper's example message, written with the
+first bit sent on the right: a cube address of 26, processor 4,
+virtual-processor address 2 and data 0 <ref>RTR89 p. 6</ref>.</figcaption>
+</figure>
+
+<p>In the paper's example the twelve address bits, read from the first
+sent, are 0, 1, 0, 1, 1 and then seven 0s. The first bit sent is the
+lowest, so the address is 2 + 8 + 16 = 26, and the message must cross
+dimensions 1, 3 and 4 <ref>RTR89 p. 6</ref>.</p>
+
+<h2 id="relative-address">The relative address</h2>
+
+<p>Why does an address of 26 mean &ldquo;cross dimensions 1, 3 and
+4&rdquo;? Because the twelve address bits are not the destination
+chip's address. They are the
+<dfn data-term="relative-address" data-gloss="The twelve address bits a router message carries: the destination chip's address combined with the current chip's address by exclusive OR. Each 1 bit marks a dimension the message still has to cross, and all zeros means the message has arrived.">relative address</dfn>:
+the destination chip's address combined with the address of the chip
+the message is at, by exclusive OR <ref>RTR89 p. 4</ref>. The paper on
+communication states the rule for the start of the trip, as the
+exclusive OR of the sending and receiving processors' addresses
+<ref>COMM p. 15</ref>.
+Exclusive OR marks with a 1 every bit position where the two addresses
+differ. <a data-chapter="hypercube"></a> showed that those positions are
+exactly the dimensions a message must cross to get from one chip to the
+other. So the relative address is a list of the wires still to be
+crossed.</p>
+
+<p>The routing rule follows directly. A chip may send a message across
+any free wire whose dimension has a 1 in the relative address. Crossing
+the wire changes that bit of the address the message is at, so the
+matching bit of the relative address flips to 0. When the relative
+address is all zeros, the message has arrived <ref>COMM p. 15</ref>.
+The paper on the router lists what this buys: every chip can behave as
+if it were chip zero; whether a message needs to cross dimension
+<var>i</var> is a test of one bit; and whether it has arrived is a test
+for zero <ref>RTR89 p. 6</ref>. The price is that the address changes
+on every hop, and so must the parity bit that protects it
+<ref>RTR89 p. 6</ref>.</p>
+
+<p>The 1990 Technical Summary follows one message
+<ref>TS90 p. 95</ref>. Processor 117, which is processor 5 of chip 7,
+sends to processor 361, processor 9 of chip 22. In binary, chip 7 is
+00111 and chip 22 is 10110 (the other seven bits are 0 in both). They
+differ in bits 0 and 4, so the relative address is 10001 and the
+message must cross dimensions 0 and 4. If the dimension 0 wire is free,
+chip 7 sends the message to chip 6; there the relative address is
+10000, and chip 6 sends it across dimension 4 to chip 22, which
+delivers it. If chip 7 has another message that needs dimension 0, it
+may send this one across dimension 4 first, to chip 23, which then sends
+it across dimension 0 to chip 22 <ref>TS90 p. 95</ref>
+(<a data-fig="route-7-to-22"></a>).</p>
+
+<figure data-fig="route-7-to-22" data-svg="route-7-to-22.svg"
+ data-alt="Four chips drawn as boxes in a diamond: chip 7 on the left, chip 6 at the top, chip 23 at the bottom and chip 22 on the right. Each box shows the chip's address in five bits and the relative address the message carries there: 10001 at chip 7, 10000 at chip 6, 00001 at chip 23 and 00000 at chip 22. A solid route goes from 7 to 6 across dimension 0 and on to 22 across dimension 4; a dashed route goes from 7 to 23 across dimension 4 and on to 22 across dimension 0.">
+<figcaption>The Technical Summary's example: a message from chip 7 to chip
+22 must cross dimensions 0 and 4, in either order. At each chip, the
+relative address it carries lists the dimensions still to cross.</figcaption>
+</figure>
+
+<p>That freedom to choose is what the Technical Summary means when it says
+the router nodes do &ldquo;some dynamic load balancing&rdquo;
+<ref>TS90 p. 95</ref>. A router that may pick any of the remaining
+dimensions, depending on which wires are busy, is called adaptive; the
+paper on the router contrasts it with simpler routers that always cross
+the dimensions in a fixed order, and says the Connection Machine's is
+adaptive <ref>RTR89 pp. 12-13</ref>.</p>
+
+<h2 id="inside-router-node">Inside a router node</h2>
+
+<p>The paper on the router describes a router node as three parts and a
+store <ref>RTR89 pp. 3, 5</ref>; <a data-fig="rtr89-node"></a> is its
+drawing.</p>
+
+<ul>
+<li>The <strong>injector</strong> collects the messages that will enter
+the network: first the messages waiting in the buffers from earlier,
+then as many new messages from the chip's sixteen processors as there is
+room for, up to seven in all. It tells each processor whether its
+message got in; a processor that was refused tries again later
+<ref>RTR89 pp. 3, 7</ref>.</li>
+<li>The <strong>heart</strong> moves the messages across the cube wires.
+It has twelve columns, one for each dimension, and seven rows, so it can
+hold seven messages at a time <ref>RTR89 p. 7</ref>.</li>
+<li>The <strong>ejector</strong> takes out every message whose relative
+address is all zeros and hands it to the processor its four processor
+bits name. Any message can go to any of the sixteen processors
+<ref>RTR89 p. 7</ref>.</li>
+<li>The <strong>buffers</strong>, kept in the chip's off-chip memory,
+hold the messages that leave the heart undelivered, ready for the
+injector to send through again <ref>RTR89 pp. 3-4</ref>.</li>
+</ul>
+
+<figure data-fig="rtr89-node" data-crop="RTR89" data-page="5"
+ data-box="0.10 0.07 0.92 0.48"
+ data-alt="Block diagram from the router paper: an injector feeds seven paths into a box labelled heart, which connects up and down to the cube wires; seven paths lead from the heart to an ejector. The ejector feeds a box labelled 16 processors and, by a path of seven, buffers in off-chip RAM, which lead back into the injector. The processors feed sixteen data paths into the injector and receive an acknowledge signal from it.">
+<figcaption>One router node as the 1989 paper draws it: injector, heart
+and ejector, with buffers in off-chip memory <ref>RTR89 p. 5</ref>. The
+label 14 on the cube wires is not explained in the text, which gives the
+heart twelve columns, one per dimension.</figcaption>
+</figure>
+
+<p>The injector is the only place where messages can be held back. The
+heart and the ejector always do something with every message they
+receive, so there is always room for the next batch
+<ref>RTR89 p. 4</ref>. A 1991 patent on the routing hardware gives the
+same parts other names, calling the heart a &ldquo;line assigner&rdquo;,
+and adds that the ejector delivers a message into the B latch of its
+processor <ref>P235 col. 9</ref>.</p>
+
+<h2 id="choosing-wire">Choosing a wire</h2>
+
+<p>The heart's work is easiest to follow, the paper says, if we pretend
+for a moment that all the messages move together, one column at a
+time <ref>RTR89 p. 9</ref>. In column <var>i</var>, the heart looks at two
+bits of each message: the bit that says whether it is a message at all,
+and bit <var>i</var> of its relative address, which says whether it
+wants to cross dimension <var>i</var>. Then
+<ref>RTR89 p. 9</ref>:</p>
+
+<ul>
+<li>of the messages that want to cross, the one in the lowest-numbered
+row is sent out on the wire of dimension <var>i</var>;</li>
+<li>all the others move on to column <var>i</var>&nbsp;+&nbsp;1, packed
+into the lowest-numbered rows;</li>
+<li>a message arriving from the neighbouring chip across dimension
+<var>i</var> is placed in the highest row, row 6, of column
+<var>i</var>&nbsp;+&nbsp;1.</li>
+</ul>
+
+<p>Only one message can leave on each wire, so a second message that
+also wants dimension <var>i</var> must wait. It moves on through the
+remaining columns and may still cross other dimensions it needs, and it
+will get another chance at dimension <var>i</var> later.</p>
+
+<p>There is a catch. The heart cannot know in advance whether a message
+will arrive across dimension <var>i</var>, so it always keeps row 6 free
+for one. If all seven rows are full and none of the messages wants to
+cross dimension <var>i</var>, there would be no room. So the heart sends
+the message in the highest row across dimension <var>i</var> anyway,
+away from its destination <ref>RTR89 p. 9</ref>. The router's designers
+called this
+<dfn data-term="referral" data-gloss="Sending a message across a wire that takes it away from its destination, because the router node has no room left to keep it. The 1989 router paper calls it desperation routing.">referral</dfn>:
+sending a message over any free wire when there is no room to keep it
+<ref>COMM p. 15</ref>. The 1989 paper calls it desperation routing, a
+last attempt to avoid running out of places to put messages
+<ref>RTR89 p. 9</ref>. The message is not lost; it has simply gained a
+dimension to cross back later. <a data-fig="heart-cases"></a> shows the
+three cases the paper distinguishes.</p>
+
+<figure data-fig="heart-cases" data-svg="heart-cases.svg"
+ data-alt="Three panels, each showing one column of the heart with seven rows numbered 0 to 6, and the next column. Messages are boxes labelled with a letter and their bit i. In panel a, messages A, B, C and D fill rows 0 to 3; B and D have bit i equal to 1. B, the lowest-numbered row that wants to cross, leaves on dimension i; A, C and D move to rows 0 to 2 of the next column. In panel b, three messages with bit i equal to 0 move across unchanged and the wire is not used. In panel c, all seven rows hold messages with bit i equal to 0; the message in row 6 is sent out on dimension i anyway, and the other six move to rows 0 to 5. In every panel, row 6 of the next column receives a message arriving on dimension i.">
+<figcaption>One column of the heart in the three cases of the 1989
+router paper. Row 6 of the next column is always kept for a message
+that may arrive across the same dimension; when all seven rows are full
+and no message wants the wire, the one in row 6 is referred.
+<span class="synthetic">Synthetic example</span></figcaption>
+</figure>
+
+<p>Nothing in this rule guarantees that every message makes progress, and
+the paper admits it. In practice its authors never found a pattern of
+messages that failed to finish, though a class of patterns found in 1984
+would defeat a 64K router whose heart had fewer than seven rows
+<ref>RTR89 p. 9</ref>. As a last resort, a simple time limit would empty
+the router and the work could be retried in two halves
+<ref>RTR89 p. 10</ref>.</p>
+
+<p>The Beta chip has a register in its RUG with one bit per row of the
+router, saying whether that row may desperation-route; when the chip is
+set up, only the last row may <ref>BETA p. 17</ref>. That matches the
+paper's rule that the message in the highest row is the one referred.</p>
+
+<h2 id="petit-cycles">Petit cycles</h2>
+
+<p>Injecting a batch of messages, passing it once through the heart and
+ejecting what has arrived is one
+<dfn data-term="petit-cycle" data-gloss="One round of the router's work: inject a batch of messages, pass them once through the heart across all the dimensions, and deliver those that have arrived. A message not delivered waits in a buffer for the next round.">petit cycle</dfn>
+<ref>RTR89 p. 4</ref>. In the language of the processor chip, a petit
+cycle is as many ALU/route cycles as it takes to pass all the bits of an
+address and a message, where an ALU/route cycle is a LOADA, a LOADB and a
+STORE followed by the ROUTE nanoinstruction <ref>TS90 p. 95</ref>. (The
+Technical Summary lists the three in that order; the 1991 microcode, as
+we will see below, issues the LOADB first.) A
+message that has not arrived by the end of a petit cycle waits in a
+buffer of whatever router node it reached, and carries on in the next
+<ref>TS90 p. 95</ref>. The petit cycles repeat until every message has
+been delivered; the paper calls the whole run a delivery cycle, and the
+number of petit cycles it takes depends on the pattern of messages
+<ref>RTR89 p. 4</ref>. If only a few processors send, one petit cycle
+may be enough; if every processor sends, many are needed
+<ref>TS90 p. 95</ref>.</p>
+
+<p>Within one petit cycle a message can cross many dimensions, even all
+twelve, if no other message blocks it <ref>TS90 p. 95</ref>. The
+Technical Summary sums the design up in two networking terms. A network
+that passes whole messages from one stop to the next, holding each one
+until the next wire is free, is called store-and-forward; one that first
+reserves a path through the network and then pumps the data along it is
+called circuit-switched. Seen petit cycle by petit cycle, the router is
+the first kind; within a petit cycle, it is the second
+<ref>TS90 pp. 95-96</ref>. The paper argues that this gets the best of
+both: little time spent setting switches, and the freedom to go round
+busy wires <ref>RTR89 p. 17</ref>.</p>
+
+<p>Where do the bits of a message come from, and where do the arriving
+bits go? The chip specification gives the pieces. Every LOADB copies the
+bit it reads from memory into a latch that the router reads from as well
+as into the B latch <ref>BETA pp. 8-9</ref>, and a LOADA can be told to
+fill the B latch from the router instead of from memory
+<ref>BETA pp. 7, 23</ref>. The 1991 router microcode puts the pieces
+together. In each ALU/route cycle a LOADB reads the next bit of a
+processor's outgoing message, which the router takes in; a LOADA takes
+the bit that has just arrived from the router into the B latch; a STORE
+writes that bit to memory; and a ROUTE moves the router on by one step
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>. So every cycle feeds
+one bit of a message into the router and takes one out.</p>
+
+<h2 id="pipelining">Keeping every wire busy</h2>
+
+<p>If the messages really moved one column at a time, only one dimension's
+wires would be busy at any moment, and eleven twelfths of the wires
+would sit idle. The real router overlaps the columns, so that every wire
+can carry a bit on every clock cycle <ref>RTR89 p. 10</ref>. While the
+front of a message is crossing one dimension, the bits behind it are
+still crossing earlier ones, so one message can be spread over several
+chips at once. The paper notes that this style is sometimes called
+wormhole routing <ref>RTR89 p. 10</ref>. It measures time in bit-times,
+the time to send one bit across one wire, and in every bit-time every
+router node sends twelve bits, one on each of its wires
+<ref>RTR89 p. 10</ref>.</p>
+
+<p>Overlapping the columns raises a puzzle. To decide, column
+<var>i</var> needs bit <var>i</var> of the relative address, which comes
+<var>i</var> bits behind the front of the message; a column that waited
+for it would have to store all the bits before it, and the delays would
+add up column after column <ref>RTR89 pp. 10, 12</ref>. The solution,
+which the paper credits to Lyman Hurd and Richard Feynman, is to rotate
+the address. Each column keeps back its own address bit, passes on the
+other address bits, and then sends its kept bit last, just before the
+data. So when a message reaches column <var>i</var>, the bit that column
+needs is right behind the message-present bit, and each column needs
+only two bits of storage per row and adds a delay of only two bit-times
+<ref>RTR89 pp. 13, 17</ref>. The table shows the address bits of a
+message in a smaller, four-dimensional router, in the order they leave
+each column.</p>
+
+<table class="bits">
+<caption>The address rotating through the columns of a four-dimensional
+heart (bit numbers, in the order sent). The small heart is ours; the
+rule is the paper's.
+<span class="synthetic">Synthetic example</span></caption>
+<thead>
+<tr><th class="label">Position</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">Entering column 0</td><td>0</td><td>1</td><td>2</td><td>3</td></tr>
+<tr><td class="label">Leaving column 0</td><td>1</td><td>2</td><td>3</td><td>0</td></tr>
+<tr><td class="label">Leaving column 1</td><td>2</td><td>3</td><td>0</td><td>1</td></tr>
+<tr><td class="label">Leaving column 2</td><td>3</td><td>0</td><td>1</td><td>2</td></tr>
+<tr><td class="label">Leaving column 3</td><td>0</td><td>1</td><td>2</td><td>3</td></tr>
+</tbody>
+</table>
+
+<p>After the last column the address is back in its original order, with
+its lowest bit first, so the next petit cycle can start while the end of
+the last one is still coming out of the heart <ref>RTR89 p. 14</ref>.
+For a 50-bit message the trip through a twelve-column heart takes
+50 + 2 &times; 12 = 74 bit-times, and a delivery cycle of twelve petit
+cycles takes 624 bit-times. The wires stay fully busy as long as the
+virtual-processor bits and the data together are longer than six bits
+<ref>RTR89 pp. 13-14</ref>.</p>
+
+<h2 id="router-speed">How fast</h2>
+
+<p>The paper reports that the first Connection Machine's router
+delivered about two hundred million 32-bit messages a second under
+typical loads, with 90 to 95 per cent of the wires carrying a useful bit
+on any clock cycle <ref>RTR89 p. 2</ref>. For a random pattern of
+messages it compares the number of petit cycles used with a lower bound
+worked out from the number of wires: at one message per processor the
+router needs about a third more petit cycles than the bound, and as the
+number of messages per processor grows it comes close to the bound
+<ref>RTR89 pp. 14-15</ref>. The design deliberately favours heavy loads,
+many messages at once, over the speed of a single message on a quiet
+network <ref>RTR89 p. 15</ref>.</p>
+
+<p>For the CM-2, the 1987 Technical Summary gives typical rates of 80 to
+250 million 32-bit accesses a second, depending on the length of the
+messages and the pattern <ref>TS87 p. 11</ref>. Thinking Machines'
+general paper on communication says that a pattern in which each of
+65,536 processors sends one 32-bit message to a different processor
+takes 800 microseconds <ref>COMM p. 15</ref>, about 82 million messages a
+second; that paper may describe the first machine.</p>
+
+<h2 id="combining">When messages meet</h2>
+
+<p>Two messages for the same processor can meet in two places. In the
+first Connection Machine they met only in the ejector: if two were
+delivered to one processor in the same petit cycle, their bits were
+simply ORed together. A slower mode allowed only one delivery per petit
+cycle, at a cost of 2 to 2.5 times the time for random patterns
+<ref>RTR89 p. 7</ref>.</p>
+
+<p>The CM-2 adds
+<dfn data-term="combining" data-gloss="Merging router messages that are going to the same processor while they travel: the router node keeps their maximum, their sum, their bitwise OR, or just one of them, so the receiver gets a single combined value.">message combining</dfn>
+on the way. Each router node has a small ALU of its own. During every
+petit cycle it checks whether its buffers hold several messages for the
+same processor, and if so it merges them into one: it keeps the largest,
+adds them, ORs them bit by bit, or keeps just one and discards the
+rest <ref>TS90 p. 96</ref>. Other operations are built from these by the
+sequencer. To combine with AND, for example, the data is inverted before
+sending, combined with OR and inverted again on arrival, since NOT (NOT
+<var>a</var> OR NOT <var>b</var>) is <var>a</var> AND <var>b</var>
+<ref>TS90 p. 96</ref>. The router paper explains why combining matters:
+it lets the router act as a shared memory in which many processors may
+read or write the same location at once <ref>RTR89 p. 17</ref>.</p>
+
+<p>Combining also speeds up <code>get</code>. When many processors ask
+for the same value, their requests are combined on the way to the owner,
+and the one value fetched is copied back to every requester
+<ref>TS90 p. 96</ref>. The return trip runs the routing backwards. A
+patent on the router describes recording the router's state during the
+outward trip and then replaying it in reverse order, so that each reply
+retraces its request's path and is copied wherever requests were merged
+<ref>P235 col. 10</ref>; Thinking Machines' 1991 microcode does the same
+<ref>ARC61 tape 2, cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>.
+At the end of every petit cycle it saves seventeen of the router&rsquo;s
+registers, among them the match boxes described below, and on the
+return trip it writes them back, the last petit cycle first. A comment
+beside the list says that the match boxes act as fan-out nodes, the
+places where one reply is copied to several requests <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/backward.lisp</ref>.</p>
+
+<p>The 1991 software gives more detail. A field of the router's mode
+register selects the combining function: 0 for maximum, 1 for add, 2
+for OR and 3 for overwrite, which keeps one message
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/router-utils.sbin4</ref>;
+the chip specification calls code 0 the &ldquo;pass A&rdquo; function
+<ref>BETA p. 17</ref>. Small circuits called match boxes, one for every
+pair of buffer rows that can combine, compare the address bits of two
+messages, and two messages whose addresses match are merged into one
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp,
+diagnostics/router/component/f6101/match-box-tester.lisp</ref>.</p>
+
+<p>Because messages travel lowest bit first, an addition can be done as
+the bits go by, with a carry passed from bit to bit. A maximum cannot:
+the larger of two numbers is decided by their highest differing bit. The
+diagnostics that tested the hardware show the maximum circuit choosing
+the stream that has a 1 at the first bit where the two differ, so it
+must see the most significant bit first. The microcode therefore
+reverses the bits of the data before a maximum, and undoes it afterwards
+<ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/function-box-tester.lisp,
+paris/hardware/router/f6102/router-uc.lisp</ref>. It flips the sign bit
+to compare signed numbers, inverts the data to get a minimum from a
+maximum, and does not combine exclusive OR in the router at all
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>.</p>
+
+<p>Which message survives an overwrite is a question on which the
+sources disagree. The router diagnostics' test cases expect the message
+in the lower-numbered row to be kept <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/function-box-tester.lisp</ref>. The
+patent says the combiner chooses the last delivered message
+<ref>P235 col. 9</ref>. Paris promises only that one message, chosen
+arbitrarily, is kept <ref>TS90 p. 86</ref>, so a correct program cannot
+tell the difference.</p>
+
+<p class="unknown">In what order three or more messages for the same
+address are combined is not known; the reference manual lists it among
+the router's open questions (<a data-manual="22"></a>, question 4).</p>
+
+<h2 id="delivery">Delivery into virtual processors</h2>
+
+<p>When a message is delivered, the router node places it in the region
+of memory that belongs to the virtual processor it was addressed to
+<ref>TS90 p. 96</ref>. In the first Connection Machine the
+virtual-processor bits were left to the software, and a petit cycle
+could deliver only to one group of virtual processors at a time. At a VP
+ratio of <var>v</var>, just emptying the router took on the order of
+<var>v</var>&nbsp;&times;&nbsp;<var>v</var> petit cycles. The CM-2's
+larger memories invite much higher VP ratios, and its
+<a data-term="indirect-addressing">indirect addressing</a>, which lets
+different nodes use different memory addresses in the same cycle,
+allows messages for different groups to be delivered in the same petit
+cycle <ref>RTR89 p. 17</ref>. In the 1991 microcode those groups are
+the banks named by the two bank bits of every message
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>.</p>
+
+<h2 id="as-built">The CM-2 router as built</h2>
+
+<p>The CM-2 router keeps its buffers in the processor chip's own memory.
+A ROUTE nanoinstruction advances the router by one step; it reads one
+half of the chip's sixteen memory bits into the router and writes the
+other half from the router, and a bit in the nanoinstruction says which
+half is which <ref>BETA pp. 8-9</ref>. A ROUTE always runs in parity
+mode (<a data-chapter="memory"></a>), never in ECC mode, whatever the
+nanoinstruction asks for <ref>BETA pp. 9, 21</ref>. (The log kept while
+the first Beta chips were tested notes, as a possible fault of the chip,
+a route cycle that gave a parity error in ECC mode and worked in parity
+mode <ref>BETA-NB p. 64</ref>. A route cycle in ECC mode is what the
+rule forbids, but the log does not say whether the test or the chip was
+at fault, so it bears on the rule without settling it.) Each half holds one
+bit for each of seven
+buffers and an eighth bit, which the specification says makes the half
+&ldquo;an even number of bits&rdquo;, so that the parity bit is always
+zero <ref>BETA p. 21</ref>.</p>
+
+<p class="inference">Every half has eight bits whatever they hold, so
+the phrase most likely means an even number of 1s: the eighth bit is
+set to make the count of 1s even. That would keep the parity bit zero,
+and let a parity check work on a word whose two halves a ROUTE writes
+at different times. The reference manual reads it the same way
+(<a data-manual="7.2"></a>).</p>
+
+<p>The chip also checks a parity bit carried by each message. Going
+forward, the parity is worked out where a message enters the heart, can
+be put into the message there, and is checked where the message leaves
+the heart; going backward the two places swap. The specification says
+that this protects the address as well as the data, the parity being
+updated as the address changes from chip to chip <ref>BETA p. 21</ref>.</p>
+
+<p>Not every chip had seven rows. The 1991 software knows three kinds of
+processor chip, which it tells apart by their serial numbers
+(<a data-chapter="memory"></a>). One, the Beta, has five buffer
+rows, fewer than the seven the specification describes, four injector
+rows, four rows that can combine and six match boxes; the other two, the &ldquo;Boxer&rdquo; and the &ldquo;Stud&rdquo;,
+have seven, six, six and fifteen <ref>ARC61 tape 2, cm-optional
+defs/beta/f6101/constant.lisp</ref>. (Six is the number of pairs among
+four rows, and fifteen the number among six, one match box for each
+pair.) The software grants injector rows to the processors that want to
+send in order of processor number, as many as there are free rows; a
+processor that was not granted one keeps its request and tries again
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>. Requests and grants
+pass through one of the processor's eight flags
+(<a data-chapter="one-bit-processor"></a>), the router's flag. Writing
+it hands the router the bit read by the last LOADB, as the
+processor's request; reading it gives the router's answer, whether the
+request was granted <ref>BETA p. 5</ref>.</p>
+
+<p class="inference">Writing the router's flag probably reaches every
+processor, even one sitting out: the 1991 microcode writes it while the
+flag serving as the condition is 0 everywhere, so a write that obeyed
+the condition would leave every request empty <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>.</p>
+
+<p>How does the sequencer know that every message has been delivered?
+During a ROUTE, each chip asserts a signal on one of its pins whenever
+any of its router buffers still holds a message
+<ref>BETA pp. 9, 29</ref>, and the microcode uses that signal to test
+that all the buffers in the machine are empty <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>. The same
+line carries other answers at other times; <a data-chapter="scans"></a>
+describes it.</p>
+
+<h2 id="cm2-heart">Inside the CM-2&rsquo;s heart</h2>
+
+<p>The 1989 paper describes the heart of the first machine. For the
+CM-2&rsquo;s heart, two kinds of record survive in Thinking
+Machines&rsquo; 1991 software. The chip definitions hold its logic as
+two compiled tables whose inputs and outputs are not named: a decision
+table, and a second table whose use is not known <ref>ARC61 tape 2,
+cm-optional defs/beta/f6101/router-utils.sbin4</ref>. And a diagnostic,
+a program written to test the chips, lists what the heart does. In
+twelve tests it sets every column&rsquo;s choices itself, which rows
+send and which close up, through registers of the RUG that hold two
+bits per row for each column <ref>BETA p. 15</ref>. For the
+five-row Beta and the seven-row Boxer, it gives what two other
+registers of the RUG hold after every step: the bits leaving the heart
+and the bits on the cube wires. Going backward, it also gives what each
+processor receives. The diagnostic calls these values
+&ldquo;observed&rdquo;, and a part of its code that is still in the
+file, though switched off, collected them by reading the registers back
+from a chip or from Thinking Machines&rsquo; simulation of the
+chip&rsquo;s gates <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/heart-tester.lisp</ref>. So the
+values show what the chip&rsquo;s design did, not what someone worked
+out by hand.</p>
+
+<p>Two more registers of the RUG bear on the heart&rsquo;s choices. One,
+met above, says which rows may desperation-route. The other is named
+for bad wires and has one bit for each dimension; when the chip is set
+up, the bits of the dimensions that a smaller machine does not have are
+set <ref>BETA p. 17</ref>.</p>
+
+<p class="inference">One rule for choosing a wire fits both records. In
+each column, two signals pass from row to row, starting at row 0. The
+first is permission to use the column&rsquo;s wire. It starts at row 0
+unless the column&rsquo;s bad-wire bit is set, and it stops at the first
+row that sends its message out. The second says that every row so far
+holds a message and none has sent one. A row that has the permission
+sends its message out on the wire if the message wants this dimension,
+or if the row may desperation-route and the second signal reaches it.
+The first row that is empty or sends, and each row after it, takes the
+message of the row numbered one higher; the highest row takes what
+arrives on the wire. This is the 1989 paper&rsquo;s rule: the
+lowest-numbered row whose message wants the dimension sends it, the
+others close up toward row 0, an arriving message enters the highest
+row, and a full column with nothing to send refers a message anyway
+<ref>RTR89 p. 9</ref>. The one change is that on the CM-2 a register
+chooses which rows may refer, where the paper always refers the
+highest. The decision table has 38 rows. A row may leave some inputs
+open, standing for either value, and taking each open input both ways
+turns the 38 rows into 115 combinations. The rule fits all of them, and
+every value the diagnostic expects from its tests of holding, closing
+up, desperation routing and bad wires. The table does not say which
+input is which: two ways of matching its columns to the rule&rsquo;s
+signals fit it, and the diagnostic&rsquo;s tests, which name what they
+set, pick one. For 3 of the 32 combinations of inputs the table gives
+no complete answer, and no test reaches them. This project&rsquo;s
+research survey records the check, and <a data-manual="7.2"></a> gives
+the rule in full. It also fits the bad-wire register&rsquo;s name: a set bit
+lets no message cross that column&rsquo;s wire.</p>
+
+<p class="inference">The paths the bits take fit the paper too. Each
+cell of the heart has two one-bit latches, the two bits of storage per
+row that the paper gives each column <ref>RTR89 p. 13</ref>. The
+<code>cycle</code> field of each ROUTE sets what every column does at
+the router&rsquo;s next ROUTE: pass bits on through both latches, keep
+back the column&rsquo;s own address bit while the other eleven address
+bits go by, or let the kept bit go after them. That is the rotation of
+the address described above. For a message that crossed the
+column&rsquo;s wire, the kept bit follows it across, inverted: crossing
+a dimension changes that bit of the relative address, the exclusive OR
+of where the message is and where it is going. A reading of this kind
+reproduces all 1,536 values the diagnostic lists for messages going
+forward. Another, in which replies cross the columns from the last to
+the first, reproduces all 1,584 going backward. Every deliberately wrong
+variant tried fails to match
+<ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/heart-tester.lisp</ref>.
+<a data-chapter="app-nano"></a> lists the values of
+<code>cycle</code>.</p>
+
+<p>After the heart, each buffer row has a small circuit that checks
+whether its message has arrived. As the message goes by, it checks
+that the present bit is 1, that each of the twelve address bits is 0,
+and that the two bank bits name the bank the microcode is receiving
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>. Thinking Machines
+called this stage the snarfifier. Its diagnostic describes what a row
+then records: a delivery bit, set when the row holds a message and the
+check passed, and an empty bit, set when the check passed or the row
+holds no message <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/snarfifier-tester.lisp</ref>. So a 1
+marks an empty row, and the heart diagnostic agrees: it writes 0s to
+the empty bits so that a ROUTE reads every buffer, and 1s to mark every
+buffer empty <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/heart-tester.lisp</ref>.</p>
+
+<p class="inference">The diagnostic&rsquo;s comment has one command
+record both bits, the one that records delivery. Its tests, though,
+read the empty bits only after a second command, which records the
+empty bits alone, and the 1991 microcode gives the delivery command
+while a long message is still entering its row from the buffer, where
+marking the row empty would cut the message off <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>. The
+comment may therefore give the delivery command what only the second
+command does; <a data-manual="7.2"></a> sets out the evidence.</p>
+
+<p class="inference">What the parity bit covers follows from when the
+1991 microcode issues its parity commands. It keeps clearing the parity
+being worked out while the twelve address bits enter the heart, clears
+the check once they have left it, and puts the parity into the message
+after the data <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>. Read with what
+Thinking Machines&rsquo; message-parity diagnostic expects of each
+command <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/msg-parity-tester.lisp</ref>, that
+schedule makes the parity cover the bank bits, the processor bits and
+the data, but not the relative address, which changes at every
+crossing. So the 1991 software does not use the protection of the
+address that the specification offers <ref>BETA p. 21</ref>.</p>
+
+<p>A delivered bit does not reach its processor at once. In the 1991
+send, a bit that leaves the heart in one ALU/route cycle is taken into
+the B latch five ALU/route cycles later, counting the ALU/route cycles
+the send gives one after another, whatever runs between them. The
+second sending routine on the same tape, SPRINT&rsquo;s, keeps the same
+five in each of its three timetables, its comment saying that a bit
+takes that long to pass the match boxes and the combiners <ref>ARC61
+tape 2, cm-optional paris/hardware/router/f6102/router-uc.lisp,
+paris/hardware/router/f6102/sprint-router.lisp</ref>. The ejector&rsquo;s
+diagnostic writes a pattern straight into the heart&rsquo;s output and
+reads the processors&rsquo; side only after four ROUTEs, saying that the
+ejector needs three idle cycles <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/ejector-tester.lisp</ref>. A note in
+the 1991 send gives an offset of one, where its timetable has five,
+&ldquo;in alpha land&rdquo;. Read as being about the earlier Alpha chip,
+which the same file names elsewhere, it says the send on that chip read
+whether a message had arrived four ALU/route cycles sooner <ref>ARC61
+tape 2, cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>.</p>
+
+<p class="inference">The simplest account that fits all of these is a
+short pipeline: after the combiner, each row that can combine has three
+one-bit latches in a line, and each forward ROUTE moves every bit one
+latch on toward the processors. Only ROUTE moves them: the 1991 send
+keeps the same wait of five across the extra instructions it runs
+between two of its ALU/route cycles, none of them a ROUTE. Whether a
+backward ROUTE moves them too is open. The reference manual sets out
+the evidence (<a data-manual="7.2"></a>).</p>
+
+<p class="inference">The delivery command also shows on the
+processors&rsquo; side. A comment in SPRINT&rsquo;s send says the command
+must be given twice, because it shows the processors the delivery bits
+at once but the old ones, not those it has just recorded; a note beside
+it, in another hand, explains it the same way <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/sprint-router.lisp</ref>. Both
+sends do exactly that: they ignore the cycle after the first command and
+read whether a message has arrived in the cycle after the second, and
+SPRINT puts two dummy zero bits into a message just where those two
+cycles fall. Since every routine records the same delivery bits twice,
+that the bits shown are the old ones rests on the comment alone.</p>
+
+<p class="inference">The parity checker most likely keeps its running
+sum in two latches, the second copied from the first by every LOADA,
+and the check most likely looks only at the second, so a bit the router
+is passing through counts only from the next LOADA on. The 1991 send
+checks two cycles after the parity bit
+leaves the heart, just when that latch first holds the whole sum; a
+comment about a chip fault describes a false error that only such a
+check explains; and the parity diagnostic adds a ROUTE and a LOADA to
+push the parity bit through before it checks <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/router-uc.lisp,
+diagnostics/router/component/f6101/msg-parity-tester.lisp</ref>.</p>
+
+<p class="unknown">Some of the CM-2 router is still open: what the
+second compiled table describes; what the ROUTE nanoinstruction&rsquo;s
+<code>xor</code> field does; at which of the ejector&rsquo;s latches, or
+on the path from the last latch into the B latch, the delivery bits
+decide which rows reach the processors, which no 1991 routine tells
+apart, and whether a backward ROUTE moves those latches;
+whether the bits need time after a ROUTE before the processors can
+read them, as a comment in SPRINT&rsquo;s send that its author could
+not explain suggests <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/sprint-router.lisp</ref>;
+whether the delivery command also records the empty bits;
+whether a ROUTE also loads the register that holds the processors&rsquo;
+requests, which the specification allows <ref>BETA p. 15</ref>, though
+the grant diagnostic expects it unchanged after its ROUTE
+<ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/grant-tester.lisp</ref>;
+how the heart takes replies in from the buffers going backward, copies
+one reply to every request that was combined, and hands it out, and
+which of the chip&rsquo;s registers decide which processor receives
+each reply, none of which the diagnostic&rsquo;s tests reach (for the
+first and third, the backward router&rsquo;s diagnostic and the 1991 get
+give a lead: each stores a reply bit in a buffer in the ROUTE that brings
+it out of the heart and reads it back in the next petit cycle in time to
+rejoin the replies taken from the processors, which works only if a
+ROUTE hands out the bit leaving the heart in that same ROUTE; neither
+says so, so this is a reading
+<ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/backward-router-tester.lisp,
+paris/hardware/router/f6102/backward.lisp</ref>); whether
+the heart, going backward, has some columns keep their bits back after
+a ROUTE whose <code>cycle</code> field would make them do so going
+forward, as the first backward ROUTE of a 1991 get follows such a
+ROUTE, though the get&rsquo;s replies come out the same either way; and which
+commands clear and
+select the parity going backward, on which the backward router&rsquo;s
+diagnostic and the 1991 backward microcode disagree, and which no 1991
+program tells apart <ref>ARC61 tape 2, cm-optional
+diagnostics/router/component/f6101/backward-router-tester.lisp,
+paris/hardware/router/f6102/backward.lisp</ref>. The reference manual
+lists these with the best leads (<a data-manual="7.2"></a> and
+<a data-manual="22"></a>, question 4).</p>
+
+<h2 id="cm1-to-cm2">What changed from the first machine</h2>
+
+<p>The 1989 paper describes the first Connection Machine's router and ends
+with what the CM-2 changed. It names three areas: indirect addressing,
+which removed the cost of delivering to many groups of virtual
+processors; combining, which made many-to-one patterns cheap; and
+technology, a denser chip and a faster clock that made the whole router
+faster and more robust <ref>RTR89 p. 17</ref>. It promised a full
+description of the CM-2's router in a later paper
+<ref>RTR89 p. 17</ref>, which the sources this book draws on do not
+include. What is known about the CM-2's router beyond the paper comes
+from the 1990 Technical Summary, the chip specification, a patent, and
+the software Thinking Machines shipped in 1991.</p>
+
+<section class="in-short">
+<ul>
+<li>A message is a stream of bits: a present bit, a twelve-bit relative
+address, the processor (and, on the CM-2, a virtual-processor bank),
+the data and a parity bit.</li>
+<li>The relative address is the exclusive OR of the current and the
+destination chip addresses. Its 1 bits are the dimensions still to
+cross; a message may cross them in any order, and has arrived when the
+address is all zeros.</li>
+<li>Each router node has an injector, a heart of twelve columns and seven
+rows, an ejector and buffers in memory. When the heart is full and no
+message wants a wire, one message is referred across it anyway.</li>
+<li>The router works in petit cycles: inject, pass through the heart,
+deliver. Within a petit cycle messages are pipelined through many chips;
+between petit cycles they wait in buffers. Rotating the address keeps
+every wire busy.</li>
+<li>The CM-2 combines messages for the same processor on the way, by
+maximum, sum, OR or keeping one, and builds other operations from these.
+The sources disagree on which message an overwrite keeps.</li>
+<li><span class="certainty inference">The CM-2&rsquo;s heart most likely
+uses the paper&rsquo;s rule for choosing a wire, with desperation
+routing allowed row by row: that rule fits Thinking Machines&rsquo;
+decision table and the values its heart diagnostic expects.</span></li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The message format, the injector, heart and ejector, desperation
+routing, pipelining and the measured speed come from the 1989 draft paper
+on the router by Kahle, Kuszmaul and Hillis, which describes the first
+Connection Machine and lists what the CM-2 changed. The routing rule
+comes from Thinking Machines' paper on communication architecture; the
+worked route, petit cycles, combining and delivery to virtual processors
+from the 1990 Technical Summary; the ROUTE nanoinstruction, the
+router&rsquo;s registers, message parity and the buffers in memory from
+the Beta chip specification; the line assigner, backward routing and
+the overwrite rule from US patent 4,984,235. The CM-2's message layout,
+the steps of each ALU/route cycle, chip kinds, combining details, the
+heart&rsquo;s tables and recorded values, and the address checker come
+from the 1991 microcode, definitions and diagnostics on the CMSS 6.1
+tapes, as read for the reference manual, which gives them in full in
+<a data-manual="7.2"></a>. This project&rsquo;s research survey records
+the scripts that test the readings of the heart against the recorded
+values.</p>
+</section>

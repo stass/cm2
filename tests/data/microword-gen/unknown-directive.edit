@@ -1,0 +1,9 @@
+# A line with a directive neither reader knows.
+# expect: unknown directive frob
+# research: unknown directive frob
+@@ old
+cycle 4 0 -> 14
+@@ new
+cycle 4 0 -> 14
+frob 1
+@@ end

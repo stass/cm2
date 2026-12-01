@@ -1,0 +1,8 @@
+# A code's uses= attribute other than pm.
+# expect: code PM-LOW: uses=fifo: the only value is pm
+# research: code PM-LOW: uses=fifo: the only value is pm
+@@ old
+  code 14 PM-LOW            uses=pm
+@@ new
+  code 14 PM-LOW            uses=fifo
+@@ end

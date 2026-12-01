@@ -1,0 +1,216 @@
+% SPDX-License-Identifier: BSD-2-Clause
+%
+% Facts as state-gen's reader writes them (docs/design-state-schema.md
+% 5.7), for check-rules.rb: the declarations of every predicate the
+% reader feeds; a clean schema, the cost model's two owners and a
+% sequencer fragment with an unless naming a later line, two private
+% owners, a length field, live arrays and a transient field with its
+% restore value; then, after the line that begins "% Planted mistakes",
+% at least one mistake per constraint of the rules, each at its own
+% schema line from 110 up, which a run must report once.
+owner(O, Form, Line) :- owner(O, Form, Line).
+hook(O, H, Line) :- hook(O, H, Line).
+reset_kind(O, K, Line) :- reset_kind(O, K, Line).
+field(O, F, K, R, Line) :- field(O, F, K, R, Line).
+array(O, F, Line) :- array(O, F, Line).
+nests(O, F, N, Line) :- nests(O, F, N, Line).
+rule(O, F, K, R, Line) :- rule(O, F, K, R, Line).
+restore(O, F, Line) :- restore(O, F, Line).
+checked(O, F, Line) :- checked(O, F, Line).
+live(O, F, Line) :- live(O, F, Line).
+unless(O, F, G, Line) :- unless(O, F, G, Line).
+length(O, F, G, Line) :- length(O, F, G, Line).
+member(O, M, Line) :- member(O, M, Line).
+
+% The cost model, clean.
+owner(cm2_timing_record, declared, 10).
+reset_kind(cm2_timing_record, power_up, 12).
+field(cm2_timing_record, clk_cntl, uint, canonical, 13).
+rule(cm2_timing_record, clk_cntl, power_up, zero, 13).
+field(cm2_timing_record, ref_cntl, bool, canonical, 14).
+rule(cm2_timing_record, ref_cntl, power_up, zero, 14).
+field(cm2_timing_record, sync_cntl, bool, canonical, 15).
+rule(cm2_timing_record, sync_cntl, power_up, zero, 15).
+field(cm2_timing_record, new_page, bool, canonical, 16).
+rule(cm2_timing_record, new_page, power_up, zero, 16).
+owner(cm2_timing_state, generated, 18).
+hook(cm2_timing_state, relations, 18).
+reset_kind(cm2_timing_state, power_up, 22).
+field(cm2_timing_state, next_start_tick, uint, canonical, 23).
+checked(cm2_timing_state, next_start_tick, 23).
+rule(cm2_timing_state, next_start_tick, power_up, zero, 23).
+field(cm2_timing_state, sections, uint, parameter, 25).
+field(cm2_timing_state, refresh_pending, bool, canonical, 27).
+rule(cm2_timing_state, refresh_pending, power_up, zero, 27).
+field(cm2_timing_state, pending, owner, canonical, 29).
+array(cm2_timing_state, pending, 29).
+nests(cm2_timing_state, pending, cm2_timing_record, 29).
+checked(cm2_timing_state, pending, 29).
+rule(cm2_timing_state, pending, power_up, nested, 29).
+
+% A sequencer fragment, clean: unless naming a later line, private
+% owners with a length field, a live array and a transient field.
+owner(seq_core, generated, 40).
+hook(seq_core, relations, 40).
+reset_kind(seq_core, power_up, 41).
+reset_kind(seq_core, host, 42).
+field(seq_core, ofifo_pending, uint, canonical, 43).
+unless(seq_core, ofifo_pending, ofifo_pending_valid, 43).
+rule(seq_core, ofifo_pending, power_up, zero, 43).
+rule(seq_core, ofifo_pending, host, zero, 43).
+field(seq_core, ofifo_pending_valid, bool, canonical, 44).
+rule(seq_core, ofifo_pending_valid, power_up, zero, 44).
+rule(seq_core, ofifo_pending_valid, host, zero, 44).
+field(seq_core, q, uint, canonical, 45).
+rule(seq_core, q, power_up, zero, 45).
+rule(seq_core, q, host, keep, 45).
+owner(cm2_seq_word, generated, 50).
+field(cm2_seq_word, data, uint, canonical, 51).
+field(cm2_seq_word, parity_ok, bool, canonical, 52).
+owner(cm2_microword, declared, 54).
+field(cm2_microword, word, uint, canonical, 55).
+array(cm2_microword, word, 55).
+owner(seq_memories, private, 60).
+hook(seq_memories, live, 60).
+member(seq_memories, store, 62).
+member(seq_memories, ififo, 64).
+field(seq_memories, store, owner, canonical, 66).
+array(seq_memories, store, 66).
+nests(seq_memories, store, cm2_microword, 66).
+field(seq_memories, store_dirty, bool, transient, 68).
+restore(seq_memories, store_dirty, 68).
+field(seq_memories, ififo_count, uint, canonical, 70).
+field(seq_memories, ififo, owner, canonical, 71).
+array(seq_memories, ififo, 71).
+nests(seq_memories, ififo, cm2_seq_word, 71).
+length(seq_memories, ififo, ififo_count, 71).
+owner(seq, private, 80).
+hook(seq, live, 80).
+member(seq, cores, 82).
+member(seq, memories, 84).
+member(seq, batch, 86).
+field(seq, core, owner, canonical, 90).
+array(seq, core, 90).
+live(seq, core, 90).
+nests(seq, core, seq_core, 90).
+field(seq, memories, owner, canonical, 91).
+array(seq, memories, 91).
+live(seq, memories, 91).
+nests(seq, memories, seq_memories, 91).
+field(seq, host_generation, uint, canonical, 92).
+
+% Planted mistakes. Owner b has the reset hook and the kind power_up;
+% h has power_up and no reset hook; n declares only the kind other; tw
+% holds a transient field; p2 is a private owner.
+owner(b, generated, 100).
+hook(b, reset, 100).
+reset_kind(b, power_up, 101).
+owner(n, generated, 102).
+reset_kind(n, other, 103).
+field(n, x, bool, canonical, 104).
+rule(n, x, other, zero, 104).
+owner(h, generated, 105).
+reset_kind(h, power_up, 106).
+owner(tw, generated, 107).
+field(tw, t, bool, transient, 108).
+restore(tw, t, 108).
+owner(p2, private, 109).
+% A reset-set field without a rule for power_up.
+field(b, c1, bool, canonical, 110).
+% A rule for a kind the owner does not declare.
+field(b, c2, bool, canonical, 120).
+rule(b, c2, power_up, zero, 120).
+rule(b, c2, warm, zero, 121).
+% A rule on a parameter field.
+field(b, c3, bool, parameter, 130).
+rule(b, c3, power_up, zero, 130).
+% A value on a field holding an owner.
+field(b, c4, owner, canonical, 140).
+nests(b, c4, cm2_timing_record, 140).
+rule(b, c4, power_up, zero, 140).
+% A value other than 0 on a prov field.
+field(b, c5, prov, canonical, 150).
+rule(b, c5, power_up, value, 150).
+% nested on a field holding no owner.
+field(b, c6, bool, canonical, 160).
+rule(b, c6, power_up, nested, 160).
+% nested into an owner without the kind.
+field(b, c7, owner, canonical, 170).
+nests(b, c7, n, 170).
+rule(b, c7, power_up, nested, 170).
+% hook without a reset hook.
+field(h, c8, bool, canonical, 180).
+rule(h, c8, power_up, hook, 180).
+% A canonical field under a transient field.
+field(b, c9, owner, transient, 190).
+nests(b, c9, n, 190).
+rule(b, c9, power_up, hook, 190).
+% A private owner nested in a generated one.
+field(b, c10, owner, canonical, 200).
+nests(b, c10, p2, 200).
+rule(b, c10, power_up, hook, 200).
+% A private owner with a reset kind.
+owner(p, private, 210).
+reset_kind(p, power_up, 211).
+% A member in a generated owner.
+member(b, m, 220).
+% A transient field without restore=.
+field(b, c13, bool, transient, 230).
+rule(b, c13, power_up, zero, 230).
+% restore= on a canonical field.
+field(b, c14, bool, canonical, 240).
+rule(b, c14, power_up, zero, 240).
+restore(b, c14, 240).
+% restore= on a transient field holding an owner.
+field(b, c15, owner, transient, 250).
+nests(b, c15, tw, 250).
+restore(b, c15, 250).
+rule(b, c15, power_up, hook, 250).
+% check on a transient field.
+field(b, c16, bool, transient, 260).
+restore(b, c16, 260).
+rule(b, c16, power_up, zero, 260).
+checked(b, c16, 260).
+% unless naming an integer.
+field(b, c17, bool, canonical, 270).
+rule(b, c17, power_up, zero, 270).
+unless(b, c17, c17w, 270).
+field(b, c17w, uint, canonical, 271).
+rule(b, c17w, power_up, zero, 271).
+% length naming a later field.
+field(b, c18, bool, canonical, 280).
+array(b, c18, 280).
+rule(b, c18, power_up, zero, 280).
+length(b, c18, c18n, 280).
+field(b, c18n, uint, canonical, 281).
+rule(b, c18n, power_up, zero, 281).
+% keep at power-up.
+field(b, c19, bool, canonical, 290).
+rule(b, c19, power_up, keep, 290).
+% unless naming a bool array.
+field(b, c20, bool, canonical, 300).
+rule(b, c20, power_up, zero, 300).
+unless(b, c20, c20a, 300).
+field(b, c20a, bool, canonical, 301).
+array(b, c20a, 301).
+rule(b, c20a, power_up, zero, 301).
+% unless naming a field of another role.
+field(b, c21, bool, canonical, 310).
+rule(b, c21, power_up, zero, 310).
+unless(b, c21, c21g, 310).
+field(b, c21g, bool, transient, 311).
+restore(b, c21g, 311).
+rule(b, c21g, power_up, zero, 311).
+% length naming an array.
+field(b, c22n, uint, canonical, 320).
+array(b, c22n, 320).
+rule(b, c22n, power_up, zero, 320).
+field(b, c22, bool, canonical, 321).
+array(b, c22, 321).
+rule(b, c22, power_up, zero, 321).
+length(b, c22, c22n, 321).
+% live without the live hook.
+field(b, c23, bool, canonical, 330).
+array(b, c23, 330).
+live(b, c23, 330).
+rule(b, c23, power_up, zero, 330).

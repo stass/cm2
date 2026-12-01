@@ -1,0 +1,524 @@
+cm2-array-test 1
+# The chip-offset probe in a machine of one section whose first chip
+# is 96: only the READ of value 96 finds the zeroed word.
+machine processors 64 memory-bits 64 first-chip 96 chip beta
+cite ARC61 tape 2 cm-optional paris/hardware/random/f6102/shuffle-and-transpose-uc.lisp; design-array 6.8
+init memory chip=0 row=7 data=0x5555
+init memory chip=1 row=7 data=0x5555
+init memory chip=2 row=7 data=0x5555
+init memory chip=3 row=7 data=0x5555
+# Zero row 7 in every chip: LOADI of 0, then RUG-R-C writes flip(A).
+loadi addr=7 data=0
+rug-r-c reg=flip0 addr=7 we-cntl=hi-lo
+read addr=7 chip-select=4064
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=4032
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=4000
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3968
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3936
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3904
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3872
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3840
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3808
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3776
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3744
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3712
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3680
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3648
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3616
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3584
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3552
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3520
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3488
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3456
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3424
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3392
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3360
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3328
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3296
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3264
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3232
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3200
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3168
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3136
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3104
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3072
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3040
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=3008
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2976
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2944
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2912
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2880
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2848
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2816
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2784
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2752
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2720
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2688
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2656
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2624
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2592
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2560
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2528
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2496
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2464
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2432
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2400
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2368
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2336
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2304
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2272
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2240
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2208
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2176
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2144
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2112
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2080
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2048
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=2016
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1984
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1952
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1920
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1888
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1856
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1824
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1792
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1760
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1728
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1696
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1664
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1632
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1600
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1568
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1536
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1504
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1472
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1440
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1408
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1376
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1344
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1312
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1280
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1248
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1216
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1184
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1152
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1120
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1088
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1056
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=1024
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=992
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=960
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=928
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=896
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=864
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=832
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=800
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=768
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=736
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=704
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=672
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=640
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=608
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=576
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=544
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=512
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=480
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=448
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=416
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=384
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=352
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=320
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=288
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=256
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=224
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=192
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=160
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=128
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=96
+nop
+nop
+expect sense section=0 read=0x0000
+read addr=7 chip-select=64
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=32
+nop
+nop
+expect sense section=0 read=0xffff
+read addr=7 chip-select=0
+nop
+nop
+expect sense section=0 read=0xffff

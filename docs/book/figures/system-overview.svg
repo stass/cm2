@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 500" width="780" height="500" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>The parts of a CM-2 system</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+    <pattern id="pes" x="0" y="0" width="14" height="14" patternUnits="userSpaceOnUse">
+      <rect x="2" y="2" width="9" height="9" rx="1.5" fill="#fff4e5" stroke="#c05621" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- The CM-2 cabinet -->
+  <rect x="10" y="10" width="520" height="480" rx="12" fill="#fbfbf9" stroke="#9aa3ae" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="24" y="34" font-size="13" font-weight="bold" fill="#4a5260">THE CM-2</text>
+
+  <!-- Nexus -->
+  <rect x="150" y="30" width="240" height="50" rx="8" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="2"/>
+  <text x="270" y="52" text-anchor="middle" font-weight="bold">Nexus</text>
+  <text x="270" y="70" text-anchor="middle" font-size="12">a switch between front ends and sequencers</text>
+
+  <!-- Four sections, each a sequencer and its processors -->
+  <g>
+    <rect x="30" y="110" width="235" height="140" rx="8" fill="#ffffff" stroke="#9aa3ae"/>
+    <rect x="45" y="122" width="100" height="40" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+    <text x="95" y="147" text-anchor="middle" font-weight="bold">sequencer 0</text>
+    <rect x="45" y="172" width="205" height="64" fill="url(#pes)" stroke="#c05621" stroke-width="1"/>
+    <text x="197" y="140" text-anchor="middle" font-size="11" fill="#4a5260">8K or 16K</text>
+    <text x="197" y="154" text-anchor="middle" font-size="11" fill="#4a5260">processors</text>
+
+    <rect x="275" y="110" width="235" height="140" rx="8" fill="#ffffff" stroke="#9aa3ae"/>
+    <rect x="290" y="122" width="100" height="40" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+    <text x="340" y="147" text-anchor="middle" font-weight="bold">sequencer 1</text>
+    <rect x="290" y="172" width="205" height="64" fill="url(#pes)" stroke="#c05621" stroke-width="1"/>
+    <text x="442" y="140" text-anchor="middle" font-size="11" fill="#4a5260">8K or 16K</text>
+    <text x="442" y="154" text-anchor="middle" font-size="11" fill="#4a5260">processors</text>
+
+    <rect x="30" y="262" width="235" height="140" rx="8" fill="#ffffff" stroke="#9aa3ae"/>
+    <rect x="45" y="274" width="100" height="40" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+    <text x="95" y="299" text-anchor="middle" font-weight="bold">sequencer 2</text>
+    <rect x="45" y="324" width="205" height="64" fill="url(#pes)" stroke="#c05621" stroke-width="1"/>
+    <text x="197" y="292" text-anchor="middle" font-size="11" fill="#4a5260">8K or 16K</text>
+    <text x="197" y="306" text-anchor="middle" font-size="11" fill="#4a5260">processors</text>
+
+    <rect x="275" y="262" width="235" height="140" rx="8" fill="#ffffff" stroke="#9aa3ae"/>
+    <rect x="290" y="274" width="100" height="40" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+    <text x="340" y="299" text-anchor="middle" font-weight="bold">sequencer 3</text>
+    <rect x="290" y="324" width="205" height="64" fill="url(#pes)" stroke="#c05621" stroke-width="1"/>
+    <text x="442" y="292" text-anchor="middle" font-size="11" fill="#4a5260">8K or 16K</text>
+    <text x="442" y="306" text-anchor="middle" font-size="11" fill="#4a5260">processors</text>
+  </g>
+
+  <!-- Nexus to sequencers -->
+  <g stroke="#6b4fa0" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M215,80 L215,96 L95,96 L95,120"/>
+    <path d="M325,80 L325,96 L340,96 L340,120"/>
+    <path d="M150,55 L20,55 L20,256 L95,256 L95,272"/>
+    <path d="M390,74 L520,74 L520,256 L340,256 L340,272"/>
+  </g>
+
+  <!-- wires between all processors -->
+  <rect x="30" y="410" width="480" height="24" rx="5" fill="#f1f4f8" stroke="#9aa3ae"/>
+  <text x="270" y="427" text-anchor="middle" font-size="12">wires between chips: each section&#8217;s router and NEWS grid, shared when joined</text>
+
+  <!-- I/O -->
+  <rect x="30" y="444" width="480" height="34" rx="6" fill="#e6f4ea" stroke="#2f855a" stroke-width="2"/>
+  <text x="270" y="466" text-anchor="middle" font-weight="bold">I/O system</text>
+  <text x="560" y="452" font-size="13">to DataVault disk stores</text>
+  <text x="560" y="470" font-size="13">and a framebuffer display</text>
+  <line x1="510" y1="461" x2="552" y2="461" stroke="#2f855a" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Front ends -->
+  <g>
+    <rect x="600" y="40" width="160" height="58" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+    <text x="680" y="64" text-anchor="middle" font-weight="bold">front end 0</text>
+    <text x="680" y="82" text-anchor="middle" font-size="12">Sun-4 or VAX</text>
+    <rect x="574" y="56" width="30" height="26" rx="3" fill="#ffffff" stroke="#4a5568"/>
+    <text x="589" y="73" text-anchor="middle" font-size="9">FEBI</text>
+
+    <rect x="600" y="120" width="160" height="58" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+    <text x="680" y="144" text-anchor="middle" font-weight="bold">front end 1</text>
+    <text x="680" y="162" text-anchor="middle" font-size="12">Sun-4 or VAX</text>
+    <rect x="574" y="136" width="30" height="26" rx="3" fill="#ffffff" stroke="#4a5568"/>
+    <text x="589" y="153" text-anchor="middle" font-size="9">FEBI</text>
+
+    <rect x="600" y="200" width="160" height="58" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+    <text x="680" y="224" text-anchor="middle" font-weight="bold">front end 2</text>
+    <text x="680" y="242" text-anchor="middle" font-size="12">Sun-4 or VAX</text>
+    <rect x="574" y="216" width="30" height="26" rx="3" fill="#ffffff" stroke="#4a5568"/>
+    <text x="589" y="233" text-anchor="middle" font-size="9">FEBI</text>
+
+    <rect x="600" y="280" width="160" height="58" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+    <text x="680" y="304" text-anchor="middle" font-weight="bold">front end 3</text>
+    <text x="680" y="322" text-anchor="middle" font-size="12">Sun-4 or VAX</text>
+    <rect x="574" y="296" width="30" height="26" rx="3" fill="#ffffff" stroke="#4a5568"/>
+    <text x="589" y="313" text-anchor="middle" font-size="9">FEBI</text>
+  </g>
+  <text x="680" y="368" text-anchor="middle" font-size="12" fill="#4a5260">users and their programs</text>
+  <text x="680" y="384" text-anchor="middle" font-size="12" fill="#4a5260">work here</text>
+
+  <!-- cables from FEBIs to the Nexus -->
+  <g stroke="#4a5568" stroke-width="1.5" fill="none">
+    <path d="M574,69 L560,69 L560,44 L392,44"/>
+    <path d="M574,149 L552,149 L552,52 L392,52"/>
+    <path d="M574,229 L544,229 L544,60 L392,60"/>
+    <path d="M574,309 L536,309 L536,68 L392,68"/>
+  </g>
+  <text x="455" y="94" text-anchor="middle" font-size="11" fill="#4a5260">links from each FEBI</text>
+</svg>

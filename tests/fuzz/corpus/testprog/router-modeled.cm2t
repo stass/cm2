@@ -1,0 +1,9 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta router modeled cube-wires modeled
+init chip chip=0 wds=18 wdr=18
+init chip chip=1 wds=18 wdr=18
+init plane r chip=0 value=0x0001
+nop cube-cntl=2
+route cycle=2 check=3
+rug-r-a reg=empty-p
+expect plane cube-in chip=1 value=0x0001

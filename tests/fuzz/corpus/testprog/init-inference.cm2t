@@ -1,0 +1,5 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta
+init inference power-up-zero cycle=3
+loada addr=0
+expect inference power-up-zero

@@ -1,0 +1,517 @@
+<p class="lede">The sequencer that drives the CM-2&rsquo;s processors is itself
+a small computer, and its designers built it from parts anyone could buy.
+This chapter explains how such a controller works: a program of very
+simple steps kept in a fast memory, an arithmetic unit made of chips that
+each handle four bits, and a chip whose only job is to choose the next
+step. <a data-chapter="sequencer-board"></a> then opens the CM-2&rsquo;s
+own sequencer board, and <a data-chapter="microword"></a> reads its program
+word bit by bit.</p>
+
+<h2 id="controller-job">What a controller has to do</h2>
+
+<p><a data-chapter="one-bit-processor"></a> showed what the processors
+receive. On every cycle the
+sequencer sends a three-bit operation code that picks one of eight kinds of
+cycle, sixteen more bits with a truth table or a flag number, and a bit
+address for the memory <ref>BETA p. 7; CMIS p. 7</ref>. Arithmetic needs
+three such cycles for each bit, so a 16-bit addition takes 48 of them
+<ref>HA88 p. 8</ref>. The 1990 Technical Summary
+describes the sequencer as &ldquo;microcoded&rdquo;: its task is to decode
+commands from the front end and broadcast them to the processors, as a
+series of nanoinstructions that each take one cycle
+<ref>TS90 pp. 89-90</ref>.</p>
+
+<p>That is a lot of work for every cycle. While it sends one
+nanoinstruction, the sequencer must also work out the next bit address,
+count how many bits are left, notice when a command has finished, and read
+the next command from the front end&rsquo;s queue. A 1991 paper by four
+Thinking Machines engineers says that computing addresses for the
+processors&rsquo; memory is the main purpose of the sequencer&rsquo;s
+arithmetic unit <ref>TGF p. 4</ref>.</p>
+
+<p>A controller like this could be built as a large tangle of logic, wired
+once and for all to carry out each command. The CM-2&rsquo;s designers
+did something more flexible. They built a small machine that runs a
+program, and put the knowledge of every command into that program. The
+same paper calls the sequencer &ldquo;a highly idiosyncratic
+collection&rdquo; of special units driven by one very wide instruction
+word, and adds that most microcode engines are like that
+<ref>TGF p. 4</ref>. The rest of this chapter explains what that
+means.</p>
+
+<h2 id="microprogramming">Microprogramming in plain words</h2>
+
+<p>Think of a mechanical music box. A roll turns slowly past a row of
+tuned teeth. Each row of pins on the roll says which teeth sound at that
+instant; one turn of the handle moves the roll on by one row. The tune is
+not built into the teeth. It is written on the roll, and a new roll plays
+a new tune.</p>
+
+<p>A controller can work the same way. Its control lines play the part of
+the teeth: one line tells a register to load, another selects what an
+adder adds, a group of three carries the operation code for the
+processors. Each step of the controller&rsquo;s work is written down as a
+row of bits, one or more for each control line, and the rows are kept in
+a fast memory. On every cycle the controller reads one row and applies it
+to its control lines. Building a controller this way is
+<dfn data-term="microprogramming" data-gloss="Building a controller as a small machine that runs a program of very simple steps, each step a row of bits that sets the controller's control lines for one cycle.">microprogramming</dfn>.</p>
+
+<p>Each row is a
+<dfn data-term="microinstruction" data-gloss="One step of a microprogrammed controller: a word of bits whose fields set the controller's control lines for one cycle.">microinstruction</dfn>,
+and the memory that holds them is the
+<dfn data-term="control-store" data-gloss="The fast memory that holds a microprogrammed controller's microinstructions, one at each address. The CM-2 sequencer's control store holds 65,536 microinstructions of 128 bits.">control store</dfn>.
+The data sheet of one chip described in this chapter states its purpose as
+controlling the order in which microinstructions held in the
+&ldquo;microprogram memory&rdquo; are carried out <ref>AM2910 p. 1</ref>;
+the control store is that memory. The microcode of
+<a data-chapter="big-idea"></a> is the sequencer&rsquo;s microprogram:
+the contents of its control store <ref>TS87 p. 30; TS90 pp. 89-90</ref>.</p>
+
+<p>The music box is a fair picture of a controller that only ever plays
+straight through. Real microprograms do more than a roll can. They repeat
+a step until something happens, they jump to a different part of the
+program when a test comes out one way, and they use the same stretch of
+steps from many places. Most of this chapter is about the chip that makes
+those jumps possible.</p>
+
+<p>A microinstruction is divided into groups of bits, and each group drives
+one part of the hardware directly. Data sheets call these groups fields:
+one chip in this chapter takes a four-bit instruction which, the data sheet
+says, normally comes from one four-bit field of the microinstruction
+<ref>IDT410 p. 5</ref>, and another takes a nine-bit instruction made of
+three groups of three bits <ref>AM2901 p. 1</ref>. The word
+&ldquo;field&rdquo; here means a group of bits in a microinstruction; it is
+not the <a data-term="field" data-plain>field</a> of processor memory of
+<a data-chapter="one-bit-processor"></a>, and the book says
+&ldquo;microinstruction field&rdquo; where the two could be confused.</p>
+
+<p>Because each field drives its own part of the hardware, a wide
+microinstruction can do several unrelated things in the same cycle: add
+two numbers, load a register, test a condition and send a nanoinstruction,
+all at once. The CM-2&rsquo;s microinstructions are 128 bits wide
+<ref>rev-4-uwdefs, LIT; SEQSCH sheet 27</ref>, which is why the 1991 paper
+speaks of a very wide instruction word <ref>TGF p. 4</ref>.
+<a data-chapter="microword"></a> goes through its fields one by one.</p>
+
+<h2 id="slices">An arithmetic unit in slices</h2>
+
+<p>A controller that computes addresses needs an
+<a data-term="alu">ALU</a> of its own. This one is quite unlike the
+one-bit ALUs of the processors: it works on 32-bit numbers, the way an
+ordinary computer&rsquo;s does. Chip makers of the time sold such ALUs in
+pieces. A single chip held a narrow strip of an arithmetic unit, four
+bits wide, with its registers and its adder, and several chips placed side
+by side made a wider unit. A chip of this kind is a
+<dfn data-term="bit-slice" data-gloss="A chip that holds a narrow strip, a few bits wide, of a processor's arithmetic unit and registers, made so that several placed side by side form a wider one.">bit-slice chip</dfn>.
+(This slice is a strip of an arithmetic unit. It has nothing to do with
+the <a data-term="slice" data-plain>slices</a> of memory in
+<a data-chapter="sprint"></a>.)</p>
+
+<p>The best known is Advanced Micro Devices&rsquo;
+<dfn data-term="am2901" data-gloss="Advanced Micro Devices' 4-bit bit-slice ALU chip, with 16 registers, a Q register and an eight-function ALU. The CM-2's sequencer uses two IDT49C402A chips, each the 16-bit equivalent of four Am2901s.">Am2901</dfn>,
+which AMD&rsquo;s 1985 data book calls an &ldquo;industry standard&rdquo;
+part. The data book says any number of them can be connected for longer
+words, and offers the chip for building processors and controllers
+<ref>AM2901 p. 1</ref>. An Am2901 holds four parts
+<ref>AM2901 pp. 1, 5</ref> (<a data-fig="am2901-datapath"></a>):</p>
+
+<ul>
+<li><strong>Sixteen registers</strong> of four bits, kept in a small memory
+with two read ports, called A and B. Two registers can be read at the same
+moment, and a result is always written into the register that port B
+addresses.</li>
+<li><strong>A Q register</strong>, a separate four-bit register. The data
+sheet meant it for multiplication and division, and says it can also hold a
+running total or a temporary value.</li>
+<li><strong>An ALU</strong> with two inputs, called R and S, and eight
+functions: addition, two kinds of subtraction (S minus R and R minus S),
+and five logic functions.</li>
+<li><strong>Selectors</strong> that choose the inputs and the destination.
+R comes from port A or from the chip&rsquo;s D input, which brings in a
+number from outside; S comes from port A, port B or Q; either can be
+forced to 0. The result can be written into register B, shifted one place
+up, one place down or not at all, and into Q, and the chip&rsquo;s output
+Y shows either the result, F, or the register read on port A.</li>
+</ul>
+
+<p>The chip also reports what happened: the carry out of its top bit, the
+sign (its top bit), whether the result is zero, and whether a signed
+<a data-term="overflow">overflow</a> occurred. When several chips sit side
+by side, the carry passes from each chip to the next, the zero outputs of
+all of them are wired together so that the whole result reads as zero only
+if every slice&rsquo;s part is zero, and the sign comes from the top chip
+<ref>AM2901 p. 5</ref>.</p>
+
+<figure data-fig="am2901-datapath" data-svg="2901-datapath.svg"
+ data-alt="Diagram of one 4-bit slice. At the top, a block of sixteen 4-bit registers with two read ports, A and B, and a separate Q register. Below them, two selectors: R takes port A or the outside D input; S takes port A, port B or Q. Both feed an ALU with eight functions, which reports carry, sign, zero and overflow. The result F goes back up to the registers, shifted up, down or not at all, and to Q. An output selector sends either F or port A out as Y. At the bottom, four slices side by side, bits 15 to 12, 11 to 8, 7 to 4 and 3 to 0, pass a carry from right to left.">
+<figcaption>Inside an Am2901 slice. One microinstruction picks two
+registers, the ALU&rsquo;s inputs, its function and where the result goes.
+Four slices side by side make a 16-bit unit.</figcaption>
+</figure>
+
+<p>Every one of these choices is made by the microinstruction on every
+cycle. The chip&rsquo;s nine-bit instruction has three groups of three
+bits, for the source pair, the function and the destination
+<ref>AM2901 p. 1</ref>, and two more four-bit fields name the registers on
+ports A and B <ref>AM2901 p. 5</ref>. The data sheet gives the codes
+<ref>AM2901 p. 6</ref>:</p>
+
+<table>
+<caption>Source pairs and functions of the Am2901</caption>
+<thead>
+<tr><th class="num">Code</th><th>Source pair (R, S)</th><th>Function</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>A, Q</td><td>R plus S</td></tr>
+<tr><td class="num">1</td><td>A, B</td><td>S minus R</td></tr>
+<tr><td class="num">2</td><td>0, Q</td><td>R minus S</td></tr>
+<tr><td class="num">3</td><td>0, B</td><td>R or S</td></tr>
+<tr><td class="num">4</td><td>0, A</td><td>R and S</td></tr>
+<tr><td class="num">5</td><td>D, A</td><td>(not R) and S</td></tr>
+<tr><td class="num">6</td><td>D, Q</td><td>R exclusive-or S</td></tr>
+<tr><td class="num">7</td><td>D, 0</td><td>R exclusive-nor S</td></tr>
+</tbody>
+</table>
+
+<p>The carry into the bottom bit is one more control line. With it, &ldquo;0
+plus A&rdquo; becomes A + 1, which is how a microprogram counts
+<ref>AM2901 pp. 5-6</ref>. A trick from the data sheet&rsquo;s destination
+table matters later: one destination writes the result into register B
+while the chip&rsquo;s output shows port A <ref>AM2901 p. 6</ref>. If ports
+A and B name the same register and the function is &ldquo;0 plus A, plus
+1&rdquo;, the register is increased by one while the output still carries
+its old value: use an address, and step to the next one, in a single
+cycle. <a data-chapter="microword"></a> shows the CM-2 doing exactly
+that.</p>
+
+<p>The CM-2 does not use the Am2901 itself but a newer chip that does the
+work of four of them. Integrated Device Technology&rsquo;s IDT49C402A is a
+16-bit slice that its data sheet calls functionally equivalent to four
+2901s and the 2902 chip that speeds up their carries. It has 64 registers
+instead of 16, and a tenth instruction bit that adds eight more
+destinations. Six of them load a register or Q straight from the D
+input, four of them loading the other from the ALU&rsquo;s result at the
+same time; the other two only shift Q, down or up
+<ref>IDT402 pp. 1, 8</ref>. Two of them, side by side, make the
+sequencer&rsquo;s 32-bit ALU <ref>SEQSCH sheet 10; rev-4-uwdefs, DP
+SOURCE</ref>.</p>
+
+<p><a data-fig="am2901-page"></a> is the block diagram from AMD&rsquo;s data
+book, for readers who want to compare the drawing above with the
+original.</p>
+
+<figure data-fig="am2901-page" data-crop="AM2901" data-page="1"
+ data-box="0.33 0.52 0.70 0.862"
+ data-alt="Block diagram from the Am2901 data sheet: a microinstruction decoder at the top; a 16-word RAM with A and B addresses and two data outputs; a Q register with its own shifter; an ALU data source selector feeding an eight-function ALU with carry in and status outputs; and an output data selector driving the data out pins.">
+<figcaption>The Am2901&rsquo;s block diagram, from AMD&rsquo;s 1985 data
+book <ref>AM2901 p. 1</ref>.</figcaption>
+</figure>
+
+<h2 id="next-address">Choosing the next step</h2>
+
+<p>The ALU does the arithmetic. A second kind of chip decides which
+microinstruction comes next. AMD&rsquo;s
+<dfn data-term="am2910" data-gloss="Advanced Micro Devices' microprogram sequencer chip, which chooses the address of each next microinstruction from one of four sources. The CM-2 uses the IDT49C410A, a 16-bit version with a 33-word stack.">Am2910</dfn>
+is the classic one; its data sheet calls it a microprogram controller, an
+&ldquo;address sequencer&rdquo; for the microprogram memory
+<ref>AM2910 p. 1</ref>. Because the CM-2&rsquo;s whole controller is
+called the sequencer, this book calls this part the sequencer chip.</p>
+
+<p>On every cycle the sequencer chip puts out the address of the next
+microinstruction, taken from one of four sources <ref>AM2910 p. 1; IDT410 pp. 1, 3</ref>
+(<a data-fig="am2910-next"></a>):</p>
+
+<ol>
+<li><strong>The next address in order.</strong> A register that usually holds the
+address after the one just issued, so that the program simply goes on to
+the next step. It is called the
+<dfn data-term="micro-pc" data-gloss="The microprogram counter: the register in the sequencer chip that holds the address after the one just issued, so that the microprogram can simply go on to its next step.">micro-PC</dfn>,
+short for microprogram counter. The chip fills it each cycle from an
+adder that adds 1 to the address going out; if the adder&rsquo;s carry
+input is held low, the same address is loaded instead, and the same
+microinstruction runs again <ref>IDT410 p. 3</ref>.</li>
+<li><strong>The D input.</strong> Sixteen pins that bring in an address
+from outside, usually one written in the microinstruction itself: the
+target of a jump <ref>IDT410 p. 3</ref>.</li>
+<li><strong>A counter.</strong> A register that can be loaded from
+the D input and counted down, described below.</li>
+<li><strong>The top of a stack.</strong> A small memory of return
+addresses, also described below.</li>
+</ol>
+
+<p>Which source is used depends on the chip&rsquo;s four-bit instruction,
+which comes from a field of the microinstruction, and on a test. For
+most instructions the chip looks at a condition, a signal from outside
+such as &ldquo;the last result was zero&rdquo;; the test either passes or
+fails, and the instruction does one thing or the other
+<ref>IDT410 pp. 5-6</ref>. A conditional jump, for example, goes to the
+address on the D input if the test passes, and on to the next
+microinstruction if it fails <ref>IDT410 p. 6</ref>. The chip takes its
+condition on two pins, and on the CM-2 the condition comes from a chooser
+of sixteen signals that <a data-chapter="sequencer-board"></a>
+describes.</p>
+
+<p><strong>The stack.</strong> Many microprograms need the same short
+sequence of steps in several places. Rather than copy it, they keep one
+copy and jump to it from each place, then jump back. Such a sequence is a
+<dfn data-term="subroutine" data-gloss="A stretch of a program that other parts call: the caller saves the address to come back to, jumps to the subroutine, and the subroutine returns to that address when it ends.">subroutine</dfn>.
+To come back, the chip must remember where it came from. It keeps return
+addresses in a stack: a small memory used last in, first out, like a pile
+of plates. A call pushes the micro-PC, the address after the call, onto the
+top of the pile and jumps; a return takes the top address off again, a pop,
+and goes there <ref>IDT410 pp. 3, 5</ref>. Because each call pushes a new
+address on top of the older ones, a subroutine can call another, and the
+returns come back in the right order. The Am2910A&rsquo;s stack holds 9
+addresses <ref>AM2910 p. 1</ref>; the IDT49C410 version holds 33
+<ref>IDT410 p. 1</ref>. If a 34th address is pushed onto a full stack, the
+address on top is lost <ref>IDT410 p. 3</ref>, so a microprogram must not
+nest its calls and loops too deeply.</p>
+
+<p>The stack also serves loops. The chip&rsquo;s stack pointer always
+points at the last address written, so the top can be read without being
+removed: a loop pushes the address of its first step once, and its last
+step jumps back to the top of the stack as often as needed
+<ref>IDT410 p. 3</ref>.</p>
+
+<p><strong>The counter.</strong> The
+<dfn data-term="loop-counter" data-gloss="The register in the sequencer chip that a microprogram loads with a count and that certain instructions count down, so that a loop runs a set number of times; a count of N gives N + 1 passes.">loop counter</dfn>
+is a register that the program loads with a number from the D input and
+that certain instructions count down, testing it for zero
+<ref>IDT410 p. 3</ref>. It holds 12 bits in the Am2910A and 16 in the
+IDT49C410 <ref>AM2910 p. 1; IDT410 p. 1</ref>. One detail catches every
+newcomer: a loop whose counter was loaded with N runs N + 1 times. Load it
+with 0 and the loop runs once <ref>IDT410 p. 3</ref>.</p>
+
+<figure data-fig="am2910-next" data-svg="2910-next-address.svg"
+ data-alt="Diagram of the sequencer chip. Four sources feed a selector: the loop counter, which is loaded from the D input and can count down and report zero; the stack, 33 words in the IDT version, which receives pushed addresses from the micro-PC; the micro-PC, which is loaded each cycle with the outgoing address plus one; and the D input itself. The selector's output is the next address, sent to the control store and fed back through the plus-one adder to the micro-PC. Below, the instruction logic takes the 4-bit instruction and the condition and tells the selector which source to use.">
+<figcaption>The sequencer chip picks the next address from four sources.
+Its four-bit instruction and one tested condition decide which.</figcaption>
+</figure>
+
+<p>The chip has sixteen instructions <ref>IDT410 pp. 5-6</ref>. Their
+names are short, and later chapters use them, so here they all are. In the
+table, &ldquo;go on&rdquo; means go to the next address, the micro-PC; D is
+the address on the D input.</p>
+
+<table>
+<caption>The sixteen instructions of the Am2910 family</caption>
+<thead>
+<tr><th class="num">Code</th><th>Name</th><th>If the test passes</th><th>If it fails</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>JZ</td><td colspan="2">go to address 0 and empty the stack (no test)</td></tr>
+<tr><td class="num">1</td><td>CJS</td><td>call a subroutine at D</td><td>go on</td></tr>
+<tr><td class="num">2</td><td>JMAP</td><td colspan="2">go to D (no test)</td></tr>
+<tr><td class="num">3</td><td>CJP</td><td>jump to D</td><td>go on</td></tr>
+<tr><td class="num">4</td><td>PUSH</td><td>push the next address; load the counter from D; go on</td><td>push the next address; go on</td></tr>
+<tr><td class="num">5</td><td>JSRP</td><td>call a subroutine at D</td><td>call a subroutine at the counter&rsquo;s value</td></tr>
+<tr><td class="num">6</td><td>CJV</td><td>jump to D</td><td>go on</td></tr>
+<tr><td class="num">7</td><td>JRP</td><td>jump to D</td><td>jump to the counter&rsquo;s value</td></tr>
+<tr><td class="num">8</td><td>RFCT</td><td colspan="2">no test: if the counter is not 0, count down and go to the top of the stack; if it is 0, pop and go on</td></tr>
+<tr><td class="num">9</td><td>RPCT</td><td colspan="2">no test: if the counter is not 0, count down and go to D; if it is 0, go on</td></tr>
+<tr><td class="num">10</td><td>CRTN</td><td>return: pop and go there</td><td>go on</td></tr>
+<tr><td class="num">11</td><td>CJPP</td><td>jump to D and pop</td><td>go on</td></tr>
+<tr><td class="num">12</td><td>LDCT</td><td colspan="2">load the counter from D; go on (no test)</td></tr>
+<tr><td class="num">13</td><td>LOOP</td><td>pop and go on (the loop ends)</td><td>go to the top of the stack</td></tr>
+<tr><td class="num">14</td><td>CONT</td><td colspan="2">go on (no test)</td></tr>
+<tr><td class="num">15</td><td>TWB</td><td colspan="2">a three-way branch on both the test and the counter</td></tr>
+</tbody>
+</table>
+
+<p>CONT, the plainest of them, is by far the most common in real
+microcode: in the WTL3132 version of the microcode shipped with the 1992
+system software, about two words in three use it
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. That count, like the other
+counts from the microcode in these chapters, was made for the reference
+manual with the project&rsquo;s research tools (<a data-microcode="2.2"></a>).</p>
+
+<p>Two instructions, JMAP and CJV, take their address from a source other
+than the microinstruction. The chip has three outputs that tell the
+circuits around it which device should drive the D input: the
+<span data-forward>pipeline register</span> described below, a mapping
+memory that turns the operation code of a machine instruction into the
+address of the routine that carries it out, or an interrupt vector, the
+address of a routine that answers some outside event. JMAP selects the
+mapping memory and CJV the vector <ref>IDT410 pp. 2, 5-6</ref>. That is how the chip&rsquo;s makers
+expected a controller to start a different routine for each command.
+<a data-chapter="sequencer-board"></a> shows that the CM-2 leaves those
+outputs unconnected and chooses the source of D in its own way.</p>
+
+<p><a data-fig="idt410-page"></a> is the IDT data sheet&rsquo;s own drawing
+of the chip the CM-2 uses.</p>
+
+<figure data-fig="idt410-page" data-crop="IDT410" data-page="1"
+ data-box="0.05 0.57 0.87 0.926"
+ data-alt="Functional block diagram from the IDT49C410 data sheet: a register/decrementer loaded from the D inputs with a zero detector; a stack pointer and a 33-word by 16-bit stack; a micro-PC register fed by an incrementer with a carry input; a four-way multiplexer choosing among D, R, F (the stack) and the micro-PC; and an instruction PLA driven by the four instruction bits and the CC and CCEN condition inputs, with the PL, MAP and VECT enable outputs. The multiplexer drives the 16 Y outputs.">
+<figcaption>The sequencer chip the CM-2 uses, as IDT drew it: four sources
+of the next address, the 33-word stack, the counter and the instruction
+logic <ref>IDT410 p. 1</ref>.</figcaption>
+</figure>
+
+<h2 id="counted-loop">A counted loop, step by step</h2>
+
+<p>Here is a complete small microprogram, for a made-up controller built
+from one sequencer chip and Am2901 slices. It adds up the numbers 1 to 4.
+The addresses, the register numbers and the task are invented to show the
+mechanism; nothing here comes from the CM-2&rsquo;s microcode.
+<span class="synthetic">Synthetic example</span></p>
+
+<table>
+<caption>A microprogram that adds 1 + 2 + 3 + 4</caption>
+<thead>
+<tr><th class="num">Address</th><th>ALU fields</th><th>Sequencer chip fields</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">10</td><td>register 1 &larr; 0</td><td>CONT</td></tr>
+<tr><td class="num">11</td><td>register 2 &larr; 0</td><td>PUSH, test forced to pass, D = 3: push 12, load the counter with 3</td></tr>
+<tr><td class="num">12</td><td>register 2 &larr; register 2 + 1</td><td>CONT</td></tr>
+<tr><td class="num">13</td><td>register 1 &larr; register 1 + register 2</td><td>RFCT</td></tr>
+<tr><td class="num">14</td><td>(whatever comes next)</td><td>&nbsp;</td></tr>
+</tbody>
+</table>
+
+<p>Each row is one microinstruction, and both of its halves act in the
+same cycle. Address 10 clears register 1, which will hold the total.
+Address 11 clears register 2, which will count 1, 2, 3, 4, and at the same
+time does two things to the sequencer chip: it pushes the address of the
+next step, 12, onto the stack, and it loads the counter with 3. To make
+the PUSH load the counter every time, its test is forced to pass.</p>
+
+<p>Then the loop runs. Address 12 adds 1 to register 2, using the carry
+into the bottom bit as the previous section described. Address 13 adds
+register 2 into the total and gives the sequencer chip RFCT: while the
+counter is not 0, count it down and jump back to the address on top of the
+stack; once it is 0, remove that address and go on. The table follows the
+loop.</p>
+
+<table class="bits">
+<caption>The loop pass by pass</caption>
+<thead>
+<tr><th class="label">Pass</th><th>Register 2 after address 12</th><th>Register 1 after address 13</th><th>Counter when RFCT runs</th><th>RFCT does</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">1</td><td>1</td><td>1</td><td>3</td><td>count down to 2, go to 12</td></tr>
+<tr><td class="label">2</td><td>2</td><td>3</td><td>2</td><td>count down to 1, go to 12</td></tr>
+<tr><td class="label">3</td><td>3</td><td>6</td><td>1</td><td>count down to 0, go to 12</td></tr>
+<tr><td class="label">4</td><td>4</td><td>10</td><td>0</td><td>pop, go on to 14</td></tr>
+</tbody>
+</table>
+
+<p>The counter was loaded with 3 and the loop ran four times, as the
+N + 1 rule says <ref>IDT410 p. 3</ref>. The total is 10. The whole program
+took 2 + 4 &times; 2 = 10 cycles, and the stack is as empty at the end as
+it was at the start. The CM-2&rsquo;s microcode loops over the bits of a
+field in the same way, as <a data-chapter="microword"></a> shows.</p>
+
+<h2 id="pipeline-register">Keeping the control store busy</h2>
+
+<p>In every cycle a microprogrammed controller must read a microinstruction
+from the control store, let its fields act, and work out the address of the
+next one. Done one after the other, these steps would make each cycle long.
+So the usual design overlaps them. A register at the output of the
+control store holds the microinstruction being carried out, and while its
+fields drive the hardware, the control store is already reading the next
+one. That register is the
+<dfn data-term="pipeline-register" data-gloss="The register at the output of the control store that holds the microinstruction being carried out, while the control store reads the next one.">pipeline register</dfn>,
+because it makes the controller a two-stage
+<a data-term="pipeline">pipeline</a>: fetch one step while carrying out the
+one before.</p>
+
+<p>The sequencer chip is designed for this. It has no such register inside
+it, and its data sheet&rsquo;s examples assume one: the microinstruction
+being carried out is &ldquo;the contents of the pipeline register at the
+output of the microprogram memory&rdquo; <ref>IDT410 p. 5</ref>. The
+chip changes its state only on the rising edge of its clock
+<ref>IDT410 p. 2</ref>, so a cycle runs like this:</p>
+
+<ol>
+<li>the pipeline register holds microinstruction <var>n</var>. Its fields
+drive the ALU and the rest of the controller, and its sequencing fields,
+together with the tested condition, tell the sequencer chip which address
+comes next;</li>
+<li>the sequencer chip puts that address out, and the control store looks
+up the word there;</li>
+<li>at the clock edge that ends the cycle, the pipeline register takes in
+that word, microinstruction <var>n</var> + 1, and the micro-PC takes the new
+address plus one.</li>
+</ol>
+
+<p class="inference">In the data sheet&rsquo;s examples, a jump decided by
+the microinstruction in the pipeline register leads straight to its target
+on the next cycle <ref>IDT410 p. 5</ref>. The CM-2&rsquo;s board is built
+the same way, with the control store feeding a pipeline register of all 128
+bits <ref>SEQSCH sheets 25, 27</ref>, so the reference manual assumes the
+same for it (<a data-microcode="2.5"></a>). No source states it for the
+CM-2 directly.</p>
+
+<p><a data-fig="microprogrammed-machine"></a> puts the parts of this chapter
+together.</p>
+
+<figure data-fig="microprogrammed-machine" data-svg="microprogrammed-machine.svg"
+ data-alt="Diagram of a microprogrammed controller. The control store at the top left delivers the word at the chosen address into the pipeline register below it. The pipeline register is divided into fields: the sequencer chip's instruction, the choice of test, a branch address, the ALU's fields and other controls. The first three go down to the sequencer chip, which sends the next address back up to the control store. The ALU fields go to an ALU built from bit-slice chips on the right, and the other controls to the rest of the machine at the top right. Test results such as zero and carry go from the ALU back to the sequencer chip.">
+<figcaption>A microprogrammed controller. The pipeline register&rsquo;s
+fields drive the ALU and the rest of the machine; its sequencing fields and
+a test result tell the sequencer chip which word to fetch next.</figcaption>
+</figure>
+
+<p>The CM-2 stretches the pipeline one step further. A microinstruction
+also builds a nanoinstruction for the processors, and the processors carry
+it out during the following cycle, while the sequencer is already busy
+with the next microinstruction <ref>SEQSCH sheets 20, 27, 31</ref>.
+<a data-chapter="timing"></a> follows the consequences.</p>
+
+<h2 id="cm2-parts">From the data books to the CM-2</h2>
+
+<p>The CM-2&rsquo;s sequencer is built from this kit. Its sequencer chip is
+an IDT49C410A <ref>SEQSCH sheet 21</ref>, which IDT describes as compatible
+with the Am2910 in its pins and instructions, but with 16-bit addresses,
+enough for 65,536 microinstructions, and the 33-word stack
+<ref>IDT410 pp. 1, 5</ref>. Its ALU is the pair of IDT49C402A slices
+<ref>SEQSCH sheet 10</ref>. The microcode assembler&rsquo;s own
+documentation, from 1991, describes both parts the same way: a sequencer
+chip that works like the 2910 with 16-bit paths and a 33-word stack, and
+an ALU that works like the 2901 with 64 registers and an extra destination
+bit <ref>rev-4-uwdefs, SEQ I; rev-4-uwdefs, DP SOURCE</ref>. The 1991 paper
+sums it up as a 2901-style ALU, a 2910-style sequencer chip, a
+microinstruction memory and a scratch data memory <ref>TGF p. 4</ref>.</p>
+
+<p>The same paper reminds its readers that the CM-2 was designed in 1986,
+and that its designers held back from the newest technology of the day to
+make the machine reliable: by the standard of that year, the paper says,
+the design was &ldquo;fairly conservative&rdquo; <ref>TGF p. 4</ref>. The next chapter
+opens the board those parts sit on.</p>
+
+<section class="in-short">
+<ul>
+<li>A microprogrammed controller keeps its work as a program of
+microinstructions in a fast memory, the control store. Each
+microinstruction&rsquo;s fields set the controller&rsquo;s control lines
+for one cycle.</li>
+<li>The CM-2&rsquo;s sequencer is such a controller, and its microcode is
+its microprogram. Its microinstructions are 128 bits wide, so one of them
+can do several things at once.</li>
+<li>Bit-slice chips such as the Am2901 hold a 4-bit strip of an ALU with
+its registers; placed side by side they make a wider one. The CM-2 uses two
+16-bit IDT49C402A chips, each worth four Am2901s, for a 32-bit ALU.</li>
+<li>A sequencer chip such as the Am2910 picks each next address from the
+micro-PC, the D input, the loop counter or a stack of return addresses,
+according to its four-bit instruction and one tested condition.</li>
+<li>A loop counter loaded with N gives N + 1 passes.</li>
+<li>A pipeline register holds the microinstruction being carried out while
+the control store reads the next one.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The workings of the two kinds of chip come from their data sheets: the
+Am2901 and Am2910A in Advanced Micro Devices&rsquo; 1985 data book, and
+the IDT49C402A and IDT49C410A in Integrated Device Technology&rsquo;s 1990
+data book. That the CM-2 uses the IDT parts comes from the sequencer
+board&rsquo;s schematics of 1987 and from the documentation of the 1991
+microcode assembler; the description of the sequencer as a whole, and of
+its purpose, comes from the 1991 paper on Fortran for the CM-2 by Bromley, Heller, McNerney and Steele. The reference
+manual&rsquo;s microcode companion treats the same chips in
+<a data-microcode="2.2"></a> and <a data-microcode="2.6"></a>, and the
+idea of microcode in <a data-microcode="1.3"></a>; the manual&rsquo;s
+overview of the sequencer is <a data-manual="8.2"></a>.</p>
+</section>

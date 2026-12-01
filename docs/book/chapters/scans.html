@@ -1,0 +1,528 @@
+<p class="lede">Some answers need every processor at once: the total of a
+value over the whole machine, the largest value anywhere, whether any
+processor at all found what it was looking for, or a running total in
+which each item learns the sum of all the items before it. This chapter
+answers two questions: how does the CM-2 combine values from many
+processors quickly, and how does one combined answer reach the
+controller and the program on the front end? The answers are a way of
+working that suits the hypercube, and a single wire shared by every
+chip.</p>
+
+<h2 id="running-totals">Running totals</h2>
+
+<p>Suppose eight processors hold the numbers 3, 1, 4, 1, 5, 9, 2 and 6,
+and each wants the sum of its own number and all the numbers to its left.
+The first should end with 3, the second with 3&nbsp;+&nbsp;1&nbsp;=&nbsp;4,
+the third with 8, and so on up to 31 in the last. The Paris instruction
+set calls this kind of operation a scan, and the 1987 Technical Summary
+also calls it &ldquo;parallel prefix&rdquo; <ref>TS87 p. 20</ref>. In this
+book it is a
+<dfn data-term="prefix-operation" data-gloss="An operation that gives each processor in a row the combination (sum, product, largest, smallest, AND, OR or exclusive OR) of the values of all the processors before it, with or without its own value. Paris calls it a scan.">prefix operation</dfn>:
+each processor receives the combination of the values held by all the
+processors before it in a row, and possibly its own value too
+<ref>TS87 p. 20</ref>.</p>
+
+<p>Addition is only one way to combine. A scan can also multiply, keep
+the largest or the smallest value, or combine the bits with AND, OR or
+exclusive OR <ref>TS90 pp. 87, 97</ref>. And it comes in two kinds. An
+<em>inclusive</em> scan counts each processor&rsquo;s own value, as in
+the example above. An <em>exclusive</em> scan leaves it out, so each
+processor receives the combination of the values strictly before it,
+and the first processor receives the starting value of the operation:
+0 for a sum, 1 for a product <ref>TS87 p. 20; PARIS60 p. 63</ref>.</p>
+
+<table>
+<caption>Three scans of the same eight values
+<span class="synthetic">Synthetic example</span></caption>
+<thead>
+<tr><th>Processor</th><th class="num">0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">5</th><th class="num">6</th><th class="num">7</th></tr>
+</thead>
+<tbody>
+<tr><td>Value</td><td class="num">3</td><td class="num">1</td><td class="num">4</td><td class="num">1</td><td class="num">5</td><td class="num">9</td><td class="num">2</td><td class="num">6</td></tr>
+<tr><td>Inclusive sum</td><td class="num">3</td><td class="num">4</td><td class="num">8</td><td class="num">9</td><td class="num">14</td><td class="num">23</td><td class="num">25</td><td class="num">31</td></tr>
+<tr><td>Exclusive sum</td><td class="num">0</td><td class="num">3</td><td class="num">4</td><td class="num">8</td><td class="num">9</td><td class="num">14</td><td class="num">23</td><td class="num">25</td></tr>
+<tr><td>Inclusive largest</td><td class="num">3</td><td class="num">3</td><td class="num">4</td><td class="num">4</td><td class="num">5</td><td class="num">9</td><td class="num">9</td><td class="num">9</td></tr>
+</tbody>
+</table>
+
+<p>The values and results in the table are made up. The Technical
+Summary gives a table of the same kind for its own eight values
+<ref>TS87 p. 20</ref>.</p>
+
+<p>A scan runs along one axis of a NEWS grid (<a data-chapter="news"></a>).
+The processors that differ only in their coordinate along that axis form
+one row, ordered by that coordinate, and every row is scanned separately
+and at the same time <ref>TS90 p. 97; PARIS60 p. 62</ref>. In a grid of
+1,024 rows of 64 processors, one scan along the second axis computes
+1,024 running totals at once. The scan can run upward, from low
+coordinates to high, or downward <ref>PARIS60 p. 63</ref>. Only selected
+processors take part, those whose context flag
+(<a data-chapter="one-bit-processor"></a>) is set
+<ref>PARIS60 p. 62</ref>.</p>
+
+<p>A row can also be cut into pieces. The program gives the scan a
+one-bit field, and a 1 in that field marks a processor where a new
+segment of the row begins. A separate scan runs inside each segment, and
+no value ever crosses into the next one <ref>PARIS60 p. 63</ref>. The
+1987 Technical Summary already lists a segmented form for every scan,
+for subarrays of different lengths packed into one row
+<ref>TS87 pp. 20-21</ref>.</p>
+
+<p>How fast is it? The 1987 Technical Summary puts a sum scan of
+unsigned 32-bit integers over 65,536 processors at roughly 300
+microseconds <ref>TS87 p. 20</ref>, and a single 32-bit addition at
+about 26 microseconds <ref>TS87 p. 17</ref>. So a running total across
+the whole machine costs about as much as a dozen ordinary additions.
+Other passages give 21 microseconds for the addition, which the
+reference manual takes to be the time of a 32-bit move
+(<a data-manual="1.2"></a>).</p>
+
+<h2 id="totals-and-copies">Totals and copies</h2>
+
+<p>Two special cases of a scan are so common that they have their own
+operations. The first keeps only the final result. A
+<dfn data-term="reduction" data-gloss="An operation that combines many values into one result: the sum, product, largest or smallest value, AND, OR or exclusive OR. Along a grid axis it gives each row its total; over a whole set of processors it returns a single value to the front end.">reduction operation</dfn>
+combines many values into one: it adds them, multiplies them, keeps the
+largest or the smallest, or combines their bits with AND, OR or exclusive
+OR <ref>TS90 pp. 17, 87</ref>. In Paris it has two scopes. A
+<em>reduce</em> works along a grid axis, like a scan, but computes only
+the total of each row; because it skips the partial results, it is
+faster than a scan <ref>TS90 p. 87</ref>. A <em>global</em> operation
+reduces the values of every virtual processor of the current set to a
+single value and returns it to the front end <ref>TS90 p. 87; TS87
+p. 20</ref>. The Technical Summary&rsquo;s example is a statement that finds
+the largest element of a whole array and stores it in an ordinary,
+single variable <ref>TS90 p. 17</ref>. Another
+illustration: adding the number 1 in every processor gives the number
+of virtual processors the machine is running <ref>TS87 p. 54</ref>.</p>
+
+<p>The second special case goes the other way. A
+<dfn data-term="spread" data-gloss="An operation that copies one value to every processor of a row of a grid: either the row's total or the value of one chosen processor. A multispread does the same along several axes at once.">spread operation</dfn>
+gives every processor of a row a copy of the same value: either the
+row&rsquo;s total or the value of one chosen processor in the row
+<ref>TS90 p. 87</ref>. A multispread does the same along several axes of
+the grid at once <ref>TS90 p. 87</ref>, and a simpler operation copies
+the value of one processor to every processor in the machine
+<ref>PARIS60 p. 62</ref>. Spreads are how a program fills a matrix with
+copies of a vector, one of the special cases the Technical Summary
+lists <ref>TS90 p. 97</ref>.</p>
+
+<p>The global operations are one of three ways in which data passes
+between the front end and the processors. The other two are broadcasting,
+which sends one value from the front end to every processor at once, and
+a path for reading or writing one 32-bit value in one processor&rsquo;s
+memory <ref>TS90 p. 98</ref>. How a global result reaches the front end
+is the subject of the second half of this chapter.</p>
+
+<h2 id="rounds">A few rounds instead of many steps</h2>
+
+<p>The obvious way to compute a running total is to pass it along the row:
+the first processor sends its value to the second, which adds its own and
+sends the sum to the third, and so on. In a row of 2,048 processors that
+takes 2,047 steps, during which almost every processor waits. A much
+faster method needs only one round for each bit of the processors&rsquo;
+numbers within the row: 11 rounds for 2,048 processors, 3 for eight.</p>
+
+<p>Each processor keeps two numbers: its running total so far, and the
+total of the group of processors it has heard from so far. At the start
+both are its own value. In the first round, processors pair up with the
+neighbour whose number differs in bit 0: 0 with 1, 2 with 3, and so on.
+The partners swap group totals. Each adds what it receives to its own
+group total; the partner with the higher number, the one on the right,
+also adds it to its running total. In the second round the partners are
+those whose numbers differ in bit 1 (0 with 2, 1 with 3), and in the third
+those that differ in bit 2 (<a data-fig="prefix-sum"></a>).</p>
+
+<figure data-fig="prefix-sum" data-svg="prefix-sum.svg"
+ data-alt="Eight processors, numbered 0 to 7, shown in four rows: at the start and after each of three rounds. Each processor is drawn as two stacked boxes: the upper one is its running total so far, the lower one the total of its group so far. At the start both boxes hold the processor's own value: 3, 1, 4, 1, 5, 9, 2 and 6. Crossing lines between the rows join the partners of each round: processors 1 apart in round 1, 2 apart in round 2 and 4 apart in round 3. After round 3 the upper boxes read 3, 4, 8, 9, 14, 23, 25 and 31, and every lower box reads 31.">
+<figcaption>A running total in three rounds. In round <var>k</var> the
+partners are the processors whose numbers differ in bit <var>k</var>
+&minus; 1, exactly the pairs that one dimension of a hypercube joins.
+<span class="synthetic">Synthetic example</span></figcaption>
+</figure>
+
+<p>Why does it work? After the first round each pair knows its pair&rsquo;s
+total, and the right-hand processor of each pair has its running total
+within the pair. After the second round each group of four knows its
+total, and each processor has its running total within the group of four:
+the right-hand half has just added the total of the left-hand half. Each
+round doubles the size of the groups, so after three rounds the group is
+the whole row. Every processor then holds its running total and also the
+grand total, so the same rounds compute a scan and a reduction at once.
+Starting each running total at 0 instead of the processor&rsquo;s own
+value gives the exclusive scan, and the same steps work for products, maxima or bitwise operations
+in place of sums.</p>
+
+<p>The partners in each round differ in exactly one bit of their numbers,
+which is the rule that decides which chips a hypercube wire joins
+(<a data-chapter="hypercube"></a>). The method fits the CM-2 well, and
+the 1991 software uses it for scans along a grid axis. A scan there
+works in three stages <ref>ARC61 tape 2, cm-optional
+paris/hardware/news-scan/f6100/scan-news.lisp</ref>:</p>
+
+<ol>
+<li>Each processor runs through its own virtual processors one after
+another, building a running total in memory and a total for itself. No
+communication is needed.</li>
+<li>The processors then do the rounds above on their totals, one round
+for each address bit of the axis. For the bits that lie inside a chip the
+flipper (<a data-chapter="hypercube"></a>) exchanges the values; for the
+bits between chips the values cross the cube wire of that dimension. By
+the time the rounds leave the chip, all the processors of a chip that
+lie in the same row hold the same total for that row, so each row needs
+only one of them to send across a wire. When the whole chip lies in one
+row, because all four bits that number its processors belong to the
+scanned axis, that is one value per chip, the case a comment in the
+file describes; a chip that holds four rows of a two-dimensional grid,
+as a block of 4 &times; 4, has four different totals to send.</li>
+<li>Each processor adds the running total it has received to the
+running totals of its virtual processors.</li>
+</ol>
+
+<p>These steps are driven one at a time by the front end&rsquo;s Paris
+library, which calls a separate controller routine for each exchange
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/news-scan/f6100/scan-news.lisp</ref>.</p>
+
+<h2 id="wire-pipeline">Keeping every wire busy</h2>
+
+<p>The rounds above leave most of the machine&rsquo;s wires idle. Each
+round between chips uses the wires of one dimension, and a 32-bit value
+takes 32 steps to cross, bit by bit, while the other eleven wires of
+every chip carry nothing. Twelve rounds of 32 steps each would take
+384 steps.</p>
+
+<p>A 1986 Thinking Machines report by Guy Steele describes how to do
+better <ref>STEELE86 pp. 1, 3</ref>. Its model is a hypercube whose every
+point holds a short chain of processors, one for each dimension. Processor
+<var>j</var> of each point owns the wire of dimension <var>j</var>, and a
+one-way link passes bits from each processor of the chain to the next
+<ref>STEELE86 p. 5</ref>. <a data-fig="steele-model"></a> shows the
+report&rsquo;s drawing for three dimensions.</p>
+
+<figure data-fig="steele-model" data-crop="STEELE86" data-page="7"
+ data-box="0.12 0.16 0.86 0.875" data-dpi="70"
+ data-alt="A line drawing of a cube with eight corners. At each corner sit three dots joined in a short chain, labelled with pairs of numbers such as (0,0), (0,1) and (0,2): the corner's number and the position in the chain. Lines along the edges join processor 0 of corners that differ in direction 0, processor 1 of corners that differ in direction 1, and processor 2 of corners that differ in direction 2. A small key at the top left shows the three directions, numbered 0, 1 and 2.">
+<figcaption>The model of the 1986 report for three dimensions: each corner
+of the cube holds a chain of three processors, and processor <var>j</var>
+of each chain has the wire of dimension <var>j</var>
+<ref>STEELE86 p. 7</ref>.</figcaption>
+</figure>
+
+<p>Each point&rsquo;s value enters at the first processor of its chain,
+one bit per step, lowest bit first. Every processor keeps two partial
+results, the grand total and its own running total, each added up with
+a one-bit adder that keeps its carry from step to step. On every step,
+every processor passes one bit of each partial result to the next
+processor in the chain, two bits in all. It sends one bit of its grand
+total across its wire and receives one from its partner, and adds the
+incoming bit to its grand total, and also to its running total when the
+partner is the lower-numbered corner of the two
+<ref>STEELE86 pp. 9, 13</ref>. The processors work like an
+assembly line: while processor 2 handles bit 0 of a sum, processor 1
+already handles bit 1 and processor 0 bit 2. Because each processor of
+the chain works one step behind the previous one, the results come out
+shifted: the final values appear in the last processor of each chain,
+displaced by one bit position for each link
+<ref>STEELE86 p. 9</ref>. One pass gives each point both its exclusive
+running total and the grand total. For values of <var>l</var> bits in a
+cube of <var>N</var> dimensions it takes <var>l</var> + 2<var>N</var>
+&minus; 1 steps <ref>STEELE86 pp. 9, 17</ref>. For 32-bit values and
+twelve dimensions that is 55 steps, against the 384 of the rounds done
+one after another.</p>
+
+<p>The surviving copy of the report, dated November 1986, is an
+unfinished draft: its first four sections are headings with no text,
+and only the sections on running sums and running maxima are written
+out <ref>STEELE86 pp. 1, 5, 19</ref>. It describes the techniques of the
+Connection Machine System in general and does not name a model
+<ref>STEELE86 p. 3</ref>.</p>
+
+<p>The 1990 Technical Summary describes the same idea for the CM-2 in a
+few sentences. Using all twelve wires of every chip, one bit can be
+spread from one chip to every other chip in 75 steps, and if the
+processors do bit-serial arithmetic on the bits as they pass, the same
+pattern of communication yields running sums and other scans
+<ref>TS90 p. 98</ref>.</p>
+
+<p class="unknown">The Technical Summary does not say how its 75 steps are
+counted.</p>
+
+<p>The 1991 microcode shows how this was done on the real chip. A global
+sum or count goes through four stages <ref>ARC61 tape 2, cm-optional
+paris/hardware/news-scan/f6100/global-count-enum-uc.lisp</ref>:</p>
+
+<ol>
+<li>Each processor adds up the values of its own selected virtual
+processors.</li>
+<li>Four exchange rounds, one for each of the four dimensions inside the
+chip, combine the chip&rsquo;s sixteen processors. In each round the
+flipper brings every processor its partner&rsquo;s total, and both add
+it to their own, so at the end every processor of the chip holds the
+chip&rsquo;s total.</li>
+<li>A pipelined loop combines the chips over the cube wires. The flipper
+is set so that every processor passes a bit to the next one on the chip,
+playing the part of the report&rsquo;s chain. All twelve wires work at
+once, each processor 0 to 11 sending and receiving on the wire of its
+own dimension, in the direct mode of <a data-chapter="hypercube"></a>.</li>
+<li>The microcode reads the total out of the memory of one processor
+and sends it to the front end. The processor is number 11 on a full
+machine, the one numbered one less than the number of dimensions
+between chips.</li>
+</ol>
+
+<p>According to a comment in the same file, the scans use this loop too
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/news-scan/f6100/global-count-enum-uc.lisp</ref>. The
+reference manual summarizes this in <a data-manual="7.5"></a>.</p>
+
+<p>The Technical Summary says that scans are &ldquo;supported by special
+hardware&rdquo; <ref>TS90 p. 87</ref>, while the microcode builds them
+from parts this book has already met: the processors&rsquo; ALUs, the
+flipper and the cube wires, with no circuit that only scans use
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/mechanisms/f6101/cube-ops-uc.lisp</ref>.</p>
+
+<p class="inference">The &ldquo;special hardware&rdquo; is most likely the
+flipper and the mode that drives all twelve cube wires of a chip at once.
+Both serve other purposes too, but an ordinary computer has neither.</p>
+
+<h2 id="global-line">One bit from every processor</h2>
+
+<p>The methods so far leave their result in processor memory. Many
+programs need something simpler and faster: a single bit that tells the
+controller whether any processor at all has some property. For that the
+CM-2 has a separate path. Every processor can offer one bit, and the
+bits are combined into one value that reaches the sequencer on a
+connection the Technical Summary calls the
+<dfn data-term="global-result-bus" data-gloss="The path that combines one bit from every processor into a single bit and delivers it to the sequencer.">global result bus</dfn>
+<ref>TS90 p. 90</ref>. Its drawing of the parallel processing unit shows
+it as a line from a combining box at the side of the array up to the
+sequencer (<a data-fig="ts90-ppu"></a>).</p>
+
+<figure data-fig="ts90-ppu" data-crop="TS90" data-page="90"
+ data-box="0.19 0.135 0.83 0.715" data-dpi="80"
+ data-alt="A block diagram. At the top, the sequencer, with a line up to the front end. Below it a horizontal instruction broadcast bus feeds a row of boxes marked P, each above a box marked M, labelled thousands of processors and memories. On the left, lines from every processor enter a half-round box marked Combine, whose output runs up to the sequencer as the global result bus. On the right a scalar memory bus joins the sequencer to the memories. Below the processors, a wide box labelled router, NEWS and scanning, and under it two boxes for input and output and one for a framebuffer.">
+<figcaption>The 1990 Technical Summary&rsquo;s drawing of the parallel
+processing unit, with the global result bus on the left
+<ref>TS90 p. 90</ref>.</figcaption>
+</figure>
+
+<p>The chip specification shows what the combining box is. On every
+STORE cycle each processor chip latches one bit computed from its sixteen
+processors, and drives it onto one of its pins
+<ref>BETA p. 8</ref>. The bit is active low, which means that 0 stands
+for &ldquo;yes&rdquo;: it is the NOR of the processors&rsquo;
+contributions, 0 when any processor contributes a 1
+<ref>BETA pp. 8, 16</ref>. The pin is open drain
+<ref>BETA p. 28</ref>: a chip can pull the line down to 0 but never
+drives it up to 1. If many chips share one such line, it reads 0 as soon
+as any one of them pulls, and 1 only when none does. A shared open-drain
+line therefore combines the chips with an OR, with no logic between the
+chips.</p>
+
+<p>The router&rsquo;s 1991 microcode points the same way. Before one of
+its ROUTE cycles it puts two steps that do nothing, and it
+gives that ROUTE a Carry truth table of all 0s. Its comments put both
+measures down to a resistor on one of the boards that pulls the global
+line up but is too weak to raise it in time <ref>ARC61 tape 2, cm-optional
+paris/hardware/router/f6102/router-uc.lisp</ref>.</p>
+
+<p class="inference">The sources available do not show how the pins of
+4,096 chips are joined on the boards and the backplanes. That they share
+one line per sequencer, held up by a resistor and pulled down by any
+chip, is what the open-drain pin, the pull-up resistor of those
+comments, the combining box of <a data-fig="ts90-ppu"></a> and the
+single bit at the sequencer imply; the reference manual reads the line
+the same way (<a data-manual="7.6"></a>).</p>
+
+<p>The result is the
+<dfn data-term="global-or" data-gloss="The OR of one bit from every processor in the machine: 1 if any processor offers a 1. Each chip combines its sixteen processors, and a shared line combines the chips.">global OR</dfn>:
+1 if any processor in the machine offers a 1, 0 if none does
+(<a data-fig="global-or"></a>). A chip leaves the line alone when a bit
+called global enable, in its RUG error register, is off
+<ref>BETA pp. 16, 29</ref>, so that one chip can be kept from taking
+part.</p>
+
+<figure data-fig="global-or" data-svg="global-or.svg"
+ data-alt="Three chips drawn as grey boxes, labelled chip 0, chip 1 and chip 4,095, with dots between the second and third for the 4,096 chips of a full machine. Each holds a row of sixteen small boxes, one per processor, each showing the bit it offers; only one processor of chip 1 shows a 1. An arrow from each row leads to a rounded box marked any 1?, which sends 0 from chips 0 and 4,095 and 1 from chip 1 to a thick vertical line marked one shared line, 1 if any chip says 1. From that line an arrow carrying 1 leads to the sequencer, which latches the bit, can branch on it, and lets the front end read it. A note says that on a ROUTE the chips report instead whether a message is still waiting.">
+<figcaption>The global OR. On a STORE each processor offers one bit, each
+chip reports whether any of its sixteen bits is 1, and one shared line
+reports whether any chip did. The bits are made up, and the shared line
+is the inference of the text.
+<span class="synthetic">Synthetic example</span></figcaption>
+</figure>
+
+<p>Which bit does a processor offer? Here the sources disagree. The STORE
+cycle&rsquo;s description and the list of pins speak only of the
+processors&rsquo; carry outputs <ref>BETA pp. 8, 29</ref>. The entry for
+the status register, which lets software read the latched bit, gives
+the NOR of each processor&rsquo;s condition latch AND its carry
+<ref>BETA p. 16</ref>. Thinking Machines&rsquo; 1991 test program for
+the chip expects the global bit exactly when carry and condition are
+both 1 <ref>ARC61 tape 2, cm-optional
+diagnostics/chip/f6102/global-tester.sbin4</ref>, which agrees with the
+status register. With the condition included, a processor that sits out
+the STORE (<a data-chapter="one-bit-processor"></a>) also stays out of
+the global OR.</p>
+
+<p>On a ROUTE cycle the same pin carries a different answer: a chip pulls
+it when any of its router buffers still holds a message
+<ref>BETA p. 29</ref>. That is how the router&rsquo;s microcode finds out
+that every message has been delivered (<a data-chapter="router"></a>).
+Inside the chip, the latched bit can also be read back by all sixteen
+processors at once: a RUG register holds the chip&rsquo;s own OR, repeated
+once for each processor <ref>BETA p. 17</ref>.</p>
+
+<p>A program uses the global OR whenever it loops until no processor
+needs more work. The 1987 Technical Summary&rsquo;s first example of
+Paris is such a loop. Every processor compares its value with 1.0 and
+sets a flag if it is larger; the global OR of that flag tells the front
+end whether any value is still above 1.0; if one is, every processor with
+its flag set halves its value and the loop goes round again
+<ref>TS87 p. 13</ref>. The loop itself is ordinary code on the front
+end; only the test crosses from the processors to the front end, as one
+bit.</p>
+
+<h2 id="sequencer-side">What the sequencer does with the bit</h2>
+
+<p>At the sequencer the bit can be used in three ways
+<ref>rev-4-uwdefs</ref>:</p>
+
+<ul>
+<li>The sequencer can latch it, keeping a copy called the saved global.</li>
+<li>It can branch on the saved global, so that its own program takes one
+path or another depending on whether any processor answered yes.</li>
+<li>It passes a global bit on to the Nexus (<a data-chapter="big-idea"></a>),
+choosing either the array&rsquo;s bit or a bit from a register of its
+own. The Nexus returns a bit, and that returned bit is the one the
+sequencer latches <ref>rev-4-uwdefs; SEQSCH sheets 8, 16</ref>.</li>
+</ul>
+
+<p>The front end can read both the saved bit and the bit the Nexus
+returns in a status register of its interface board <ref>SEQSCH sheet 4;
+ARC611 sys/cm.c</ref>; the reference manual lists that register in
+<a data-manual="10.2"></a>. A Thinking Machines test of 1991 sends out
+the bits of the sequencer&rsquo;s own register one at a time and expects
+both readings to follow them
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-shift-register.sbin4</ref>
+(<a data-manual="7.6"></a>).</p>
+
+<p>The 1991 microcode counts on what the Nexus does with these bits when
+several sequencers work together on one large array. It sends all 32
+bits of the sequencer&rsquo;s own register out one at a time, and expects
+every sequencer to end with the OR of all their registers; it uses this
+to check that the sequencers agree with each other, and to pass a value
+from one of them to all <ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.</p>
+
+<p class="inference">The Nexus very likely ORs the bits that the
+sequencers working together send, so that each of them receives the OR
+over the whole array. A Thinking Machines patent on partitioning
+describes circuits that do this: each controller of an array, the
+patent&rsquo;s word for a sequencer, has an OR gate whose inputs are the
+global signals of the arrays connected to the same front end, chosen by
+a register that records which arrays are connected to which front end.
+The patent does not name the Nexus <ref>P627 fig. 5, cols. 7-8</ref>.</p>
+
+<p>The sequencer has to wait for the answer. In the 1991 microcode the
+sequencer samples the bit two of its own instructions after the STORE or
+ROUTE that produced it, and stretches the instruction in between to 11
+ticks of its clock, a unit that <a data-chapter="timing"></a> explains
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/execute-nano-instr.lisp</ref>. The reference
+manual&rsquo;s microcode companion gives the details
+(<a data-microcode="2.11"></a>).</p>
+
+<p>One of the controller&rsquo;s own instructions lets a loop skip a
+block of work when no processor at all is selected, and costs six cycles
+when it does not skip <ref>IMP p. 18</ref>. The 1991 microcode for it
+uses the global OR. It makes every processor offer its context flag,
+issues a STORE so that the chips report on the global line, stretches
+the next instruction to only 9 ticks, latches the bit in the instruction
+after that, and branches on it <ref>ARC61 tape 2, cm-optional
+imps/f6102/mi-control.lisp</ref>.</p>
+
+<p class="inference">The stretch most likely gives the shared line time
+to settle, as the reference manual also reads it
+(<a data-manual="7.6"></a>); the comments about the weak resistor point
+the same way. No source says so, and how many ticks the line really
+needs is unknown: the same wait is 11 ticks in one routine and 9 in
+the other.</p>
+
+<h2 id="whole-numbers">Getting a whole number out</h2>
+
+<p>One bit at a time is enough to find the largest value in the whole
+machine. In the 1991 microcode the search runs from the most significant
+bit down. All selected processors start as candidates. For each bit the
+sequencer asks, with the global OR, whether any candidate has a 1 in that
+position. If one does, the largest value has a 1 there, and every
+candidate with a 0 drops out. If none does, the largest value has a 0
+there, and the candidates stay as they are. After the last bit the
+sequencer has built the answer, one bit per round, and it sends it to
+the front end in pieces of 16 bits <ref>ARC61 tape 2, cm-optional
+paris/hardware/integer/f6101/global-ops-uc.lisp</ref>.</p>
+
+<p>A 32-bit maximum therefore takes 32 rounds of the global OR. The
+smallest value works the same way with the roles of 0 and 1 reversed.
+For signed numbers the routine first asks whether any selected value is
+negative, and the first piece of the answer tells the front end whether
+there were any selected processors at all <ref>ARC61 tape 2, cm-optional
+paris/hardware/integer/f6101/global-ops-uc.lisp</ref>. The OR of a
+whole field, and the number of bits needed to hold the largest selected
+value, use the global line in the same way
+(<a data-manual="7.6"></a>).</p>
+
+<p>Sums and counts are different. A bit-by-bit test cannot add, so a
+global sum travels over the cube wires by the pipelined method of the
+previous half of this chapter, and the microcode reads the result out of
+one processor&rsquo;s memory and sends it to the front end
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/news-scan/f6100/global-count-enum-uc.lisp</ref>. Here
+the sources do not quite agree. The Technical Summary lists the sum, the
+largest value and the logical OR together as &ldquo;global
+combining&rdquo; <ref>TS90 p. 98</ref>, and says that the processors&rsquo;
+combined value reaches the sequencer on the global result bus
+<ref>TS90 p. 90</ref>, which suggests that all three use that path. The
+1991 microcode sends only maxima, minima, ORs and bit lengths over the
+global line;
+sums and counts take the cube wires.</p>
+
+<section class="in-short">
+<ul>
+<li>A prefix operation, or scan, gives each processor the combination of
+the values before it in a row, with or without its own; it works along
+one axis of a grid, separately in every row, and can be cut into
+segments.</li>
+<li>A reduction keeps only the total, of each row or of the whole set
+of processors, and a spread copies one value along a row.</li>
+<li>Pairing processors whose numbers differ in one bit computes a scan
+and a total in one round per bit; the pairs are exactly those that the
+hypercube&rsquo;s wires join.</li>
+<li>A 1986 report showed how to keep all the wires busy by pipelining
+the bits through a chain of processors; the 1991 microcode does this
+with the flipper and all twelve cube wires of every chip.</li>
+<li>Each chip drives an open-drain pin, pulled down when any of its
+processors offers a 1. The chips most likely share one line, held up by
+a resistor, which then gives the global OR of the whole machine.</li>
+<li>The sequencer latches the bit, branches on it, and passes it through
+the Nexus; the front end can read it. Maxima and minima are found with
+one global OR per bit; sums travel over the cube wires instead.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The scans, reductions and spreads come from the 1987 and 1990
+Technical Summaries and the Paris Reference Manual. The pipelined method
+comes from Guy Steele&rsquo;s 1986 report, and how the CM-2 uses it from
+the 1991 microcode source. The global signal of a chip comes from the
+Beta chip specification and TMC&rsquo;s 1991 chip test; what the
+sequencer does with it, from the documentation of the
+sequencer&rsquo;s instruction format, its schematics and the 1991
+microcode, whose router routines supply the pull-up resistor and whose
+routine for the controller's skip instruction shows the skip at work.
+The reference
+manual covers the same ground in <a data-manual="7.5"></a> and
+<a data-manual="7.6"></a>, and its microcode companion describes the
+sequencer&rsquo;s side in <a data-microcode="2.11"></a>.</p>
+</section>

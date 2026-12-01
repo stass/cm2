@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The I/O system's state: the board's position in io_state, which every
+# machine has, and one framebuffer in fb_board, which a machine has only
+# when its configuration names a board. Video memory is block-major:
+# block b holds pixels 32b to 32b + 31, row y of the block at 8y to
+# 8y + 7. The snapshot hooks in src/io/io_state.c save io_state and,
+# with a board, fb_board after it.
+output src/io/io_state_types_gen.h src/io/io_state_gen.h src/io/io_state_gen.c
+include io/io_context.h
+context io_context_t
+
+owner fb_regs
+	means The board's registers and its transfer engine's position.
+reset power_up
+field syscntl u16 role=canonical reset.power_up=0
+	means SYSCNTL, register 0x00: display control
+field xfercntl u16 role=canonical reset.power_up=0
+	means XFERCNTL, register 0x01: transfer kind, direction, buffer, planes
+field offset u16 role=canonical reset.power_up=0
+	means OFFSET, register 0x02: the step at a row's end, in quarter blocks
+field width u16 role=canonical reset.power_up=0
+	means WIDTH, register 0x04: the accesses in a row, 0 for 65,536
+field start u16 role=canonical reset.power_up=0
+	means START-ADDRESS, register 0x05: the first block of a transfer
+field autoinc u16 role=canonical reset.power_up=0
+	means AUTOINC, register 0x20: the scratch word of the next port access
+field readback u16 role=canonical reset.power_up=0
+	means INSTR-READBACK, register 0x30: the word a register read drives
+field address u18 role=canonical reset.power_up=0
+	means the transfer address, in quarter blocks
+field left u16 role=canonical reset.power_up=0
+	means the accesses left in the row, less one
+field past_end bool role=canonical reset.power_up=0
+	means a step since SET-XFER-GO carried past the end of video memory
+field fetched u8 count=32 role=canonical reset.power_up=0
+	means the superword the last READ-BLOCK fetched: line l in bit l mod 8
+	means of byte l / 8
+
+owner fb_board restore
+	means One framebuffer: its registers, scratch memory, video memory and
+	means display state.
+reset power_up
+field regs owner:fb_regs role=canonical reset.power_up=nested
+	means the registers and the transfer engine
+field scratch u16 count=FB_SCRATCH_WORDS role=canonical reset.power_up=0
+	means scratch memory, by AUTOINC address
+field red u8 count=FB_PIXELS role=canonical reset.power_up=0
+	means the red buffer, block-major
+field green u8 count=FB_PIXELS role=canonical reset.power_up=0
+	means the green buffer, block-major
+field blue u8 count=FB_PIXELS role=canonical reset.power_up=0
+	means the blue buffer, block-major
+field overlay u4 count=FB_PIXELS role=canonical reset.power_up=0
+	means the overlay buffer, block-major
+field lut u8 count=FB_LUT_BYTES role=canonical reset.power_up=0
+	means observation-only: the colour tables LUT-GO loaded, red 0-255,
+	means green 256-511, blue 512-767, then the overlay colours' reds
+	means 768-770, greens 771-773 and blues 774-776
+field display_start u16 role=canonical reset.power_up=0
+	means observation-only: LOAD-START-POINTER, the scratch address of the
+	means scan-line table shown
+
+owner io_state restore
+	means The machine's I/O system: the board's position.
+reset power_up
+field backplane u4 ctype=uint8_t role=parameter max=8
+	means the board's backplane, 1 to 8, or 0 without a board
+field board_id u2 ctype=uint8_t role=parameter
+	means the board's I/O board number, 1 to 3, or 0 without a board

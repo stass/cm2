@@ -1,0 +1,29 @@
+cm2-array-test 1
+# Word 73 (0x0049) has E = 0x38 and P = 0x09. Stored in parity mode it
+# reads clean in parity mode; in ECC mode its syndrome 0x31 is data bit
+# 0's column, so the chip receives 72 and records a corrected error
+# (code 3). 205 (0x00CD), the first word whose check bits agree in both
+# modes, reads clean in either.
+machine processors 32 memory-bits 64 chip beta
+cite BETA pp. 21-22; ARC61 tape 2 cm-optional defs/beta/f6101/ecc.lisp; design-array 6.6
+init plane c chip=0 value=0x0049
+store addr=0 flagw=zero we-cntl=hi-lo pmode=1
+expect memory chip=0 row=0 data=0x0049 check=0x09
+loada addr=0 pmode=1
+nop
+expect plane a chip=0 value=0x0049
+expect chip chip=0 error-code=0
+loada addr=0
+nop
+expect plane a chip=0 value=0x0048
+expect chip chip=0 error-code=0x08 syndrome=0x31
+init plane c chip=0 value=0x00cd
+init chip chip=0 error-code=0 syndrome=0
+store addr=1 flagw=zero we-cntl=hi-lo pmode=1
+expect memory chip=0 row=1 data=0x00cd check=0x0d
+loada addr=1
+nop
+expect plane a chip=0 value=0x00cd
+expect chip chip=0 error-code=0
+store addr=2 flagw=zero we-cntl=hi-lo
+expect memory chip=0 row=2 data=0x00cd check=0x0d

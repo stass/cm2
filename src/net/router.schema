@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The router's state (design-router.md 5.3, decision D27): one owner per
+# chip, which nests the latches LOADA and STORE load (router_deferred,
+# read only through router_view()) and everything else (router_live).
+# Widths are the Boxer's, the larger kind; each field that holds a bit
+# per row, combining row, injector row or match box has a check hook
+# that refuses the bits beyond the kind's counts, read from the context.
+# The hooks are in src/net/router.c.
+output src/net/router_state_types_gen.h src/net/router_state_gen.h src/net/router_state_gen.c
+include cm2/array.h
+include cm2/config.h
+uses net/router_context.h
+context router_context_t
+
+owner router_live
+	means One chip's router but for the latches LOADA and STORE load: the
+	means fields its RUG registers show, the heart's cells, and the
+	means latches of the backward entry, the address checker, the
+	means combiner and the two parity units.
+reset power_up
+field empty_p u7 role=canonical check reset.power_up=0
+	means RUG 0: per row, 1 when the row holds no message
+field eject_p u6 role=canonical check reset.power_up=0
+	means RUG 0: per combining row, 1 when the row may deliver
+field match_box u15 role=canonical check reset.power_up=0
+	means RUG 2: per pair of combining rows, 1 while their bits agree
+field dimension u14 count=12 role=canonical check reset.power_up=0
+	means RUG 3-14: per row r, NOT valve in bit 2r, NOT merge in bit 2r+1
+field cell_address u4 count=6 role=canonical check reset.power_up=0
+	means RUG 15-16: per combining row, the processor it delivers to
+field fwd_msgp u7 role=canonical check reset.power_up=0
+	means RUG 20: per row, a forward message is present
+field bwd_msgp u7 role=canonical check reset.power_up=0
+	means RUG 20: per row, a backward message is present
+field fop u2 role=canonical reset.power_up=0
+	means RUG 23: the combining function: 0 max, 1 add, 2 OR, 3 overwrite
+field backward bool role=canonical reset.power_up=0
+	means RUG 23: the direction is backward
+field inject_p u6 role=canonical check reset.power_up=0
+	means RUG 23: per injector row, injection is enabled
+field desperate u7 role=canonical check reset.power_up=0
+	means RUG 23: per row, desperation routing is enabled
+field bad_wire u12 role=canonical reset.power_up=0
+	means RUG 24: per dimension, the wire is unusable
+field parity_out u7 role=canonical check reset.power_up=0
+	means RUG 25: per row, the output-end parity unit's first latch
+field parity_in u7 role=canonical check reset.power_up=0
+	means RUG 25: per row, the input-end parity unit's first latch
+field deliver_p u6 role=canonical check reset.power_up=0
+	means RUG 28: per combining row, the row is delivering
+field rbp u8 role=canonical reset.power_up=0
+	means the buffer latch: bit r row r, bit 7 the parity filler
+field cell_s u7 count=12 role=canonical check reset.power_up=0
+	means per column, the rows' S latches
+field cell_h u7 count=12 role=canonical check reset.power_up=0
+	means per column, the rows' H latches
+field last_cycle u6 role=canonical reset.power_up=0
+	means the cycle field of the last ROUTE, from which the modes come
+field exit u7 count=2 role=canonical check reset.power_up=0
+	means the exit bits of the last two ROUTEs, the latest first
+field bwd_entry u7 role=canonical check reset.power_up=0
+	means the backward entry latch E
+field checking u6 role=canonical check reset.power_up=0
+	means per combining row, the address checker's zero detector
+field matched bool role=canonical reset.power_up=0
+	means a match since the last latch-message-present
+field max_dropped u6 role=canonical check reset.power_up=0
+	means per combining row, dropped out of its class's max
+field add_carry u3 count=6 role=canonical check reset.power_up=0
+	means per class root, the serial sum's carry
+field output u7 role=canonical check reset.power_up=0
+	means bits 6:0 of the router output the last ROUTE wrote
+field eject_stage u6 count=3 role=canonical check reset.power_up=0
+	means per combining row, the ejector's three stages after the router
+	means output, the latest first; the route bus reads the last, which
+	means deliver-p gated
+
+owner router_deferred
+	means The latches LOADA and STORE load, as the router's last action
+	means left them; router_view() is their one reader.
+reset power_up
+field rbi u8 role=canonical reset.power_up=0
+	means the heart's input latch: bit r row r, bit 7 the parity filler
+field heart_out u7 role=canonical check reset.power_up=0
+	means RUG 28: per row, the exit bits a LOADA latched
+field parity_out_2 u7 role=canonical check reset.power_up=0
+	means per row, the output-end parity unit's second latch
+field parity_in_2 u7 role=canonical check reset.power_up=0
+	means per row, the input-end parity unit's second latch
+field parity_cmd u4 role=canonical reset.power_up=0
+	means the parity command, the CUBE field of the last STORE
+
+owner router_chip
+	means One chip's router node.
+reset power_up
+field live owner:router_live role=canonical reset.power_up=nested
+	means every field but the deferred latches
+field deferred owner:router_deferred role=canonical reset.power_up=nested
+	means the latches LOADA and STORE load
+
+owner router_state hooks=live restore
+	means Every router of the machine.
+reset power_up
+field kind u2 ctype=cm2_chip_kind_t role=parameter max=2
+	means the machine's chip kind
+field chips u13 ctype=uint32_t role=parameter max=4096
+	means the machine's chip count
+field chip owner:router_chip count=CM2_ARRAY_PHYSICAL_CHIPS live role=canonical reset.power_up=nested
+	means each chip's router, by array index

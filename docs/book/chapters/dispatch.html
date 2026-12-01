@@ -1,0 +1,480 @@
+<p class="lede">In normal running, the front end does one thing to the
+sequencer&rsquo;s program: it writes 32-bit words into its input queue.
+Stopping, starting and loading the sequencer go another way, which
+Chapters 18 to 20 describe. This chapter answers how such a word becomes a
+running microcode routine. It follows one command from the moment the
+front end writes it, through a small waiting loop and a table of jumps, to
+the routine that carries it out and back again. Every command that
+arrives through the queue takes the same path.</p>
+
+<h2 id="commands-as-calls">Commands as calls</h2>
+
+<p>Everything the front end asks of the machine travels through the
+sequencer&rsquo;s input <a data-term="fifo">FIFO</a> as 32-bit words, and
+every answer comes back through its output FIFO <ref>OS88 p. 4; IMP p. 6</ref>.
+The library on the front end that drives the machine is built on two
+primitives: write one 32-bit word to the FIFO, and read one 32-bit word
+from it <ref>ARC611 include/impctl.h</ref>.</p>
+
+<p>Each command is a call to one microcode routine. Its first word says
+which routine; the words after it carry the routine&rsquo;s arguments, in
+a form that depends on the routine <ref>IMP p. 5</ref>. Thinking Machines
+called such a command a
+<dfn data-term="macroinstruction" data-gloss="A command from the front end to the sequencer: a call to one microcode routine, written into the input FIFO as a first word naming the routine and further words carrying its arguments.">macroinstruction</dfn>
+<ref>IMP pp. 5, 7</ref>: an instruction one level above the
+<a data-term="microinstruction">microinstructions</a> that carry it out.
+A 1988 paper on the operating system describes the sequencer as the part
+that takes macroinstructions and issues nanoinstructions to the processors
+<ref>OS88 p. 3</ref>. A Paris operation that works on the machine
+reaches the sequencer as one or more macroinstructions, while some Paris
+calls only keep records on the front end and send none
+(<a data-chapter="paris"></a>) <ref>ARC611 lib.sun4/libparis2-6104.a</ref>.
+The housekeeping commands that set the machine up and read its state
+are macroinstructions too <ref>IMP p. 7; ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>The sequencer therefore needs one mechanism, and only one: take the
+first word of a command, find the routine it names, and run it. The rest
+of this chapter is that mechanism.</p>
+
+<h2 id="first-word">The first word</h2>
+
+<p>The first word of a macroinstruction is split into two parts
+<ref>ARC611 etc.sun4/coldboot-paris</ref>:</p>
+
+<ul>
+<li>its top 12 bits, bits 31 to 20, hold a number that names the routine.
+This number is the
+<dfn data-term="dispatch-code" data-gloss="The 12-bit number in bits 31 to 20 of a macroinstruction's first word that selects the microcode routine to run. It is also the control-store address of a jump that leads to the routine.">dispatch code</dfn>;</li>
+<li>its low 20 bits, bits 19 to 0, hold the first argument, or 0 if the
+routine takes none.</li>
+</ul>
+
+<p>Why 20 bits? A <a data-term="bit-address">bit address</a> in the
+processors&rsquo; memory is 20 bits long <ref>CMIS p. 7</ref>, so the
+first argument is often the address of a field in every processor. Twelve
+bits could name 4,096 routines. In the microcode of the 1992 system
+software, 1,069 routines have a dispatch code, and the codes run from 51
+to 1,155 <ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.</p>
+
+<p>Any further arguments follow as whole words. Thinking Machines&rsquo;
+tools generated, for every routine, a small function on the front end that
+writes exactly the words that routine expects, and those functions show
+four shapes <ref>ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/make-lisp-macrocode-function.lisp</ref>
+(<a data-fig="fifo-word"></a>):</p>
+
+<ul>
+<li>one 20-bit argument in bits 19 to 0;</li>
+<li>a 20-bit argument there with a 12-bit one, typically a length, in bits
+31 to 20;</li>
+<li>two 16-bit arguments, the first in bits 15 to 0;</li>
+<li>a plain 32-bit value, such as a constant.</li>
+</ul>
+
+<figure data-fig="fifo-word" data-svg="fifo-word.svg"
+ data-alt="A 32-bit word drawn as a bar. Bits 31 to 20, on the left, are the dispatch code, which selects the routine and goes into the dispatch register; bits 19 to 0 are the first argument, often a bit address, which goes into register 1 of the sequencer. Below, four bars show the shapes of later words: a 20-bit argument in the low bits with the high bits unused; a 12-bit argument such as a length in the high bits with a 20-bit argument in the low bits; two 16-bit arguments; and one 32-bit value.">
+<figcaption>The first word of a macroinstruction, and the four shapes of
+the words that may follow it. The dispatch code names the routine; every
+other part is an argument.</figcaption>
+</figure>
+
+<p>Commands vary in length. The loader program that starts the machine
+sends a command that reads back the saved global bit as one word, then
+reads the answer from the output FIFO. It sends a command that issues one
+LOADI as two words: the first with that routine&rsquo;s code and a memory
+address, the second packing two 16-bit arguments
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. A routine that needs a long
+list of arguments simply reads more words.</p>
+
+<p>Which code selects which routine is recorded in a text file that
+shipped with the microcode, its symbol file, which lists every routine by
+name with its dispatch code and its addresses
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>. This book does not list
+the pairs; the symbol file is the reference, and the reference manual
+says how to read it (<a data-microcode="7"></a>).</p>
+
+<h2 id="dispatch-cycle">Waiting for a word</h2>
+
+<p>When the sequencer has nothing to do, it runs a short loop that waits
+for the next word and calls the routine it names. Thinking Machines called
+this loop the
+<dfn data-term="dispatch-cycle" data-gloss="The microcode loop the sequencer runs between commands: it waits for a word in the input FIFO, copies the word's dispatch code into the dispatch register, and calls the routine that code selects.">dispatch cycle</dfn>
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+Here the word cycle means the round of waiting, calling and returning,
+not a clock cycle. The symbol file places a routine whose name means
+&ldquo;dispatch on bits 31 to 20&rdquo; at the very first addresses of the
+<a data-term="control-store">control store</a>, 0 to 19
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>. After a reset the
+sequencer starts at address 0
+(<span class="certainty inference">a strong inference from the
+board&rsquo;s drawings</span>, which <a data-chapter="cold-boot"></a>
+explains).</p>
+
+<p>In the microcode image those first twenty addresses do three things
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>:</p>
+
+<ul>
+<li>addresses 0 to 12 set up a few registers. Address 3 is never run: it
+holds the microcode&rsquo;s version number as a constant;</li>
+<li>address 13 jumps to one of addresses 14 to 19;</li>
+<li>each of 14 to 19 jumps to one variant of the dispatch cycle.</li>
+</ul>
+
+<p>The six variants are routines of their own, listed in the symbol file
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>. They share most of their
+code. On entry, every variant pops the sequencer chip&rsquo;s stack and
+sets the page mode to normal; then it runs the wait, call and return
+steps described below. The table gives what each variant adds to that
+common part, as its code in the microcode&rsquo;s source shows
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>:</p>
+
+<table>
+<caption>The six variants of the dispatch cycle</caption>
+<thead>
+<tr><th class="num">Reached from</th><th>What the variant adds</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">14</td><td>on entry, it clears the register that marks the idle timer as running, which also holds the high half of the 64-bit idle total that 19 keeps</td></tr>
+<tr><td class="num">15</td><td>as 14, and each pass of the wait loop that finds no word calls a routine that blinks the front-panel lights</td></tr>
+<tr><td class="num">16</td><td>nothing; it leaves the idle-timer register as it is. Its name in the symbol file calls it the diagnostic cycle</td></tr>
+<tr><td class="num">17</td><td>as 14, and after each routine returns it calls the register check described below</td></tr>
+<tr><td class="num">18</td><td>as 15 and 17 together, with a different blinking routine, and a check of register 0 alone before the full check</td></tr>
+<tr><td class="num">19</td><td>on entry, it marks the idle timer as running by setting bit 9 of that register; while it waits, it reads the <a data-term="performance-monitor">performance monitor</a> before and after the wait and adds the difference to a 64-bit total of idle time</td></tr>
+</tbody>
+</table>
+
+<p>Every variant, on each pass of its wait loop, forces the clock
+synchronization that <a data-chapter="timing"></a> describes. The register
+check of 17 and 18 copies each register in turn to register 0, shifts it
+out of the sequencer onto the global path and back, and stops the
+sequencer with an error if the value that returns is different; the
+source places it among routines that check that several sequencers
+working together stay in step
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+In the image as shipped, address 13 jumps to 16, so the sequencer runs the
+diagnostic variant; the loader can stop the sequencer, rewrite address
+13 to pick another and start the sequencer again. Near the end of its
+start-up work it picks 15, the variant that blinks the lights while it
+waits
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC611 etc.sun4/coldboot-paris</ref>
+(<a data-chapter="cold-boot"></a>); that is the display of an idle
+machine that <a data-chapter="big-idea"></a> mentioned
+(<a data-manual="11.4"></a>).</p>
+
+<p>Each variant works the same way. Here is the diagnostic one, step by
+step <ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.</p>
+
+<ol>
+<li><strong>Wait.</strong> A loop of two microinstructions runs until a
+word arrives. One checks whether the front end has asked the sequencer to
+stop work so that the machine can be handed to another user, and if so
+calls a routine that handles the request. The other copies bits 31 to 20
+of the word at the head of the input FIFO into the
+<a data-term="dispatch-register">dispatch register</a>, and jumps back
+to the first while the FIFO is empty.</li>
+<li><strong>Call.</strong> Two microinstructions later comes a call that
+takes its target address from the dispatch register. The same
+microinstruction removes the word from the FIFO, and keeps its low 20
+bits, the first argument, in register 1 of the sequencer&rsquo;s
+<a data-term="alu">ALU</a>.</li>
+<li><strong>Return.</strong> When the routine finishes, it returns to the
+dispatch cycle, which goes back to waiting.</li>
+</ol>
+
+<p>Step 1 relies on a detail of the board. Reading the word at the head of
+the input FIFO onto the <a data-term="d-bus">D-bus</a> does not remove it;
+only a separate signal in the microword does that
+<ref>rev-4-uwdefs, ENC FLD A; SEQSCH sheet 1</ref>. One of the
+D-bus&rsquo;s sources is the head word&rsquo;s bits 31 to 20 alone, moved
+down to bits 11 to 0 <ref>rev-4-uwdefs, DBUS SRC SEL</ref>, which is
+exactly a dispatch code. So the wait loop reloads the dispatch register
+on every pass, whether or not a word has arrived, and when one does, the
+register already holds its code and the call can follow at once.</p>
+
+<p>Step 2 uses the dispatch register the way <a data-chapter="sequencer-board"></a>
+describes: a microinstruction selects it, instead of the microword&rsquo;s
+<a data-term="literal-field">literal field</a>, as the source of the
+branch address <ref>rev-4-uwdefs, BR BUS SRC SEL; SEQSCH sheet 21</ref>.
+The low 20 bits are kept by an AND with a register that the setup code
+fills with twenty 1s (hexadecimal FFFFF), which clears the code from the
+top 12 bits <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.
+The setup code that runs after a start fills it, and no dispatch cycle
+does. A routine that
+clears every register of the ALU, RESET-2901-REGISTERS, clears this one
+too and refills only two others, so every first argument then reaches
+its routine as 0 until the register is filled again. Most routines pass
+some of their later words through the same mask, and those arrive as 0
+too; a word a routine reads without the mask arrives whole. The loader meets
+this while it sets the machine up, and for it the register is filled
+again only at the next start: the few routines that set the register
+directly are not among those it issues (<a data-chapter="cold-boot"></a>)
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp; ARC611 microcode-cm2/paris-ucode.cs</ref>;
+the microcode companion has the detail (<a data-microcode="4.4"></a>).</p>
+
+<p>The dispatch cycle also keeps the front end informed. Every variant,
+while it waits, sets a small register that the front end can read to 1,
+the value the front end&rsquo;s driver names &ldquo;idle&rdquo;, and sets
+it to 0 once a word arrives <ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp; ARC611 sys/cm.c</ref>.
+<a data-chapter="febi"></a> shows where the front end reads it.</p>
+
+<h2 id="dispatch-table">The dispatch table</h2>
+
+<p>The call in step 2 goes to the address held in the dispatch register,
+and that register holds the dispatch code. So the code is itself a
+control-store address. At addresses 50 to 1,299 the control store holds
+the
+<dfn data-term="dispatch-table" data-gloss="The block of 1,250 control-store addresses, 50 to 1,299, that holds one word for each dispatch code in that range: the word for a code whose routine is in the arrangement of the microcode loaded jumps to that routine's first address.">dispatch table</dfn>:
+1,250 microwords, one for each code from 50 to 1,299
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/lc-constant.lisp</ref>.
+The codes in use run from 51 to 1,155. The microcode comes in two
+arrangements, which a later paragraph describes, and the word for a
+code whose routine is in the arrangement loaded is a jump to the first
+address of that routine
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC611 microcode-cm2/paris-ucode.mis</ref>.
+Thinking Machines&rsquo; manual for programs inside the sequencer
+mentions the same table <ref>IMP pp. 7, 16</ref>.</p>
+
+<p>A command therefore reaches its routine in two jumps: the call through
+the dispatch register to the table entry, then the entry&rsquo;s jump to
+the routine. Only the first saves a return address. When the routine
+ends with a return, it goes straight back to the dispatch cycle, as if the
+dispatch cycle had called it directly
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>
+(<a data-fig="dispatch-path"></a>).</p>
+
+<figure data-fig="dispatch-path" data-svg="dispatch-path.svg"
+ data-alt="On the left, a map of the control store, not to scale: addresses 0 to 19 hold setup and a jump to the dispatch cycle; the words between those addresses and the dispatch table are unused; 50 to 1,299 hold the dispatch table, a jump for each code in use, 51 to 1,155, whose routine is loaded, and error stops in its other entries; the routines start right after the table, the dispatch cycles among them; 0xFFF0 to 0xFFFF hold the fixed addresses of Chapter 18, where the sequencer goes on an error or a request from the front end. On the right, five steps: the front end writes a first word holding code C and the made-up address 0x01234; the dispatch cycle copies bits 31 to 20 into the dispatch register while it waits, then calls address C, removes the word and puts 0x01234 in register 1; the table entry at C jumps to R, the routine's first address; the routine reads its other words, broadcasts nanoinstructions, may write answers and returns; the return goes back to the wait. Dashed lines link the table entry and the routine to their places on the map.">
+<figcaption>How a first word becomes a running routine. The code C is the
+address of a table entry, the entry jumps to the routine at R, and the
+routine returns to the dispatch cycle.</figcaption>
+</figure>
+
+<p>The table gives every routine one fixed code, whatever address the
+routine happens to occupy. There is one arrangement of the microcode for
+each kind of floating-point chip, and the same routine can sit at
+different addresses in each. The symbol file gives each routine one code
+and two sets of addresses, and each arrangement has its own table that
+points at its own addresses
+<ref>ARC611 microcode-cm2/paris-ucode.mis; ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/link-paris.lisp</ref>;
+<a data-chapter="cold-boot"></a> describes the two arrangements.</p>
+
+<p>Not every slot in the table leads to a routine. Where an arrangement
+lacks the routine for a code, its entry makes the sequencer stop and
+signal an error instead, by a mechanism called a
+<a data-term="trap" data-forward>trap</a> that
+<a data-chapter="traps"></a> explains. So do the other slots of the
+table: the 36 between 51 and 1,155 that no routine claims, address 50,
+and addresses 1,156 to 1,299
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. The front end&rsquo;s error
+handler reports such a stop inside the table as a call to an undefined
+function <ref>ARC61 tape 2, cm-optional hardware/error/f6101/software-error.lisp</ref>.</p>
+
+<p class="inference">Nothing on the way checks the code itself. A code
+below the table would call into the setup words at the bottom of the
+control store or the unused words above them, and a code above 1,299
+into the middle of some routine. The
+sources show no check, and the dispatch cycle passes the 12 bits straight
+to the call; the reference manual draws the same conclusion
+(<a data-microcode="7"></a>).</p>
+
+<h2 id="entry-points">Entry points</h2>
+
+<p>The table&rsquo;s jump enters a routine at its first address. A
+routine may have other places where it can be entered, each for a
+different kind of caller. An address at which a routine may be started is
+an
+<dfn data-term="entry-point" data-gloss="An address at which a microcode routine may be started. A routine called from the front end has one that first takes its arguments from the input FIFO, and may have another that skips that step.">entry point</dfn>.</p>
+
+<p>Routines written in Thinking Machines&rsquo; older style have two
+<ref>IMP p. 16</ref>:</p>
+
+<ul>
+<li>the <strong>front-end entry point</strong>, which the dispatch table
+reaches. The first microinstructions there take the routine&rsquo;s
+arguments out of the input FIFO and put them in registers;</li>
+<li>an <strong>&ldquo;after FIFO pops&rdquo; entry point</strong>, just
+past that step, for microcode that has already put the arguments in
+registers and calls the routine directly.</li>
+</ul>
+
+<p>Newer routines have only entry points meant for other microcode, and
+cannot be called from the front end through the dispatch table at all
+<ref>IMP p. 16</ref>. They are used by short programs stored inside the
+sequencer, which <a data-chapter="imps-cmis"></a> describes. The symbol file
+records, for each routine, its dispatch code (0 if it has none), its first
+and last address, and its other entry points, separately for each of the
+two arrangements <ref>ARC611 microcode-cm2/paris-ucode.mis; ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/write-microcode.lisp</ref>. Of its
+5,751 entries, 1,069 have a dispatch code
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.</p>
+
+<p>A generated file beside the microcode defines a named constant for
+each of the 4,392 routines that the symbol file marks as callable from
+those short programs and that the arrangement built for WTL3164 chips
+holds (<a data-chapter="cold-boot"></a> describes the two
+arrangements). Each constant holds the control-store address of the
+routine&rsquo;s entry for such programs in that arrangement
+<ref>ARC611 microcode-cm2/paris-64-ucode.s; ARC611
+microcode-cm2/paris-ucode.mis</ref>. The run-time library of
+<span data-forward>CM Fortran</span>, Thinking Machines&rsquo; Fortran
+for the machine, which <a data-chapter="languages"></a> describes, is
+linked with it and refers to the
+constants from tables in its data; the Paris library uses none of them
+<ref>ARC611 lib.sun4/libcmrts-1.1-CM2-6104.a; ARC611
+lib.sun4/libparis2-6104.a</ref>.</p>
+
+<h2 id="one-command">Following one command</h2>
+
+<p>Now everything can be put together. We follow a loader command that
+issues one <a data-term="loadi">LOADI</a> nanoinstruction carrying 16
+bits of data from the front end. The shape of the command and the steps of the routine
+come from the loader and the microcode&rsquo;s source; the memory address
+0x01234 is made up (the &ldquo;0x&rdquo; marks a
+<a data-term="hexadecimal">hexadecimal</a> number), and
+C and R stand for the routine&rsquo;s dispatch code and first address,
+which the symbol file gives.
+<span class="synthetic">Synthetic example</span></p>
+
+<p>The front end writes two words <ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-entrypoints.lisp</ref>:</p>
+
+<ul>
+<li>the first holds C in bits 31 to 20 and the address 0x01234 in bits 19
+to 0;</li>
+<li>the second holds a chip select in bits 15 to 0, saying which
+processor chips take part (the <a data-term="chip-select">chip select</a>
+of <a data-chapter="memory"></a>), and the 16 data
+bits in bits 31 to 16.</li>
+</ul>
+
+<p>The sequencer then does this
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-entrypoints.lisp, execute-nano-instr.lisp</ref>:</p>
+
+<table>
+<caption>One command from the input FIFO to the processors</caption>
+<thead>
+<tr><th>Where</th><th>What happens</th></tr>
+</thead>
+<tbody>
+<tr><td>dispatch cycle, wait loop</td><td>the first word is at the head of
+the FIFO; the dispatch register now holds C, and the loop stops because
+the FIFO is no longer empty</td></tr>
+<tr><td>dispatch cycle, call</td><td>call address C; remove the first
+word; register 1 holds 0x01234</td></tr>
+<tr><td>address C, the table entry</td><td>jump to R</td></tr>
+<tr><td>R, first microinstruction</td><td>wait until the second word is
+in the FIFO</td></tr>
+<tr><td>R, second microinstruction</td><td>copy the second word, at the
+head of the FIFO, into the chip-select register, without removing
+it</td></tr>
+<tr><td>R, third and last microinstruction</td><td>remove the second
+word, swap its two halves so the data bits come low, and combine them into
+the nanoinstruction; load <a data-term="maddr">MADDR</a> with 0x01234;
+issue the LOADI; return to the dispatch cycle</td></tr>
+<tr><td>dispatch cycle</td><td>back to waiting for the next word</td></tr>
+</tbody>
+</table>
+
+<p>Two tricks appear here. The second word is read
+twice, once without removing it, because reading the head of the FIFO
+leaves it there. And the data reach the nanoinstruction by the run-time
+combining of a microword constant with a value on the
+<a data-term="y-bus">Y-bus</a> that <a data-chapter="microword"></a>
+describes, so one routine can issue a LOADI with any data the front end
+sends. The last microinstruction does four jobs at once: it removes the
+word, loads the address, issues the LOADI and returns. The LOADI runs on
+the processors in the cycle after the one that issues it
+<ref>SEQSCH sheets 20, 27, 31</ref> (<a data-chapter="sequencer-board"></a>), and
+<span class="certainty inference">by a strong inference from how the
+board holds both on their way out, the address reaches the processors in
+that same cycle</span> (<a data-microcode="2.5"></a>).</p>
+
+<h2 id="order-and-answers">Order, answers and errors</h2>
+
+<p>Because commands wait in a queue, they are carried out in the order
+they were written, one at a time: the dispatch cycle calls a routine,
+the routine runs to its end and returns, and only then is the next word
+looked at <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. The front end does
+not wait for each command to finish. A program may send many commands
+before it reads anything back <ref>OS88 p. 9</ref>.</p>
+
+<p>The queue has a limit. The input FIFO&rsquo;s chips hold 512 words
+<ref>SEQSCH sheet 1</ref>, and with the word waiting at its head the whole
+queue takes 513
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref>
+(research survey &sect;31).
+The front end must not write into a full one. Its library keeps a
+count of free places and refills the count from a status register on the
+interface board when it runs out: an empty FIFO counts as 510 free words,
+one that is only flagged ready as 250
+<ref>ARC611 lib.sun4/libparis2-6104.a; ARC611 etc.sun4/coldboot-paris</ref>. The ready signal means that at
+least half of the FIFO is free, room for 256 words
+<ref>ARC61 tape 1, cm-required hardware/vmefebi/f6100/vmefebi-code.lisp; SEQSCH sheet 1</ref>.</p>
+
+<p>The library&rsquo;s counts stay a little below what the signals
+promise: 250 against 256 free words, and 510 against the 512 words the
+chips of an empty FIFO hold.
+<span class="certainty unknown">Whether the status bit that says
+&ldquo;empty&rdquo; also counts the word waiting at the head is not
+known.</span> <span class="certainty inference">The margin is very likely a
+safety allowance; no source explains it.</span> It matters because a
+FIFO chip ignores a word written while it is full <ref>IDT7201 p. 4</ref>,
+and the sequencer board neither refuses the write nor records it
+<ref>SEQSCH sheets 1, 2, 7, 42</ref>:
+<span class="certainty inference">the word is very likely just lost</span>
+(<a data-manual="12.1"></a>).</p>
+
+<p>Answers come back the same way in reverse. A routine that returns a
+value, such as the saved global bit, writes it into the output FIFO, and
+the front end reads it from there <ref>OS88 p. 4; ARC611 etc.sun4/coldboot-paris</ref>.
+The front end can also read too soon, before the routine has written
+its answer. The sequencer board answers such a read as it answers any
+other, with nothing from the empty FIFO chips on the data lines
+<ref>SEQSCH sheets 7, 8; IDT7201 p. 4</ref>. What is known of how the
+front end copes with that comes in <a data-chapter="febi"></a>
+(<a data-manual="12.1"></a>).</p>
+
+<p>Errors are the awkward case. Because a program checks for them
+usually only when it reads a result, an error can sit unnoticed for some
+time after the command that caused it <ref>OS88 p. 9</ref>. Microcode
+can make the front end print an error message with a number
+<ref>IMP p. 17</ref>, and it reports a serious fault by raising an error
+signal that the front end sees on its interface board
+<ref>ARC611 sys/cmreg.h</ref>. <a data-chapter="traps"></a> follows those
+signals.</p>
+
+<section class="in-short">
+<ul>
+<li>Every command from the front end is a macroinstruction: a call to one
+microcode routine, written into the input FIFO as 32-bit words.</li>
+<li>The first word holds a 12-bit dispatch code in bits 31 to 20 and a
+20-bit first argument, often a bit address, in bits 19 to 0. Later words
+carry more arguments in a few fixed shapes.</li>
+<li>Between commands the sequencer runs the dispatch cycle. It copies
+the code of the word at the head of the FIFO into the dispatch register
+on every pass, so when a word arrives it can call at once.</li>
+<li>The code is a control-store address. Addresses 50 to 1,299 hold the
+dispatch table, one word per code; the word for a code whose routine
+is in the arrangement loaded jumps to the routine&rsquo;s first address,
+and any other entry stops the sequencer with an error.</li>
+<li>Routines return to the dispatch cycle, so commands run one at a time
+in the order they were written. Answers return through the output
+FIFO.</li>
+<li>Which code selects which routine is recorded in the microcode&rsquo;s
+symbol file.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The format of the first word and the shapes of commands come from the
+host loader of the 1992 system software, read without running it, and
+from the front-end functions that Thinking Machines&rsquo; tools generated
+for each routine, on the 1991 software tapes. The dispatch cycle, the
+dispatch table and the routine&rsquo;s steps come from the decoded
+microcode image and the Lisp source of the microcode on the same tapes;
+the decoding is recorded in this project&rsquo;s research survey. The
+symbol file gives the codes and addresses. Entry points are described in
+the manual for programs inside the sequencer, and the order of commands
+and errors in the 1988 paper on the operating system by Kahle, Nesheim
+and Isman. The microcode companion covers the same ground in
+<a data-microcode="4.3"></a> to <a data-microcode="4.6"></a> and
+<a data-microcode="7"></a>, and the reference manual in
+<a data-manual="12"></a>.</p>
+</section>

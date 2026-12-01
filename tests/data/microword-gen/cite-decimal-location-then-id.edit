@@ -1,0 +1,9 @@
+# A decimal location followed by another reference: the 29 is a location
+# in S-UWDEFS, and the S-NONE after it is still read as a source ID.
+# expect: cite of undeclared source S-NONE
+# research: cite of undeclared source S-NONE
+@@ old
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7
+@@ new
+zero 52 when=LIT-VERT:1,4 cite=S-UWDEFS:0xad7,29,S-NONE
+@@ end

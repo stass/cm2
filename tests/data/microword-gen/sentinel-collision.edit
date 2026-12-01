@@ -1,0 +1,8 @@
+# A field named COUNT makes MICROWORD_FIELD_COUNT, the identifiers'
+# sentinel.
+# expect: the generated name MICROWORD_FIELD_COUNT is not unique
+@@ old
+field WCS-SP-9 127 1
+@@ new
+field COUNT 127 1
+@@ end

@@ -1,0 +1,9 @@
+# DP-A widened by one bit covers bit 17 a second time, with DP-B. Two
+# fields present in every word that share a bit without nesting are
+# refused by the nesting check, before the tiling is looked at.
+# expect: field DP-B overlaps field DP-A without nesting
+@@ old
+field DP-A 11 6
+@@ new
+field DP-A 11 7
+@@ end

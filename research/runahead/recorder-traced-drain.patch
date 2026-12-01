@@ -1,0 +1,45 @@
+Scratch variant of the array's recorder for the drain probe
+(drainprobe.c beside it), outside the build and make check:
+cm2_array_record_inference() drains the queue first only with a trace
+sink attached. It leaves out the check of the queued bundles marked
+may_stop, which executes nothing and so changes no count. It applies
+to src/array/array.c at cm2 commit 5c2323a; from the tree's root,
+without changing the tree:
+
+	patch -p1 -o /tmp/array.c < research/runahead/recorder-traced-drain.patch
+
+--- a/src/array/array.c
++++ b/src/array/array.c
+@@ -1527,11 +1527,12 @@
+ 
+ /*
+  * Record an inference for work outside the array's steps, at the next
+- * cycle to issue, after every bundle issued before it has executed, as in
+- * lockstep. No caller queues a bundle that can stop ahead of it, so a
+- * stop met while draining is an internal error. On a stopped array
+- * nothing is queued, and the entry joins the record without resuming the
+- * array.
++ * cycle to issue. Only with a trace sink attached does it first execute
++ * every bundle issued before it; otherwise those bundles stay queued and
++ * record at their own, earlier cycles when they execute. No caller
++ * queues a bundle that can stop ahead of it, so a stop met while
++ * draining is an internal error. On a stopped array nothing is queued,
++ * and the entry joins the record without resuming the array.
+  */
+ cm2_status_t
+ cm2_array_record_inference(cm2_array_t *array, cm2_inference_t inference,
+@@ -1546,9 +1547,11 @@
+ 		return (CM2_ERR_INVALID);
+ 
+ 	run_before = array->run;
+-	status = drain(array, array->next_issue, error);
+-	if (status != CM2_OK)
+-		return (status);
++	if (array->traced) {
++		status = drain(array, array->next_issue, error);
++		if (status != CM2_OK)
++			return (status);
++	}
+ 	if (run_before == CM2_ARRAY_RUNNING &&
+ 	    array->run == CM2_ARRAY_STOPPED) {
+ 		fail_array(array, CM2_ERR_INTERNAL, "recording inference %s: "

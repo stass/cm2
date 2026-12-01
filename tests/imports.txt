@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The import table of libcm2, which tests/check-imports.rb holds every
+# object of the library to: no result reads host time or the lights, a
+# host operation reaches the sequencer only through the FEBI, and the
+# panel spawns, waits for, reads and reaches nothing beyond its own
+# channel (the checker's comment gives the rules).
+#
+# Each section is one directory of the build, or one object, and lists
+# what its objects may import from the C library ("import") and which
+# restricted symbols they may reference ("use"). A name not here fails
+# the check: a new import is added only by a reviewed edit of this file,
+# with its reason. Host time is the import this table exists to watch:
+# a clock read, a sleep or a wait with a timeout appears only where its
+# comment says why no result can depend on it, and every waiting entry
+# states the timeout it uses.
+#
+# Names are the C library's, as the checker reduces host spellings: a
+# fortified call (__memcpy_chk) is listed as the call (memcpy), the
+# errno accessor (__error, __errno_location) as errno, the standard
+# streams (__stderrp) as stderr. The toolchain's and the sanitizers'
+# runtime is allowed everywhere by the checker. The lists were taken
+# from the default, AddressSanitizer, UndefinedBehaviorSanitizer and
+# unoptimized (-O0) builds on the primary host (macOS, Apple clang and
+# LLVM clang); a Linux build may need a name its C library spells
+# otherwise.
+#
+# "make check-imports" checks the default build's objects, and every
+# check-run checks its own variant's; each names every import no line
+# allows.
+
+# The host clock and sleep (src/platform/time.c). Only pacing and frame
+# timing use them.
+restricted cm2_host_monotonic_ns cm2_host_sleep_ns
+
+# The reads of observation-only state, and the trace sink, which
+# receives every canonical element, the observation-only ones included.
+restricted cm2_array_read_lights cm2_array_read_observation
+restricted cm2_array_trace_attach
+
+# The framebuffer's renderer and its readers, the one reader of the
+# board's display state (src/io/fb_picture.o): only the inspection
+# functions reach them, so no step function's result can depend on it.
+restricted fb_render io_picture_generation io_picture_render
+
+# The sequencer's host operation, which acts on one whole group of
+# sequencers: it is prepared and committed only through the port
+# adapter, src/seq/seq_febi.o, whose operation table only the machine
+# references, to hand it to the FEBI. The commit performs the operation
+# through the host batch, seq_host_batch(), which takes its cores as an
+# explicit mask; only the commit, in src/seq/seq_hostops.o, calls it.
+# So every host operation that changes a core in libcm2 reaches it
+# through the FEBI and its route, and no other path names a core. Tests
+# and their rigs, which this table does not check, drive the batch
+# directly.
+restricted cm2_seq_prepare cm2_seq_commit seq_febi_ops
+restricted seq_host_batch
+
+# The vendored FreeBSD SHA-256, which libcm2 holds. Its context wipe is
+# a call to memset in a build without optimization.
+[freebsd-sha2]
+import memcpy memset
+
+[src/array]
+# Memory, strings and formatting of diagnostics and test programs.
+import bcmp bzero calloc free malloc realloc
+import memchr memcmp memcpy memmove memset
+import snprintf vsnprintf strcmp strlen strnlen tolower
+# The text trace and the test-program runner write to a stream; the
+# runner reads programs from memory streams.
+import fclose fmemopen fprintf fputc fputs ftello fwrite
+
+# The test-program runner: it attaches the trace renderer and reads
+# observation-only elements for expect lines.
+[src/array/testrun.o]
+use cm2_array_trace_attach cm2_array_read_observation
+
+[src/core]
+# Memory, strings and the error functions' formatting.
+import bcmp bzero calloc free malloc memcmp memcpy memmove memset
+import snprintf vsnprintf strcmp strerror_r strlen strnlen
+# cm2_fatal(): one line on standard error, then abort().
+import abort fputc fputs fwrite stderr vfprintf
+
+# The inspection functions, the observers' one way into the machine.
+[src/core/inspect.o]
+use cm2_array_read_lights io_picture_generation io_picture_render
+
+# The machine hands the sequencer's port adapter to the FEBI it builds.
+[src/core/machine.o]
+use seq_febi_ops
+
+[src/febi]
+import bcmp bzero calloc free malloc memcpy memmove memset
+import snprintf vsnprintf
+
+[src/felink]
+# The felink session and the control channel on their sockets.
+import close errno fcntl read shutdown
+# The session's one wait, on felink and the control channel, and the
+# control channel's wait for room: poll(2) with timeout -1 (none) or 0
+# (a check that does not wait). No host time enters a result.
+import poll
+import bcmp bzero memchr memcmp memcpy memmove memset
+import snprintf vsnprintf strcmp strerror strlcpy strlen
+# The control channel's fixed words ("none") into a word buffer, a call
+# in a build without optimization.
+import strcpy
+# Diagnostics to the stream the caller names.
+import fflush fputc vfprintf
+
+[src/fpu]
+import bcmp bzero memcpy memset snprintf vsnprintf
+
+[src/frontend]
+# Recordings: written and read through their descriptors.
+import close errno read write
+import bcmp bzero calloc free memcpy memmove memset
+import snprintf strerror strnlen vsnprintf
+
+[src/load]
+# Input files, read once through a descriptor.
+import close errno fstat open read
+import bzero calloc free malloc memchr memcmp memcpy memset qsort
+import snprintf vsnprintf strcmp strlen strnlen
+
+[src/net]
+import bzero calloc free malloc memcpy memmove memset
+
+[src/panel]
+# The channel: its options at panel_open(), whether its peer has already
+# gone, its end shut down for reading, and its close. The checks of the
+# descriptor and its writes go through the platform layer.
+import close errno getpeername getsockopt setsockopt shutdown
+# The final flush's wait for room: poll(2) with a timeout of at most the
+# flush's bound, 1 s, after the route has ended; it changes only when
+# the flush gives up.
+import poll
+import bzero calloc free memcpy memmove memset strerror strlen strnlen
+# The one warning when the viewer is lost.
+import warnx
+use cm2_host_monotonic_ns cm2_host_sleep_ns
+
+[src/platform]
+# The host clock and sleep the restricted functions implement: frame
+# timing and pacing read them, which change only when a reply is sent.
+import clock_gettime nanosleep
+# Sockets, descriptors and the address space.
+import close errno fcntl fstat getsockopt send setsockopt socketpair
+import mmap mprotect munmap sysconf
+# Threads.
+import pthread_cond_broadcast pthread_cond_destroy pthread_cond_init
+import pthread_cond_signal pthread_cond_wait pthread_create pthread_join
+import pthread_mutex_destroy pthread_mutex_init pthread_mutex_lock
+import pthread_mutex_unlock
+# The host's random bytes and its CPU and OS names.
+import arc4random_buf getentropy sysctlbyname
+import bzero memset snprintf
+
+[src/seq]
+import bcmp bzero calloc free malloc memcpy memmove memset
+import snprintf vsnprintf strcmp strlen
+# seq_stop_raise() copies the raised stop's message beside it.
+import strlcpy
+# The lowest core of a mask, a call in a build without optimization.
+import ffs
+
+# The port adapter the FEBI is given binds the host operation's prepare
+# and commit to the machine's sequencer.
+[src/seq/seq_febi.o]
+use cm2_seq_prepare cm2_seq_commit
+
+# The host operation's commit performs it through the host batch.
+[src/seq/seq_hostops.o]
+use seq_host_batch
+
+[src/snap]
+# The machine snapshot's container, written and read through the
+# caller's descriptor.
+import errno read write
+import bcmp free malloc memmove strerror
+
+[src/io]
+# The I/O part: its object and, with a board, the board's storage.
+import calloc free
+# The generated restore's copy of the board, and the owners' resets.
+import bzero malloc memcpy
+# The power-up test's and the board compare's byte compares.
+import bcmp
+
+[src/sprint]
+import bzero calloc free memchr memcpy memmove memset strnlen

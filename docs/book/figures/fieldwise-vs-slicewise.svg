@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 370" width="780" height="370" font-family="Helvetica, Arial, sans-serif">
+  <title>Two statements through Paris and in slicewise code</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5568"/>
+    </marker>
+  </defs>
+
+  <!-- statement headings over the columns -->
+  <text x="160" y="22" font-size="14" fill="#1f2933" font-weight="bold">A = B + C</text>
+  <line x1="160" y1="30" x2="458" y2="30" stroke="#4a5568" stroke-width="1"/>
+  <text x="464" y="22" font-size="14" fill="#1f2933" font-weight="bold">B = B &#215; D</text>
+  <line x1="464" y1="30" x2="762" y2="30" stroke="#4a5568" stroke-width="1"/>
+
+  <!-- row 1: through Paris -->
+  <text x="10" y="70" font-size="14" fill="#1f2933" font-weight="bold">Through Paris</text>
+  <text x="10" y="88" font-size="12" fill="#4a5260">fieldwise data,</text>
+  <text x="10" y="103" font-size="12" fill="#4a5260">8 steps</text>
+
+  <g font-size="13" fill="#1f2933" text-anchor="middle">
+    <rect x="160" y="55" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="195" y="85">load B</text>
+    <rect x="236" y="55" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="271" y="85">load C</text>
+    <rect x="312" y="55" width="70" height="50" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+    <text x="347" y="85">add</text>
+    <rect x="388" y="55" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="423" y="85">store A</text>
+    <rect x="464" y="55" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="3" stroke-dasharray="6 3"/>
+    <text x="499" y="80">load B</text>
+    <text x="499" y="96" font-size="11" fill="#4a5260">again</text>
+    <rect x="540" y="55" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="575" y="85">load D</text>
+    <rect x="616" y="55" width="70" height="50" rx="4" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+    <text x="651" y="85">multiply</text>
+    <rect x="692" y="55" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="727" y="85">store B</text>
+  </g>
+  <text x="160" y="128" font-size="12" fill="#4a5260">Each Paris call starts and ends in memory. Every value passes through a transposer,</text>
+  <text x="160" y="144" font-size="12" fill="#4a5260">32 at a time, and nothing stays in the floating-point unit from one call to the next.</text>
+
+  <!-- row 2: slicewise -->
+  <text x="10" y="215" font-size="14" fill="#1f2933" font-weight="bold">Slicewise</text>
+  <text x="10" y="233" font-size="12" fill="#4a5260">CM Fortran&#8217;s newer</text>
+  <text x="10" y="248" font-size="12" fill="#4a5260">compiler, 5 steps</text>
+
+  <!-- register arc: B kept from step 1 to step 4 -->
+  <path d="M 195 198 C 195 170, 423 170, 423 198" fill="none" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="309" y="172" font-size="12" fill="#4a5260" text-anchor="middle">B stays in a register</text>
+
+  <g font-size="13" fill="#1f2933" text-anchor="middle">
+    <rect x="160" y="200" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="195" y="230">load B</text>
+
+    <rect x="236" y="200" width="70" height="25" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <rect x="236" y="225" width="70" height="25" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+    <text x="271" y="217">load C</text>
+    <text x="271" y="242">add</text>
+
+    <rect x="312" y="200" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="347" y="230">store A</text>
+
+    <rect x="388" y="200" width="70" height="25" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <rect x="388" y="225" width="70" height="25" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+    <text x="423" y="217">load D</text>
+    <text x="423" y="242">multiply</text>
+
+    <rect x="464" y="200" width="70" height="50" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+    <text x="499" y="230">store B</text>
+  </g>
+  <text x="160" y="273" font-size="12" fill="#4a5260">Values go straight between memory and the floating-point unit&#8217;s registers, four at a time.</text>
+  <text x="160" y="289" font-size="12" fill="#4a5260">A load can overlap an operation on the value it brings in.</text>
+
+  <!-- legend -->
+  <rect x="160" y="320" width="22" height="16" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.5"/>
+  <text x="190" y="333" font-size="12" fill="#1f2933">a transfer between memory and the floating-point unit</text>
+  <rect x="520" y="320" width="22" height="16" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="550" y="333" font-size="12" fill="#1f2933">arithmetic in the floating-point unit</text>
+</svg>

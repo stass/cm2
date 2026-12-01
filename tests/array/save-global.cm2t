@@ -1,0 +1,15 @@
+cm2-array-test 1
+# SAVE-GLOBAL is issued in the second word after the STORE that drives
+# the global line: a sample there sees the line, and one in the word
+# after the STORE does not yet.
+machine processors 32 memory-bits 64 chip beta
+cite ARC61 tape 2 cm-optional paris/hardware/common/f6101/execute-nano-instr.lisp; design-array 6.10
+init chip chip=0 global-enable=1
+loadb cond=zero inv=1
+loada aluc=0xff
+store flagw=zero
+expect sense global=0
+nop
+expect sense global=1
+nop
+expect sense global=0

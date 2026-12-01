@@ -1,0 +1,541 @@
+<p class="lede">The sequencer&rsquo;s program does not live in the machine
+when it is switched on. This chapter answers how it gets there, and what
+else happens between switching the machine on and running a user&rsquo;s
+first program: the file the microcode ships in, its two arrangements, the
+loading of all 65,536 microwords through the window of
+<a data-chapter="febi"></a>, the
+start of the sequencer, and the long list of steps that make the machine
+ready.</p>
+
+<h2 id="writable">A control store that can be rewritten</h2>
+
+<p>The sequencer&rsquo;s <a data-term="control-store">control store</a> is
+built from eight static memory modules of 65,536 words of 16 bits each,
+which together hold 65,536 microwords of 128 bits
+<ref>SEQSCH sheets 23-25; rev-4-uwdefs</ref>. It is not a fixed memory
+programmed at the factory. The front end writes it, and Thinking
+Machines called it a
+<dfn data-term="wcs" data-gloss="Writable control store: a control store that the front end loads with microcode, instead of one fixed at the factory. The CM-2 sequencer's holds 65,536 microwords of 128 bits.">writable control store</dfn>
+<ref>TS87 p. 30</ref>. Static memory of this kind keeps what is written
+in it only while it has power, so,
+<span class="certainty inference">by an inference from the kind of
+memory, the microcode must be loaded again whenever the machine has been
+off</span>.</p>
+
+<p>Being writable has uses beyond starting up. The microcode changed with
+each release of the system software: version 6.1 reports &ldquo;microcode
+version 6104&rdquo; when a program attaches <ref>UG61 p. 37</ref>, and the
+1992 software ships separate microcode for the CM-2 and the CM-200
+<ref>ARC611 microcode-cm2/, microcode-cm200/</ref>. A user may ask for an
+older version when attaching, typically to run a program built with it
+without rebuilding it <ref>UG61 pp. 44, 72</ref>, and the driver refuses
+to map the board&rsquo;s registers into a program if the microcode is
+older than version 6100 <ref>ARC611 sys/cm.c</ref>.</p>
+
+<h2 id="image-file">The image file</h2>
+
+<p>The microcode ships as a file named <code>paris-ucode.cs</code>, 1,788,796
+bytes long for the CM-2 <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.
+It has three parts, each preceded by a count
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>:</p>
+
+<ol>
+<li>a table of 65,536 entries, one for each control-store address, each
+giving the number of a microword in the third part, or a special value
+for an address that is not used;</li>
+<li>a second table of the same kind;</li>
+<li>a pool of 79,031 microwords of 128 bits, stored as 632,248 pieces of
+16 bits.</li>
+</ol>
+
+<p>The way the pool divides into microwords is confirmed by the
+microword&rsquo;s own check: every microword carries a bit that makes its
+count of 1s odd (<a data-chapter="microword"></a>), and grouped as
+128-bit words, every one of the 79,031 has an odd count
+<ref>ARC611 microcode-cm2/paris-ucode.cs; rev-4-uwdefs</ref>. This
+project&rsquo;s research survey records the check, and that no other
+grouping comes close.</p>
+
+<p>Two tables mean two arrangements of the same pool. The loader program
+names the parts the primary and the alternate &ldquo;instruction from
+location&rdquo; maps and the &ldquo;compiled instruction bits&rdquo;
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The arrangement given by the
+first table is the
+<dfn data-term="primary-layout" data-gloss="The arrangement of the microcode image built for the WTL3132 floating-point chip, which places 60,812 microwords at their control-store addresses; the start-up program ends with it when its check of the floating-point chips reports anything but WTL3164s, with one exception for a CM-2 that started with the other arrangement.">primary layout</dfn>,
+and the one given by the second is the
+<dfn data-term="alternate-layout" data-gloss="The arrangement of the microcode image built for machines with WTL3164 floating-point chips; it places 63,342 microwords, most of them shared with the primary layout.">alternate layout</dfn>.
+The loader checks which floating-point chips the machine has, and ends
+up with the alternate layout when the check reports
+<a data-term="wtl3164">WTL3164</a> chips and with the primary layout for
+any other answer, with one exception explained below: a CM-2 that
+started with the alternate layout keeps it when the check reports
+neither kind of chip (the answers called &ldquo;none&rdquo; and
+&ldquo;mixed&rdquo;, described below)
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The tool
+that wrote the file built the primary layout for the
+<a data-term="wtl3132">WTL3132</a> and the alternate one for the WTL3164,
+linking the primary first, building a dispatch table for each, and
+writing one pool with the two maps
+<ref>ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/link-paris.lisp, cs.lisp, write-microcode.lisp</ref>.
+The counts in the table below were made on the image
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<table>
+<caption>The two layouts</caption>
+<thead>
+<tr><th></th><th>Primary layout</th><th>Alternate layout</th></tr>
+</thead>
+<tbody>
+<tr><td>built for</td><td>the WTL3132</td><td>the WTL3164</td></tr>
+<tr><td>in use after start-up when the chip check reports</td><td>WTL3132s; &ldquo;none&rdquo; or &ldquo;mixed&rdquo;, unless a CM-2 started with the alternate layout</td><td>WTL3164s; &ldquo;none&rdquo; or &ldquo;mixed&rdquo;, on a CM-2 that started with this layout</td></tr>
+<tr><td>addresses in use</td><td class="num">60,812</td><td class="num">63,342</td></tr>
+<tr><td>words of the pool used</td><td>0 to 60,811</td><td>45,123 of those, and 60,812 to 79,030</td></tr>
+</tbody>
+</table>
+
+<p>The two layouts hold the same words everywhere except in two ranges of addresses
+(<a data-fig="two-layouts"></a>) <ref>ARC611 microcode-cm2/paris-ucode.cs, microcode-cm2/paris-ucode.mis</ref>:</p>
+
+<ul>
+<li><strong>50 to 1,299</strong>, the dispatch table of
+<a data-chapter="dispatch"></a> and the words around it. Each layout&rsquo;s
+table points at that layout&rsquo;s own routine addresses, and leads to a
+trap where the layout lacks a routine.</li>
+<li><strong>A range in the upper part of the store</strong>, where the
+symbol file places only routines for floating-point arithmetic and the
+transposers. Routines that
+need a WTL3164 exist only in the alternate layout, routines written for
+the WTL3132 only in the primary one, and routines that both need mostly
+sit at the same addresses in both.</li>
+</ul>
+
+<figure data-fig="two-layouts" data-svg="two-layouts.svg"
+ data-alt="Top: the image file as three boxes, a primary map and an alternate map, each giving for every one of 65,536 addresses a number in the pool or none, and a pool of 79,031 microwords of 128 bits. Middle, to scale: the primary layout uses pool words 0 to 60,811; the alternate layout uses 45,123 of those words and also words 60,812 to 79,030. Bottom, not to scale: two bars for the control-store addresses 0 to 65,535 of the two layouts, hatched where they hold different words: a thin band at 50 to 1,299, the dispatch table, which points at each layout's own addresses, and a wider band in the upper part of the store, floating-point and transposer routines.">
+<figcaption>One pool of microwords and two maps make two layouts of the
+control store. They differ only in the dispatch table and in a block of
+floating-point and transposer routines.</figcaption>
+</figure>
+
+<p>The symbol file gives every routine two sets of addresses, one for each
+layout, with zeros where the routine is absent
+<ref>ARC611 microcode-cm2/paris-ucode.mis; ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/write-microcode.lisp</ref>.
+Both layouts use the same microword format, since one tool wrote both
+from one pool without changing the words
+<ref>ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/cs.lisp, write-microcode.lisp</ref>.</p>
+
+<h2 id="loading">Loading through the window</h2>
+
+<p>The program that loads the microcode is <code>coldboot-paris</code>, which
+runs on the front end. What follows comes from reading the program
+without running it <ref>ARC611 etc.sun4/coldboot-paris</ref>, and from a
+run of the original program inside an emulator: a program that imitates
+a Sun workstation so faithfully that the workstation&rsquo;s own operating
+system and the CM-2 software run on it, with a stand-in for the interface
+board that records every register access. This project&rsquo;s research
+survey records that run, and it agrees with the reading.</p>
+
+<p>The loader uses the control-store window of
+<a data-chapter="febi"></a>, the address register UCCSA and the data
+register UCCSD <ref>ARC611 sys/cmreg.h, etc.sun4/coldboot-paris</ref>:</p>
+
+<ol>
+<li><strong>Choose the image and the layout</strong> from the
+system&rsquo;s configuration file, which has one entry for each machine
+at the site <ref>ARC61 tape 1, cm-required configuration/sample-configuration.lisp</ref>.
+If the machine&rsquo;s entry marks it as a CM-200, the loader reads the
+image from the directory of CM-200 microcode, otherwise from the CM-2
+one; if the entry gives the attached sequencers WTL3164 chips, it takes
+the alternate layout, otherwise the primary
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The chips themselves are
+checked only later (<a href="cold-boot.html#cold-boot-steps">below</a>).</li>
+<li><strong>Stop the sequencer</strong> (the next section shows how).</li>
+<li><strong>Write every address.</strong> For each address from 0 to
+65,535 in turn, write the address to UCCSA, then the four 32-bit words of
+its microword to UCCSD, in their order in the file. An address the layout
+does not use gets four words of zeros. After each microword, check the
+interface board for an HBUS error, and stop at the first one.</li>
+<li><strong>Check.</strong> Read every address back: write it to UCCSA,
+then read UCCSD four times, and compare.</li>
+</ol>
+
+<p>The emulated run shows the same order, with a read of the board&rsquo;s
+control/status register and HBUS status after each microword. Writing the
+whole store took about 460,000 register accesses, and checking it as many
+again.</p>
+
+<p class="inference">An unused address holds 128 zeros, a count of 1s that
+is even, so it fails the microword&rsquo;s parity check. If a stray jump
+ever reached one, the sequencer would see a microword parity error and,
+with traps switched on and the error mask clear, trap to vector 0
+(<a data-chapter="traps"></a>) instead of running nonsense. The reference
+manual draws the same conclusion (<a data-microcode="6"></a>); no source
+says it was designed so.</p>
+
+<h2 id="starting">Stopping and starting the sequencer</h2>
+
+<p>The sequencer is stopped and started through
+<a data-term="ucsr0">UCSR0</a> <ref>ARC611 etc.sun4/coldboot-paris, sys/cm.c</ref>.
+Its low bits are run, reset, reset the recorded errors, and diagnostic
+mode, and bits 6 to 8 are the three error masks
+(<a data-chapter="febi"></a>). Written in hexadecimal:</p>
+
+<ul>
+<li><strong>To stop</strong>, the loader writes 1CE (reset, reset the
+errors, diagnostic mode and all three masks), then the same with run,
+1CF, then 1CE again: a short pulse of run while reset is held. It leaves
+1C8, diagnostic mode and the masks, while it loads.</li>
+<li><strong>To start</strong>, it gives the same pulse and then writes
+1C1: run, with the masks it wants.</li>
+</ul>
+
+<p>Once while stopping the sequencer and once before starting it, the
+emulated run also writes the sequencer&rsquo;s configuration register
+through the control-store window, register 2 of
+<a data-chapter="febi"></a>. The value written, hexadecimal 250, says:
+sequencer number 0, a machine size outside the standard list, 4,096
+processors for this sequencer, and a million bits of memory per processor
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The emulated machine had been
+described to the software, in its entry in the configuration file, as a
+single sequencer with 4,096 processors and 64 kilobits of memory per
+processor. The two size fields come from that entry: the processors per
+sequencer are the number configured for the last attached sequencer,
+and the machine size is that number times the number of attached
+sequencers, here 4,096, which is not among the sizes the field names,
+so it gets the code for any other size
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The memory field
+says a million bits all the same, because the loader stores a memory
+size of 1,024 kilobits before it first sets up the sequencer, whatever
+the configuration says <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>While the loader runs, the configured memory size never reaches
+register 2.
+The loader keeps the million-bit setting until it has measured the memory
+itself, in step 5 below: it writes three different values at three
+addresses, reads back the first address, and the value it finds tells it
+the memory size. The reset that follows the measurement is the first to
+put the measured size into register 2
+<ref>ARC611 etc.sun4/coldboot-paris</ref>
+(<a data-manual="16.4"></a>). The loader looks at the configured memory size
+only once, at the very end of a run that has gone through every step and
+finds no <a data-term="hbus">HBUS</a> time-out or error left over. There
+it compares three things it has measured with the configuration file:
+the memory size, the kind of floating-point chip and the number of
+processors. For each that differs it prints a warning, and changes
+nothing; a run that fails earlier never gets that far
+<ref>ARC611 etc.sun4/coldboot-paris</ref>
+(<a data-manual="16.6"></a>). What the configured memory size does
+decide comes at attaching (<a data-chapter="driver"></a>).</p>
+
+<p>Where does the sequencer start? The loader&rsquo;s routine for this is
+named for starting it from address 0 <ref>ARC611 etc.sun4/coldboot-paris</ref>,
+and address 0 begins the dispatch routine of <a data-chapter="dispatch"></a>
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>. The board&rsquo;s drawings
+show how. The register that holds the microword&rsquo;s instruction to
+the sequencer chip is of a kind that a reset clears, and the reset line
+is connected to it <ref>SEQSCH sheet 27</ref>. A cleared instruction is
+instruction 0, which in the <a data-term="am2910">Am2910</a> family means
+&ldquo;go to address 0 and empty the stack&rdquo; <ref>IDT410 p. 6</ref>.</p>
+
+<p class="inference">A reset followed by run starts the sequencer at
+address 0 with an empty stack. This is a strong inference rather than a
+fact because the instruction passes, on its way to the sequencer chip,
+through the PAL that can replace it during a trap
+(<a data-chapter="traps"></a>), and the drawings do not give that
+PAL&rsquo;s equations. With no trap pending it presumably passes the
+instruction unchanged (<a data-microcode="4.8"></a>).</p>
+
+<p>The loader can also rewrite the word at address 13, the jump that
+chooses the variant of the dispatch cycle. It stops the sequencer by
+clearing run, reads the word through the control-store window, replaces
+the second of the word&rsquo;s four 32-bit parts, which holds the
+jump&rsquo;s target, with an address from 14 to 18, and flips the
+word&rsquo;s parity bit when the new word needs it to keep its count of 1s
+odd. It writes the word back and starts the sequencer from address 0
+with the same pulse as any start <ref>ARC611 etc.sun4/coldboot-paris</ref>.
+The timer loop at 19 is not among its choices. The loader does this in
+the last of the steps listed below, and picks 15
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>After the start, the loader waits for the sequencer to show that it is
+listening. In the emulated run it reads the board&rsquo;s HBUS status
+several thousand times in a fraction of a second, then switches on the
+interrupt for &ldquo;input FIFO ready&rdquo; and waits up to 60 seconds.
+The stand-in board had no sequencer behind it, so nothing came, and the
+run stopped there with a time-out.</p>
+
+<p class="inference">The loader is waiting for that interrupt. The run
+shows the wait and the time-out, not what a working sequencer would have
+done to end the wait.</p>
+
+<h2 id="cold-boot-steps">The cold boot, step by step</h2>
+
+<p>Loading the microcode is one part of a larger job. A
+<dfn data-term="cold-boot" data-gloss="The full initialization of an attached sequencer and its processors: loading fresh microcode into the writable control store, setting up system tables, clearing all processor memory and initializing per-processor values.">cold boot</dfn>
+initializes the sequencer and its processors from scratch: it loads
+fresh microcode into the writable control store, sets up the system
+tables, clears all of the processors&rsquo; memory and initializes the
+values each processor keeps in memory
+<ref>UG61 p. 71; TS87 p. 30</ref>. It happens automatically the first
+time a user attaches to the machine, and on demand with the command
+<code>cmcoldboot</code>, which also accepts the shape of the virtual
+processors wanted and a microcode version <ref>UG61 pp. 71-72</ref>. A
+separate command, <code>cmpowerup</code>, sets the speed of the
+machine&rsquo;s clock from its configuration file
+<ref>RN611 p. 12</ref>.</p>
+
+<p>The loader&rsquo;s cold boot runs roughly in this order
+<ref>ARC611 etc.sun4/coldboot-paris</ref>
+(<a data-fig="cold-boot-steps"></a>):</p>
+
+<ol>
+<li>Set up the interface board, check the configuration, and find the
+attached sequencers through the <a data-term="nexus">Nexus</a>.</li>
+<li>Read the microcode image, stop the sequencers, load the control store
+and check it, as above.</li>
+<li>Start the sequencers. Then, through macroinstructions, set the
+<a data-term="flipper">flippers</a>, clear the ALU&rsquo;s registers,
+tell the microcode, by the names of the arguments, the number of
+hypercube dimensions and the first
+chip, clear the <a data-term="scratch-ram">scratch RAM</a>, set the
+bounds of the memory addresses the microcode may use, and set the page
+mode, the I/O select, the trap enable and the source of the global
+output.</li>
+<li>Clear the bus parity of the matrix boards, set up the
+processor chips&rsquo; <a data-term="rug">RUG</a> registers, clear all of
+the processors&rsquo; memory, and run the processors&rsquo; start-up
+code.</li>
+<li>Size the machine, by finding the lowest and highest processor chip
+and measuring each processor&rsquo;s memory, set the bounds again, clear
+the memory again, and set the machine-wide values and the scheme for
+<a data-term="virtual-processor">virtual processors</a>.</li>
+<li>Set up the <a data-term="sprint-chip">SPRINT</a> chips, find their
+revision and the kind of floating-point chip, test the sequencer, and
+load the microcode again when the rule described below calls for it.</li>
+<li>Set the constants kept in scratch RAM, the SPRINT error mode, the
+processor chips, the context, the record of bad wires, the router, and
+each processor&rsquo;s own address.</li>
+<li>Size the scratch RAM, reset the part of it used for programs stored
+in the sequencer (<a data-chapter="imps-cmis"></a>), clear the
+boards&rsquo; bus parity again, set the default dispatch cycle, check
+whether any board reports that it is too hot (the processor boards,
+the attached sequencers, the Nexus and some of the boards beside them
+report warnings of their own), and check the processors&rsquo; memory.</li>
+</ol>
+
+<figure data-fig="cold-boot-steps" data-svg="cold-boot-steps.svg"
+ data-alt="Eight boxes from top to bottom: 1, find the machine; 2, load the microcode, writing all 65,536 addresses and reading them back; 3, start the sequencer, from address 0 by a strong inference, and set up its registers by commands; 4, clear the processors; 5, size the machine and its memory; 6, set up the floating-point chips, which also includes a test of the sequencer; 7, prepare the processors; 8, final checks. Steps 1 to 3 and 8 are coloured as work on the sequencer, steps 4 to 7 as work on the processors and the chips beside them. A dashed arrow from step 6 back to step 2 says that the microcode is loaded again: when the sequencer test disagrees with the directory the microcode came from, always on a CM-200, and on a CM-2 if the floating-point chips found are the kind the other layout serves. A bracket marks steps 1, 2 and the start of step 3 as seen under emulation; the rest is read from the program only.">
+<figcaption>The steps of a cold boot, as the loader performs them. Only
+the first two and the start of the sequencer have been seen running; the
+rest is read from the program.</figcaption>
+</figure>
+
+<p>Step 4 clears the boards&rsquo; bus parity by writing to register 2
+of the small block of registers on each matrix board, which bit 12 of
+the chip-select register reaches (<a data-chapter="memory"></a>). The
+first clear writes to all 128 board numbers, whether a board is there or
+not. The loader clears the parity a second time in step 8, and never
+skips either clear <ref>ARC611 etc.sun4/coldboot-paris</ref>. The second
+clear covers only the attached boards, and all of them only when the
+machine&rsquo;s processors start at chip 0, because the loader passes the
+number of boards where its loop expects the number of the board after
+the last <ref>ARC611 etc.sun4/coldboot-paris</ref>.
+<span class="certainty inference">This is a slip in the loader: the
+cold boot of the Lisp software, described next, clears every attached
+board at that point</span>
+(<a data-manual="16.4"></a>). The cold boot of the
+1991 Lisp software clears it four times: in a reset of the error state
+right after loading the microcode, while setting up the sequencers, in a
+second such reset, and at its end. Only the last of these is skipped on
+a simulator or with the microcode used for diagnostics, and its comment
+calls that step clearing the matrix boards&rsquo; error lights
+<ref>ARC61 tape 2, cm-optional boot/beta/f6101/boot.lisp, boot/beta/f6101/init.lisp, hardware/error/f6101/find-cm-error.lisp, paris/hardware/common/f6101/common-ucode-interface.lisp</ref>.</p>
+
+<p>Most of steps 3 and 4 run without first arguments. Early in step 3
+the loader clears every register of the sequencer&rsquo;s ALU, and with
+them the mask through which the dispatch cycle passes each first
+argument (<a data-chapter="dispatch"></a>). The loader starts the
+sequencer again only at the end of step 4, so until then every routine
+finds 0 as its first argument where the loader passed an address or a
+count. The writes meant
+for several memory addresses all land at address 0, and the request
+that turns traps on reaches the sequencer as one that turns them off
+<ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+Cold boot sends no other request to turn traps on.
+<span class="certainty unknown">Whether the resets of the later restarts
+turn them on again is not known, since the drawings do not give the
+equations of the trap logic; if they do not, traps stay off for the rest
+of the cold boot.</span> The manual lists every argument this changes
+(<a data-manual="16.4"></a>).</p>
+
+<p>The kind of floating-point chip is checked only in step 6, with the
+microcode already running, by the two tests of
+<a data-chapter="weitek#finding-the-fpu"></a>. The check has four
+answers: WTL3132s; WTL3164s; &ldquo;none&rdquo;, when both tests pass;
+and &ldquo;mixed&rdquo;, when both fail
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.
+<span class="certainty unknown">Which answer a machine without
+floating-point chips gets is not known</span>
+(<a data-chapter="open-questions#q16-no-fpu"></a>). Step 2 chose the
+layout from the configuration file, so the check can call for the other
+one <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>The loader makes one more check in step 6. It runs a short microcode
+test for a later change to the sequencer board that gave one microword
+bit a new use. Its warning message calls a machine that passes the test
+one with a CM-200 sequencer <ref>ARC611 etc.sun4/coldboot-paris</ref>;
+the microcode companion tells the story
+(<a data-microcode="3.12"></a>).</p>
+
+<p>Then the loader decides whether to load the whole control store a
+second time. It does when the sequencer test disagrees with the directory
+it loaded from, and on a CM-200 it always does. On a CM-2 whose test
+agreed, it does when the chip check finds the kind of chip the other
+layout serves. A second load uses the image from the CM-200 or the CM-2
+directory, as the test says, and the layout the chip check calls for: the
+alternate for WTL3164s, the primary for any other answer. So a cold boot
+ends with the layout the chip check calls for in every case but one: a
+CM-2 that started with the alternate layout, from the directory the
+sequencer test agreed with, keeps it when the check reports
+&ldquo;none&rdquo; or &ldquo;mixed&rdquo; <ref>ARC611 etc.sun4/coldboot-paris</ref>
+(<a data-manual="16.4"></a>).</p>
+
+<p class="inference">The second load that every CM-200 gets looks like
+a slip in the loader. On a CM-2 it loads again only when the layout does
+not suit the chips found; its conditions for a CM-200 leave the chips
+out, and were presumably meant the same way
+(<a data-manual="16.4"></a>).</p>
+
+<p>Step 7 fills the scratch RAM: it writes a fixed value into each of
+its first 955 locations, then replaces 13 of them with values that
+belong to this machine <ref>ARC611 etc.sun4/coldboot-paris</ref>. Among
+them they give the microcode the lowest processor chip and the number of chips,
+the number of processors, the memory per processor, the length of a
+processor&rsquo;s address in the hypercube, and two numbers that the
+program&rsquo;s own names call the lengths of the x and y coordinates of
+a two-dimensional <a data-term="news-grid">NEWS grid</a>. For those two
+the loader shares out between x and y the bits it takes to number
+every processor, taking both from two small tables. A machine of 8,192
+processors, numbered with 13 bits, gets 6 bits for x and 7 for y, so 64
+positions along x and 128 along y; the full 65,536 get 7 and 9, so 128
+by 512 <ref>ARC611 etc.sun4/coldboot-paris</ref>
+(<a data-manual="16.4"></a>).</p>
+
+<p>Steps 3 to 8 are done with macroinstructions sent through the input
+FIFO, the same path a user&rsquo;s program takes
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The loading, the stopping and
+the starting, and a few reads of the sequencer&rsquo;s and the
+Nexus&rsquo;s status, go instead through the register block of the
+interface board.</p>
+
+<h2 id="cold-boot-gang">Several sequencers at once</h2>
+
+<p>On a machine of several sequencers, cold boot works on the whole
+<a data-term="partition">partition</a> the user attached
+(<a data-chapter="driver"></a>). Most of its words go to all of the
+partition&rsquo;s sequencers at once, through the Nexus: it loads the
+control store once for all of them, and checks it by reading back one
+answer for each word <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>Some things differ from one sequencer to the next, and for those the
+loader reaches one sequencer at a time, as
+<a data-chapter="febi"></a> describes. Every restart first resets all of
+the sequencers together, which empties their FIFOs, and then writes
+register 2 to each sequencer by itself, with that sequencer&rsquo;s own
+number and with the size of the partition. To measure the scratch RAM,
+the loader tells every sequencer to start counting, then asks for the
+counts and reads them one sequencer at a time, with the direct bit, and
+keeps the smallest. The hot-board check reads each sequencer&rsquo;s
+status register the same way. Each sequencer also finds the first chip
+of its own section and keeps it in its own scratch RAM, sending nothing
+back <ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional paris/hardware/random/f6102/shuffle-and-transpose-uc.lisp</ref>
+(<a data-manual="16.4"></a>).</p>
+
+<p class="inference">When the loader asks for the scratch-RAM counts,
+every sequencer answers each time, while the front end reads one answer.
+A read must therefore take a word from every sequencer of the partition:
+otherwise each would keep the answers nobody read, and the next read,
+of a SPRINT register, would return a count instead
+<ref>ARC611 etc.sun4/coldboot-paris</ref> (<a data-manual="16.4"></a>).</p>
+
+<p class="inference">Sizing the machine depends on what such a read
+hands back. The loader finds the processor chips, measures the memory
+and checks the boards by reading, without the direct bit, chips and
+boards that only one section holds. If the Nexus hands back the word
+of the sequencer whose section holds the chip, as the label of
+<a data-chapter="febi"></a> suggests, a partition of four 16K sequencers
+measures as 65,536 processors, and so it would under any rule that hands
+back the value that sequencer read, such as one that keeps only the bits
+set in every sequencer&rsquo;s word, since the others read all ones. If
+the lowest-numbered sequencer always answered, it would measure as
+16,384, and cold boot would end with only a warning that the measured
+number of processors differs from the configured one
+<ref>ARC611 etc.sun4/coldboot-paris; SEQSCH sheets 3, 34, 42</ref>
+(<a data-manual="3.3"></a>).</p>
+
+<h2 id="warm-boot">Warm boot</h2>
+
+<p>A cold boot is drastic: it clears every processor&rsquo;s memory. The
+milder form is the
+<dfn data-term="warm-boot" data-gloss="A lighter initialization that resets the sequencer but neither reloads the microcode nor clears processor memory, so memory can be examined after a program has crashed.">warm boot</dfn>,
+which resets only the sequencer and leaves the processors&rsquo; memory
+alone, so that after a program has crashed its data can still be
+examined <ref>TS87 p. 30</ref>. A warm boot happens every time a program
+runs; it does everything a cold boot does except clear the memory and
+reload the microcode <ref>UG61 p. 71</ref>.</p>
+
+<p>Neither kind of boot disturbs other users. A boot acts only on the
+sequencers a user has attached and on their processors, not on other
+parts of the machine or on processors nobody has attached
+<ref>TS87 p. 30</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>The control store is static memory that the front end writes: a
+writable control store of 65,536 microwords, loaded at every cold boot
+and whenever new microcode is wanted.</li>
+<li>The image file holds one pool of 79,031 microwords and two maps. A
+cold boot starts with the layout the configuration file calls for, and
+ends with the alternate layout when its check finds WTL3164s and with
+the primary layout otherwise, except that a CM-2 that started with the
+alternate keeps it when the check reports &ldquo;none&rdquo; or
+&ldquo;mixed&rdquo;. The two
+differ only in the dispatch table and a block of floating-point
+routines.</li>
+<li>The loader writes every one of the 65,536 addresses through UCCSA and
+UCCSD, four words each, then reads them all back to check.</li>
+<li>It stops and starts the sequencer through UCSR0; after a reset and
+run the sequencer starts, by a strong inference, at address 0, the start
+of the dispatch routine.</li>
+<li>A cold boot also clears the processors&rsquo; memory, sizes the
+machine and its memory, and sets up the floating-point chips. It then
+loads the microcode a second time when its sequencer test disagrees
+with the kind of microcode it loaded, always on a CM-200, and on a CM-2
+when the chips found are the kind the other layout serves.</li>
+<li>On several sequencers, cold boot loads the control store once for
+all of them and reaches one at a time only for what differs: register
+2, the scratch-RAM count and the status checks. By inference, its
+sizing of a joined machine counts on the Nexus taking each answer from
+the sequencer whose section holds the chip read.</li>
+<li>A warm boot, done for every program run, resets the sequencer but
+keeps the processors&rsquo; memory and the microcode.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The format of the image file and the two layouts come from the file
+itself and the symbol file of the 1992 system software, and from the
+source of the tools that wrote them on the 1991 software tapes. The
+loading, the start and the order of the cold boot come from the loader
+<code>coldboot-paris</code>, read without running it, and from a run of the
+same loader under emulation recorded in this project&rsquo;s research
+survey; what the loader takes from the configuration file comes from
+the same reading of its code. The start at address 0 rests on the
+sequencer board&rsquo;s drawings and the IDT49C410 data sheet. Cold and warm boot are described
+for users in the 1987 Technical Summary and the 1991 User&rsquo;s Guide.
+The microcode companion covers the same ground in
+<a data-microcode="4.8"></a>, <a data-microcode="5"></a> and
+<a data-microcode="6"></a>, and the reference manual in
+<a data-manual="10.3"></a>, <a data-manual="15"></a>,
+<a data-manual="16.4"></a> and, for the configuration file,
+<a data-manual="16.6"></a>.</p>
+</section>

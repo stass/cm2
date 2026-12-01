@@ -1,0 +1,12 @@
+# A code constant that is also a formed member's mask constant:
+# MICROWORD_FORM_FP_LD_STAT_MASK from field FORM-FP-LD-STAT's code MASK,
+# and from member fp_ld_stat. Both headers are included together.
+# expect: the generated name MICROWORD_FORM_FP_LD_STAT_MASK is not unique
+@@ old
+field WCS-SP-7 125 1
+  kind spare
+@@ new
+field FORM-FP-LD-STAT 125 1
+  kind enum
+  code 0 MASK  a code whose constant is a mask's name
+@@ end

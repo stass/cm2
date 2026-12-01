@@ -1,0 +1,554 @@
+<p class="lede">Every chapter of this book ends by naming its sources. This
+chapter is about the sources themselves. What survives of the CM-2&rsquo;s
+documents and software? How can scanned pages, compiled programs and a
+file of microcode be read without trusting them? And how was the layout of
+the sequencer&rsquo;s microword, which no surviving document draws, pieced
+together and then tested? The chapter ends with what the book never
+copies, and why.</p>
+
+<h2 id="two-kinds-of-evidence">Two kinds of evidence</h2>
+
+<p>The CM-2 is known from two kinds of material. The first is paper:
+manuals, papers, drawings and patents, most of them surviving as scans of
+printed pages. The second is software: the programs, libraries and
+microcode that Thinking Machines shipped to its customers, surviving as
+copies of magnetic tapes. The paper says what the machine was meant to
+do and how its makers explained it. The software shows what the machine
+was actually told to do, down to every step of the sequencer.</p>
+
+<p>Neither is complete. The paper rarely goes below the level a programmer
+needed, and the software was written for people who already knew the
+hardware. Most of what <a data-chapter="sequencer-board"></a> to
+<a data-chapter="cold-boot"></a> describe was found by reading the two
+against each other, and a third kind of evidence joined them: running the
+shipped software inside an emulator, a program that imitates another
+computer, and watching what it did.</p>
+
+<h2 id="documents">Documents and where they survive</h2>
+
+<p>The documents fall into a few groups.</p>
+
+<ul>
+<li><strong>Published by Thinking Machines for its users.</strong> The two
+Technical Summaries of April 1987 and November 1990
+<ref>TS87 p. 2; TS90 p. 2</ref>, the User&rsquo;s Guide of October 1991
+<ref>UG61 p. 1</ref>, the Paris Reference Manual <ref>PARIS60 p. 1</ref>,
+and the release notes for Paris 5.1 and for the 1992 system software
+<ref>PRN51 p. 1; RN611 p. 1</ref>.</li>
+<li><strong>Internal manuals.</strong> Two manuals by Bob Lordi, both at
+version 5.2 and dated September and October 1989, describe the programs
+that run inside the sequencer and the low-level instruction set they use
+<ref>IMP p. 1; CMIS p. 1</ref>. The second is marked as a draft and as
+proprietary information <ref>CMIS p. 2</ref>.</li>
+<li><strong>Engineering documents.</strong> The specification of the
+processor chip survives as a printout of a file of definitions and
+comments. The specification is dated July 1985 and the printout 19
+January 1987 <ref>BETA p. 2</ref>; a second printout of the same file
+revision is dated 23 February 1987 <ref>BETA-FEB p. 3</ref>. The
+sequencer board&rsquo;s schematics, 44 sheets of revision 4, carry dates
+from June to August 1987 <ref>SEQSCH sheets 1, 43</ref>. An earlier
+definition of the sequencer&rsquo;s microinstruction, printed in March
+1987, survives bound into a notebook from the checkout of the Beta chip
+<ref>DEF5 p. 1</ref>. A design note of July 1987 lists the
+floating-point instructions planned for the SPRINT chip
+<ref>FPALG p. 1</ref>, and a user&rsquo;s manual of the same month
+describes the SPRINT chip and the Weitek chip together
+<ref>VAS87 p. 1</ref>. A 1986 note by
+Guy Steele explains how sums and running totals are spread over the
+hypercube <ref>STEELE86 p. 1</ref>, and a preliminary specification of
+an earlier chip, with 32 processors, dates from 1983
+<ref>CHIP83 p. 45</ref>.</li>
+<li><strong>Papers.</strong> The report on the processors, which carries
+no date of its own but which the operating-system paper cites as of April
+1988 <ref>HA88 p. 1; OS88 p. 3</ref>, the paper on the operating system dated August 1988
+<ref>OS88 p. 1</ref>, an overview of the machine in a computing magazine
+of the same month <ref>TR88 p. 2</ref>, the draft paper on the router of April 1989
+<ref>RTR89 p. 1</ref>, and a compiler paper given at a conference in June
+1991 <ref>TGF p. 1</ref>.</li>
+<li><strong>Other makers&rsquo; data sheets</strong> for the chips the
+CM-2 bought rather than built: the sequencer&rsquo;s bit-slice chips
+<ref>IDT410 p. 1; IDT402 p. 1</ref> and the two floating-point chips,
+the WTL3132 <ref>WTL3132 p. 1</ref> and the WTL3164
+<ref>WTL3164 p. 1</ref>.</li>
+<li><strong>Patents</strong> that Thinking Machines filed, such as the one
+on the interface between the one-bit processors and the floating-point
+chips <ref>P547, front page</ref>.</li>
+<li><strong>Photographs</strong>: five of the front-end interface board
+<ref>VMEPH photo 1</ref>, and a set taken of a surviving machine, which
+show how its lights are laid out <ref>HUDSONPH 32907926133</ref>.</li>
+</ul>
+
+<p>All of these are copies found on public web sites, most of them in
+online archives of computer history and of patents. The reference manual&rsquo;s list of sources
+records where each one was found, and the book&rsquo;s own
+<a href="references.html">list of references</a> gives every key the
+notes use.</p>
+
+<p>Some documents were looked for and not found. No field-service
+guide turned up, nor any manual for the sequencer or the Nexus, any hardware document for the interface board, or
+a specification of the SPRINT chip, though the user&rsquo;s manual above
+survives. The logic equations of the
+programmable chips on the sequencer board are not on its drawings either.
+Nor is any public copy known of the guide for system administrators that
+went with the 1991 software, to which the installation guide sends the
+reader for the file that describes a site&rsquo;s machines, and the
+user&rsquo;s guide anyone who configures or manages a machine
+<ref>IG61 p. 15; UG61 p. 15</ref>; other documents
+give only a few of its page numbers (<a data-manual="16.6"></a>).
+This project&rsquo;s research survey records each search and where it
+looked; <a data-chapter="open-questions"></a> says what these gaps leave
+open.</p>
+
+<h2 id="ocr">Reading a scanned page</h2>
+
+<p>A scan is a photograph of a page. Some scans also carry the page&rsquo;s
+text, but many of the CM-2&rsquo;s documents are pictures only, and the
+words must be recovered from the pictures by
+<dfn data-term="ocr" data-gloss="Optical character recognition: a program that reads the picture of a printed page and turns it back into text. It makes mistakes, so a statement taken from it is checked against the page itself.">OCR</dfn>,
+optical character recognition: a program that looks at the picture of a
+page and writes out the text it sees.</p>
+
+<p>OCR makes mistakes, and its mistakes are quiet. Several OCR methods
+were compared on eight pages of the CMIS manual. One dropped the short
+last line of many paragraphs and now and then misread a
+letter, writing &ldquo;PPU&rdquo; for FPU, and another removed most of the
+spaces between words. Even the one chosen for the project&rsquo;s text lost some brackets and
+one row of a table. On drawings it is worse. A signal name drawn on two sheets of
+the sequencer schematics <ref>SEQSCH sheets 27, 28</ref> does not appear in
+the OCR text of the drawings at all, so a search of the text would wrongly
+say that no sheet uses it. This project&rsquo;s research survey records
+both findings.</p>
+
+<p>So OCR text is used to find things, never as evidence. Each statement
+in this book was checked against the page itself, and a doubtful passage
+against the picture of the page. A citation names the page by its
+position in the file, counting the file&rsquo;s first page as 1. That is
+often not the number printed on the page: page 8 of the CMIS manual, as
+printed, is the thirteenth page of the file.</p>
+
+<h2 id="fingerprints">Which copy? Fingerprints for files</h2>
+
+<p>Many documents survive in more than one copy. The chip specification
+exists as two printouts a month apart, and the report on the processors as one scan
+that holds only its odd-numbered pages and another that is complete. A
+page number means something only for one particular copy, and two copies
+that look alike can differ in a few places. Software is the same: the
+microcode image on the patch tape and the build of it on a base tape are
+not the same file.</p>
+
+<p>The research therefore names each file by a fingerprint computed from
+its contents, its
+<dfn data-term="sha-256" data-gloss="A standard way of computing, from every byte of a file, a 256-bit number that serves as the file's fingerprint. Changing any byte changes the number, so the number names one exact copy.">SHA-256</dfn>.
+SHA-256 is a published, standard method that turns every byte of a file
+into a 256-bit number, usually written as 64 hexadecimal digits. Change
+any byte of the file, even one, and the number comes out completely
+different; nobody knows how to make two different files with the same
+number. The copy of the chip specification this book cites, for example,
+has a SHA-256 that begins b1e05e19, as the reference manual&rsquo;s list
+of sources records.</p>
+
+<p>The fingerprints do practical work. A citation of a page is a citation
+of a page of the copy with that fingerprint. The pictures of historical
+documents in this book are made, on the reader&rsquo;s own computer, only
+from a copy whose SHA-256 matches the one recorded, because another
+edition&rsquo;s pages may be laid out differently.</p>
+
+<h2 id="tapes">Software on tape images</h2>
+
+<p>The CM-2&rsquo;s system software was shipped on magnetic tapes. What
+survives are tape images: files that record, one after another, the
+blocks a tape drive read from a tape, each with its length. The
+software survives in five archives. Three hold images of the system
+software&rsquo;s tapes: the base tapes
+of the CMSS 6.1 release, two tapes, each read three times
+<ref>ARC61</ref>; the tape of the CMOST 6.1.1 patch, together with a tree
+of the files unpacked from it <ref>ARC611</ref>; and CMOST 6.1.2, as two
+tape images with a tree of its files <ref>ARC612</ref>. The other two hold
+the files of three tapes of the C* compiler, and the software for the VME
+I/O board with its documentation, as the research survey lists. This
+book draws on the first three. The User&rsquo;s Guide of October 1991
+describes version 6.1 of this software <ref>UG61 p. 1</ref>, and the
+release notes of March 1992 describe 6.1.1 <ref>RN611 p. 1</ref>.</p>
+
+<p class="unknown">Where the tapes came from, and who read them into
+images, is not known.</p>
+
+<p>The images are not perfect. Where a drive failed to read a block, the
+image holds a marker for a bad block instead of data, and a program that
+splits an image into files has to expect it. Some files on the tapes are
+damaged: the archive of the runtime on the first base tape cannot be
+unpacked cleanly, and the archive of optional software on the second
+base tape ends in a damage report after its last listed file.</p>
+
+<p>Reading a tape three times is meant to help with this: a block one
+reading lost, another may have kept. For the runtime archive on the first
+base tape it helps little: the other two readings lost nearly every
+block the first one lost. The first reading left eight of the archive&rsquo;s files short;
+putting the three together completes one of them, and the other seven
+stay short. Every other file is intact, with the same bytes in at least
+two of the three readings <ref>ARC61 tape 1</ref>. Among the intact files are programs that the
+later patch tape does not replace (<a data-manual="16.6"></a>). The
+research survey describes the damage and how the readings were
+compared.</p>
+
+<p>What the tapes hold is, in effect, a front end&rsquo;s whole CM
+software installation for runtime version 6104 <ref>ARC611</ref>:</p>
+
+<ul>
+<li>the source code, in C, of the SunOS device driver and its headers,
+which describe the interface board&rsquo;s registers
+<ref>ARC611 sys/cm.c, sys/cmreg.h</ref>;</li>
+<li>the programs a site ran, such as the one that attaches a user to the
+machine, the cold-boot loader and the verification program, as compiled
+SPARC programs for SunOS <ref>ARC611 bin.sun4/, etc.sun4/</ref>;</li>
+<li>the microcode for the CM-2 and the CM-200: for each, the control-store
+image, its symbol file, its trap table and its IMP libraries
+<ref>ARC611 microcode-cm2/, microcode-cm200/</ref>;</li>
+<li>the microcode assembler and its definitions, as compiled Lisp
+<ref>ARC611 cm-optional/</ref>;</li>
+<li>on the second base tape, the Lisp source of much of the microcode and
+of a smaller version of the assembler, with a second build of the same
+microcode image <ref>ARC61 tape 2, cm-optional</ref>.</li>
+</ul>
+
+<p>Some of this is easy to read. The driver&rsquo;s source and headers are
+text. Most of it is not: the programs and the assembler are machine code,
+and the microcode image is a file of numbers.</p>
+
+<h2 id="reading-programs">Reading a program without running it</h2>
+
+<p>The shipped programs ran on Sun workstations with SPARC processors. A
+program&rsquo;s file has a header, the machine code, its data, and in these
+programs a symbol table that names each function. All of that can be read
+as data, with no part of the program ever running. To learn what a
+function does, its machine code is turned back into a readable form by a
+decompiler, a tool that rebuilds something like the original program from
+machine code, and that form is read. This is called static analysis: the
+program is studied, not run.</p>
+
+<p>The decompiler used, Ghidra, needed help with these files. Its loader
+placed every function eight instructions away from where it really
+starts, because in this kind of SunOS file the header counts as part of
+the code; and the way the programs find their own data confused its
+analysis. The project&rsquo;s research-methods document describes the
+correction. Once it was made, the loader&rsquo;s steps could be followed:
+for example, that it downloads one layout of the microcode when the
+machine has WTL3164 floating-point chips and the other otherwise
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. A fact found this way is cited
+like any other, by the file it came from.</p>
+
+<h2 id="fasl">Reading compiled Lisp</h2>
+
+<p>Thinking Machines wrote its microcode in assembly languages built on
+Lisp, and the tools that turned the microcode into an image were Lisp
+programs <ref>ARC611 cm-optional/</ref>. On the patch tape the assembler,
+with the definitions of the microword&rsquo;s fields, the rule for cycle
+lengths and the generator of entry points, survives only in compiled form,
+as files for Lucid Common Lisp on SPARC built in 1991
+<ref>ARC611 cm-optional/uc-assembler/beta/f6101/</ref>. Of the assembler,
+the second base tape holds the source of the smaller version only
+<ref>ARC61 tape 2, cm-optional</ref>; the full assembler is there too,
+but only in compiled form, already loaded into the saved Lisp systems
+described below (<a data-manual="15.4"></a>).</p>
+
+<p>Each of these files is a
+<dfn data-term="fasl" data-gloss="A file of compiled Lisp, written by a Lisp compiler and read back by the Lisp system to load the program; the name comes from fast loading. Loading one runs code it contains.">fasl file</dfn>,
+the kind of file a Lisp compiler writes and a Lisp system loads; the name
+comes from &ldquo;fast loading&rdquo;. A fasl is not just data. Loading
+one runs code it contains, and that is how a definition takes effect: the
+file holds small pieces of compiled code that run at load time and make
+calls such as &ldquo;define this field&rdquo;. The research never loads a
+fasl on the host computer. Like every other historical SPARC program, a
+fasl may be loaded into a Lisp only inside an emulator.</p>
+
+<p>Instead, a research tool written for the project reads fasl files as
+data. It walks through the objects a file contains, checking every length
+and count before it trusts it. To learn the arguments of a load-time call,
+it follows the compiled code of that piece step by step, but only code of
+the simplest kind: values moved between registers, constants loaded, and
+the call itself. Anything with a branch or another kind of jump, it
+refuses rather than guesses.</p>
+
+<p>That is enough for the field definitions. Each field of the microword
+is defined by one call of the assembler&rsquo;s field-definition
+function, with the field&rsquo;s name, its first bit, its width, its
+default value, its list of codes and a line of documentation
+<ref>rev-4-uwdefs</ref>. The file holds 62 such definitions, four of them
+for the four whole 32-bit words, as the research survey records. The
+documentation strings are Thinking Machines&rsquo; text, so the
+tool&rsquo;s output stays outside the repository; what the project keeps
+is a table that restates each field in its own words, with the position in
+the fasl it came from. <a data-chapter="microword"></a> and
+<a data-chapter="app-microword"></a> are built on that table.</p>
+
+<p>How does the tool know the format? Not by guessing from the files.
+Thinking Machines also shipped whole Lisp systems with its software
+already loaded, each saved as a single program file, on the second base
+tape <ref>ARC61 tape 2, bands.sun4</ref>. They are Sun Common Lisp 4.0.1,
+the release that compiled the archived fasl files, and they contain
+Lucid&rsquo;s own fasl loader: a table that names, for every kind of object
+a fasl can hold, the routine that reads it. The table and its routines
+were read as data, never run, and the tool&rsquo;s description of the
+format cites them; the few points the loader leaves open are marked there
+as inferred from the files. Lucid&rsquo;s source for the same loader, from
+a 1990 release for another kind of computer, agrees with every entry. The
+research-methods document describes the tool, and the research survey
+records how the format was read (its section 17).</p>
+
+<p>Those Lisp systems are programs, so they too were run only inside an
+emulator, the one described later in this chapter. There, the real Lucid
+compiled fifteen small test files written for the project. The tool reads
+thirteen of them, and every value it prints matches what Lucid printed,
+except one that <span class="certainty inference">Lucid itself very
+likely printed wrongly</span>; the other
+two use kinds of object that no recovered file uses, and the tool refuses
+them. One of the saved systems had loaded the file of field definitions,
+and the 62 fields Lucid built from it match the tool&rsquo;s reading field
+for field. That shows the file was decoded correctly; what the fields
+mean is another question, which the rest of this chapter takes up.</p>
+
+<p>How far does the tool get? Run over all 962 fasl files in the
+project&rsquo;s copies of the recovered software, it reads 961 of them to
+the end. The one it refuses is damaged: partway through its last
+definition the file holds a file name followed by zeros, and it has no
+proper end. A fasl that uses an object more than once names it, after the
+first time, by a number, so a reader that counted wrongly would quietly
+attach names to the wrong things. A check guards against that: in a
+definition, the thing defined is named twice, once directly and once by
+number, and in every one of the 20,261 definitions in the files read, the
+two agree. The research survey records the run.</p>
+
+<h2 id="image">Decoding the microcode image</h2>
+
+<p>The sequencer&rsquo;s program ships as one file, the control-store
+image <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. The file carries no
+description of its own layout. It is 1,788,796 bytes long and falls into three parts,
+each beginning with a count: a table of 65,536 numbers of 32 bits, a
+second table of the same size, and a run of 632,248 numbers of 16 bits,
+halfwords. The microword is 128 bits, eight halfwords, so the obvious
+guess is that the halfwords are microwords, eight at a time. But which
+eight? A guess that starts one halfword too late, or that groups by four,
+would produce nonsense that looks just as plausible.</p>
+
+<p>The microword itself answers the question. One of its bits is a parity
+bit, set so that the whole 128-bit word holds an odd number of 1s
+<ref>rev-4-uwdefs, ODD PARITY</ref>. So group the halfwords by eight,
+starting at the first, and count. The 632,248 halfwords make exactly
+79,031 groups, and every one of the 79,031 has odd parity
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. Groups of 2, 4, 6, 10 or
+12 halfwords, starting anywhere, show no consistent parity. Groups of
+16 are all even, as two odd groups of eight must be. The research survey
+records the count (its section 6), and
+<a data-fig="parity-grouping"></a> shows the idea.</p>
+
+<figure data-fig="parity-grouping" data-svg="parity-grouping.svg"
+ data-alt="A row of 32 small boxes stands for the halfwords of the image file. Below it, three ways of grouping them. Grouped by 8, the 128 bits of one microword, every group is labelled odd, with the note that all 79,031 groups are odd. Grouped by 4, the groups are labelled mixed, with the note that groups of 2, 4, 6, 10 or 12, from any starting point, show no consistent parity. Grouped by 16, every group is labelled even, because two odd groups together are even.">
+<figcaption>Finding the microwords in the image. Only a grouping by eight
+halfwords, the 128 bits of one microword, makes every group odd, as the
+microword&rsquo;s parity bit requires.</figcaption>
+</figure>
+
+<p>Had the halfwords been grouped wrongly, each group would come out odd
+or even about as often as a coin comes up heads; 79,031 odd groups in a
+row would never happen by chance. Parity has a limit, though. Shuffling
+the bits inside a word does not change how many 1s it holds, so parity
+confirms where each microword begins and ends, and says nothing about
+where each field sits inside it.</p>
+
+<p>The two tables turned out to be maps. Each gives, for every one of the
+65,536 control-store addresses, the number of a microword in the pool, or a
+marker for an address not used. The first map uses 60,812 addresses; the
+second uses 63,342, sharing 45,123 of its microwords with the first. The
+two agree everywhere except in two ranges of addresses, and the symbol
+file places only floating-point and transposer routines in the upper one
+<ref>ARC611 microcode-cm2/paris-ucode.cs, paris-ucode.mis</ref>. The loader
+calls them the primary and the alternate map and downloads the alternate
+one when the machine has WTL3164s <ref>ARC611 etc.sun4/coldboot-paris</ref>,
+and the source of the assembler&rsquo;s writer confirms the structure: one
+pool of compiled microwords, two maps over it, written to the file as they
+are <ref>ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/cs.lisp,
+write-microcode.lisp</ref>. These are the primary layout and the alternate
+layout of <a data-chapter="cold-boot"></a>.</p>
+
+<h2 id="g1-checks">Testing the layout of the microword</h2>
+
+<p>The positions of the fields came from the assembler&rsquo;s compiled
+definitions, read by a tool that was itself new. A misreading, such as an
+error of one bit in where a field starts, could pass unnoticed: the
+result would still be a table of plausible fields. So the layout was put
+to tests that a wrong layout should fail, on the real image. The
+project&rsquo;s roadmap calls this test gate G1. It has five
+criteria:</p>
+
+<ol>
+<li>The field that says how the literal is divided, which has codes 0 to
+6, never holds the undefined value 7.</li>
+<li>No field holds a code that its definition does not define, no bit
+documented as reserved is set, and no documented rule between two fields
+is broken.</li>
+<li>Every branch target, and every step that simply falls through to the
+next address, lands on an address the layout uses.</li>
+<li>The cycle lengths in the microwords agree with the assembler&rsquo;s
+rule for computing them far more often than chance would allow.</li>
+<li>Starting from address 0, the path leads into a loop that loads the
+dispatch register from bits 31 to 20 of the word in the input FIFO, and
+then calls through it.</li>
+</ol>
+
+<p>The layout passes all five, on both maps, and on the second build of
+the image from the base tape as well. Following every branch from address
+0, the trap vectors and the routines the symbol file lists reaches 99.3
+percent of the words the primary map uses. The cycle lengths agree with
+the rule in 96.9 percent of reachable words, where two unrelated sets of
+lengths would agree in about 76 percent, and the same field read at any
+other position reaches at most 87.3 percent. The research survey records
+these results (its section 13).</p>
+
+<p>A test is only worth something if it can fail. So the same tests were
+run on seven deliberately wrong layouts, made by moving every
+microword&rsquo;s bits around: turning the word by one bit either way, by
+16 bits or by 64, reversing the order of its bits, reversing the order of
+its four 32-bit words, and swapping the halves of each 32-bit word. All
+seven fail the second and the third criteria. The first criterion alone
+lets three of them through, which shows why there are several.
+<a data-fig="g1-checks"></a> sets out the results for the primary map.</p>
+
+<figure data-fig="g1-checks" data-svg="g1-checks.svg"
+ data-alt="A table with eight rows: the true layout and seven wrong layouts made by rotating the bits by one either way, reversing the bits, reversing the order of the four words, swapping halfwords, rotating by 16 and rotating by 64. Three columns give the results of the first three criteria as pass or fail; a bar in a fourth column shows the share of used words reachable by following branches. The true layout passes all three and reaches 99.3 percent. Every wrong layout fails criteria 2 and 3; three of them pass criterion 1; none reaches more than 46.4 percent.">
+<figcaption>The true layout and seven wrong ones, on the primary map of the
+6.1.04 image. Every wrong layout fails at least two criteria, and none
+reaches even half of its words by following branches.</figcaption>
+</figure>
+
+<p>Other evidence does not depend on the fasl reading at all. On the
+sequencer board&rsquo;s schematics, the register that holds the current
+microword puts out each of its 128 bits on a wire named for its field.
+The bits that have been compared, the processors&rsquo; operation code at
+bits 82 to 84 and the spares at bits 110 and 124, sit where the assembler puts
+them; bit 89 is the exception, a spare on the drawing
+<ref>SEQSCH sheet 27</ref>. The project&rsquo;s research records hold no
+bit-by-bit comparison of the whole sheet. The linker&rsquo;s source writes each
+resolved address into bits 32 to 47 and corrects the parity bit at bit 88
+<ref>ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/cm-link.lisp</ref>,
+and across the more than a thousand jumps of the image&rsquo;s dispatch
+table those are the only bits that ever differ. Three spare bits that the
+microcode source sets on particular words of its dispatch loops are set
+on exactly those words in the image <ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.</p>
+
+<p>The cycle lengths do not agree exactly, and the differences have been
+traced. Most microwords that differ from the rule name their length
+explicitly in the microcode source; the rest are changed by a pass that
+runs after linking and lengthens certain cycles that send and receive on
+the cube wires <ref>ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/link-paris.lisp</ref>.
+<a data-chapter="timing"></a> explains cycle lengths, and the microcode
+companion grades how sure each part of the layout is
+(<a data-microcode="8.2"></a>).</p>
+
+<h2 id="emulation">Running the cold boot under emulation</h2>
+
+<p>Static analysis says what a program would do; it does not show the
+order in which it does things across a long run. For that the shipped
+software was run, but never on the host computer itself. It ran inside
+QEMU, a free emulator of many computers, imitating a Sun SPARC
+multiprocessor workstation, with SunOS 4.1.4 installed and Thinking Machines&rsquo; driver built into its kernel
+<ref>ARC611 sys/</ref>. QEMU was changed to give the emulated Sun an
+interface board in place of the real FEBI: every read or write the
+workstation made to the board&rsquo;s addresses was passed out of the
+emulator to a stand-in program, which answered it and wrote it to a
+log.</p>
+
+<p>The stand-in did not imitate a CM-2. It only made each register return
+what was last written to it, reported no errors, and kept a copy of the
+control store behind the address and data registers. That was enough.
+Given a configuration file describing one small machine, the attach
+program found it and started a cold boot, and the loader halted the sequencer,
+wrote every control-store address from 0 to 65,535 (one write of the
+address, four of the microword, then two status reads), read the whole
+store back to check it, and started the sequencer
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The download alone took 459,952
+accesses to the board. Then the loader waited for the sequencer&rsquo;s
+input queue to report that it was ready. Nothing answered, since there was no sequencer; after 60
+seconds it gave up and printed an error report. The research survey
+records the run (its section 11).</p>
+
+<p>The run showed the same order of steps that reading the loader had
+given. It also brought out a step that is easy to miss in the code: before
+each start, the loader writes a configuration value into one of the
+sequencer&rsquo;s registers. Its limit is plain: every value read back came from the
+stand-in, so the log is evidence for what the software did, not for what
+a real machine would have answered. <a data-chapter="cold-boot"></a>
+follows the boot step by step.</p>
+
+<h2 id="never-copy">What we never copy, and why</h2>
+
+<p>The manuals, drawings, microcode, programs, headers and tape images are
+the property of Thinking Machines and of the other companies that made
+them, and many are marked proprietary or confidential
+<ref>BETA p. 2; STEELE86 p. 1; CMIS p. 2</ref>. This book belongs to a
+project that keeps all of them out of its repository. They live only on
+the computers of the people who use them, and the project&rsquo;s software
+reads each one from the user&rsquo;s own copy, recognising it by its
+SHA-256. In the book that means:</p>
+
+<ul>
+<li>Facts are written in our own words. A register&rsquo;s layout, a
+field&rsquo;s position or a chip&rsquo;s behaviour may be described; the
+text of a manual, a header or a source file is not reproduced, beyond a
+short quoted phrase with its citation.</li>
+<li>There are no listings of microcode and no decoded microwords from the
+image. Examples of microwords are made up for the book and labelled
+synthetic.</li>
+<li>The book does not list which dispatch code selects which routine; the
+symbol file that shipped with the microcode is the reference for
+that.</li>
+<li>Pictures of historical documents are never part of the book as
+published. They are rendered on the reader&rsquo;s own computer, from the
+reader&rsquo;s own copy, when its SHA-256 matches.</li>
+</ul>
+
+<p>A second rule concerns safety rather than ownership. Every recovered
+file is treated as untrusted data. It is read with tools that check every
+length and refuse what they do not understand, and nothing historical is
+ever run on the host: the SPARC programs, SunOS and the fasl files run, if
+at all, only inside an emulator.</p>
+
+<p>A third rule concerns honesty. Every statement has a source: a page, a
+drawing sheet, a file on a tape, or a measurement. A conclusion that no
+source states is labelled an inference, with its reasoning, and what is
+not known is labelled unknown. An inference does not become a fact
+because a program built on it works.
+<a data-chapter="open-questions"></a> collects what is still unknown.</p>
+
+<section class="in-short">
+<ul>
+<li>The CM-2 is known from scanned documents (manuals, papers, drawings,
+data sheets, patents) and from images of the 1991 and 1992 software
+tapes; where the tapes came from is not known.</li>
+<li>OCR turns scanned pages into searchable text but makes quiet mistakes,
+so every statement is checked against the page itself.</li>
+<li>Each file is named by its SHA-256, a fingerprint of its contents, so
+that a page number or a measurement refers to one exact copy.</li>
+<li>Compiled programs and compiled Lisp are read as data and never run on
+the host; a reader for fasl files, built on Lucid&rsquo;s own loader,
+recovers the assembler&rsquo;s field definitions from the calls they
+make.</li>
+<li>The microword&rsquo;s parity bit showed how the image&rsquo;s halfwords
+group into 79,031 microwords, and the field layout passed tests that seven
+deliberately wrong layouts fail.</li>
+<li>Running the cold-boot loader inside an emulator, against a stand-in
+for the machine, confirmed the order of its steps.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The documents are those of the reference manual&rsquo;s list of
+sources. The account of the tapes, the fasl files, the microcode image,
+the tests of the layout and the emulated cold boot follows this
+project&rsquo;s research survey and its research-methods document, which
+describe each measurement and tool in full; the facts themselves are
+cited to the recovered files they come from, on the CMSS 6.1 base tapes
+and the CMOST 6.1.1 patch tape. The reference manual describes the image
+and the tools in <a data-manual="15"></a>, and its microcode companion
+tells how the layout was recovered and how sure each part of it is in
+<a data-microcode="8"></a>.</p>
+</section>

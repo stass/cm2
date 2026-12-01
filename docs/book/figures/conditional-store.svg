@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 290" width="780" height="290" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1f2933">
+  <title>Two processors on the same STORE</title>
+  <defs>
+    <marker id="arrow-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c05621"/></marker>
+    <marker id="arrow-gr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f855a"/></marker>
+    <marker id="arrow-x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa3ae"/></marker>
+  </defs>
+  <rect x="10" y="6" width="370" height="276" rx="10" fill="#fbfbf9" stroke="#d9dce1"/>
+  <text x="195" y="30" text-anchor="middle" font-weight="bold" font-size="15">Taking part</text>
+  <text x="195" y="48" text-anchor="middle" font-size="12" fill="#4a5260">condition latch holds 1</text>
+  <rect x="34" y="70" width="100" height="96" rx="6" fill="#fff4e5" stroke="#c05621" stroke-width="2"/>
+  <text x="84" y="112" text-anchor="middle" font-weight="bold" fill="#1f2933">ALU</text>
+  <text x="84" y="130" text-anchor="middle" font-size="11" fill="#4a5260">computes as usual</text>
+  <rect x="34" y="196" width="100" height="40" rx="5" fill="#f4f4f2" stroke="#9aa3ae" stroke-width="2"/>
+  <text x="84" y="213" text-anchor="middle" font-weight="bold" fill="#9aa3ae">C latch</text>
+  <text x="84" y="228" text-anchor="middle" font-size="11" fill="#9aa3ae">the old bit of A</text>
+  <rect x="260" y="88" width="100" height="40" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="2"/>
+  <text x="310" y="105" text-anchor="middle" font-size="12">memory</text>
+  <text x="310" y="120" text-anchor="middle" font-size="11" fill="#4a5260">row of A</text>
+  <rect x="260" y="176" width="100" height="40" rx="4" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="2"/>
+  <text x="310" y="193" text-anchor="middle" font-size="12">carry flag</text>
+  <text x="310" y="208" text-anchor="middle" font-size="11" fill="#4a5260">new carry</text>
+  <path d="M134,100 L258,104" fill="none" stroke="#c05621" stroke-width="2.5" marker-end="url(#arrow-o)"/>
+  <text x="190" y="94" text-anchor="middle" font-size="12" font-weight="bold" fill="#c05621">Sum</text>
+  <path d="M134,140 L258,192" fill="none" stroke="#c05621" stroke-width="2.5" marker-end="url(#arrow-o)"/>
+  <text x="206" y="152" text-anchor="middle" font-size="12" font-weight="bold" fill="#c05621">Carry</text>
+  <path d="M134,216 L200,216" fill="none" stroke="#9aa3ae" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-x)"/>
+  <text x="206" y="250" text-anchor="middle" font-size="11" fill="#4a5260">old bit not needed</text>
+  <text x="310" y="150" text-anchor="middle" font-size="11" fill="#4a5260">new bit written</text>
+  <rect x="400" y="6" width="370" height="276" rx="10" fill="#fbfbf9" stroke="#d9dce1"/>
+  <text x="585" y="30" text-anchor="middle" font-weight="bold" font-size="15">Sitting out</text>
+  <text x="585" y="48" text-anchor="middle" font-size="12" fill="#4a5260">condition latch holds 0</text>
+  <rect x="424" y="70" width="100" height="96" rx="6" fill="#f4f4f2" stroke="#9aa3ae" stroke-width="2"/>
+  <text x="474" y="112" text-anchor="middle" font-weight="bold" fill="#9aa3ae">ALU</text>
+  <text x="474" y="130" text-anchor="middle" font-size="11" fill="#9aa3ae">computes as usual</text>
+  <rect x="424" y="196" width="100" height="40" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/>
+  <text x="474" y="213" text-anchor="middle" font-weight="bold" fill="#1f2933">C latch</text>
+  <text x="474" y="228" text-anchor="middle" font-size="11" fill="#4a5260">the old bit of A</text>
+  <rect x="650" y="88" width="100" height="40" rx="4" fill="#e6f4ea" stroke="#2f855a" stroke-width="2"/>
+  <text x="700" y="105" text-anchor="middle" font-size="12">memory</text>
+  <text x="700" y="120" text-anchor="middle" font-size="11" fill="#4a5260">row of A</text>
+  <rect x="650" y="176" width="100" height="40" rx="4" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="2"/>
+  <text x="700" y="193" text-anchor="middle" font-size="12">carry flag</text>
+  <text x="700" y="208" text-anchor="middle" font-size="11" fill="#4a5260">unchanged</text>
+  <path d="M524,100 L600,102" fill="none" stroke="#9aa3ae" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-x)"/>
+  <path d="M607,95 L621,109 M607,109 L621,95" stroke="#b83232" stroke-width="2.5"/>
+  <text x="562" y="92" text-anchor="middle" font-size="12" fill="#9aa3ae">Sum</text>
+  <path d="M524,140 L600,164" fill="none" stroke="#9aa3ae" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-x)"/>
+  <path d="M607,161 L621,175 M607,175 L621,161" stroke="#b83232" stroke-width="2.5"/>
+  <text x="556" y="166" text-anchor="middle" font-size="12" fill="#9aa3ae">Carry</text>
+  <path d="M524,214 L632,214 L632,116 L648,116" fill="none" stroke="#2f855a" stroke-width="2.5" marker-end="url(#arrow-gr)"/>
+  <text x="580" y="250" text-anchor="middle" font-size="11" fill="#4a5260">the old bit is written back,</text>
+  <text x="580" y="264" text-anchor="middle" font-size="11" fill="#4a5260">so memory does not change</text>
+</svg>

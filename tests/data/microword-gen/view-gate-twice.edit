@@ -1,0 +1,7 @@
+# One gate field named twice in a view read.
+# expect: member instr gates view member ybus on ARG-INSTR twice
+@@ old
+view=ybus@ARG-INSTR,odd@CM-OP-SF cite=
+@@ new
+view=ybus@ARG-INSTR+ARG-INSTR,odd@CM-OP-SF cite=
+@@ end

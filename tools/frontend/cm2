@@ -1,0 +1,312 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# cm2, the launcher: runs the configured CM-2 with SunOS on QEMU's
+# SPARCserver 600MP model as its front end. It starts cm2-emu, the
+# emulator, and the patched QEMU of a cm2-qemu installation, connects
+# them, and keeps the session's disk, its guest clock and the run's result.
+#
+# usage: cm2 run [-1FINRfil] [-B size] [-C cdrom] [-G picture]
+#                [-M resource=limit] [-P port] [-S sessiondir] -c config
+#                [-g imagedir] [-n fastpath] [-o recording] [-q qemudir]
+#                [-w rundir] [-x exchange] [-y symbols]
+#        cm2 session-import [-q qemudir] -S sessiondir disk clock
+#        cm2 image-seal -S sessiondir -c config imagedir
+#        cm2 image-seal -a imagedir
+#
+# run             run the machine: a batch run on a fresh overlay of a
+#                 sealed image, discarded afterwards (-g without -S), or a
+#                 run on a session's disk, creating the session when it
+#                 does not exist (with -g or -B)
+#   -1            boot single-user
+#   -B size       create the session's disk blank, size MiB (64 to 4096)
+#   -C cdrom      attach a raw CD image, read-only, at SCSI target 6
+#   -F            run the machine with no fast paths
+#   -G picture    when the run ends, write the framebuffer's picture to
+#                 this file as a binary PPM; the machine must have a
+#                 framebuffer, and the file must not exist
+#   -I            the strict switch: refuse every inference
+#   -M res=limit  a budget limit of the machine; may repeat
+#   -N            attach the guest network: QEMU's user-mode network on
+#                 the guest's on-board Ethernet, through which guest
+#                 programs reach this host's loopback interface at
+#                 10.0.2.2, for an X server there
+#   -P port       show the front panel: start its viewer, which listens on
+#                 127.0.0.1 at port, 0 for any free one, and print the
+#                 page's URL, which panel.url in the run directory keeps
+#   -R            pace modeled time to host time
+#   -S dir        the session directory
+#   -c config     the launcher configuration (tools/frontend/conf/)
+#   -f            stop at the firmware prompt instead of booting
+#   -g imagedir   the sealed image: the base of a batch run's overlay, or
+#                 of a new session's disk
+#   -i            console and monitor on the terminal
+#   -l            log the guest's errors to qemu.log in the run directory
+#   -n fastpath   disable one fast path by name; may repeat
+#   -o recording  write the felink recording to this file, which must not
+#                 exist
+#   -q qemudir    the cm2-qemu installation (default: $CM2_QEMU)
+#   -w rundir     use this run directory: yours, mode 0700, empty; kept
+#   -x exchange   attach this exchange disk, read-write, at SCSI target 1
+#   -y symbols    with -P, the microcode symbol file from which the page
+#                 names routines and macroinstructions; by default the
+#                 paris-ucode.mis of the run's image directory, -g's or
+#                 the session's, when it holds one
+# session-import  make a session whose disk is a standalone qcow2 copy of
+#                 disk, an existing qcow2 disk or overlay chain, which is
+#                 only read; every file of the chain must be a local qcow2
+#                 image without an external data file, and the import
+#                 prints each before it reads them; clock is the session's
+#                 first guest-clock mark, decimal seconds since 1970, later
+#                 than every time the disk's guests wrote
+# image-seal      write imagedir/manifest for its image.qcow2, made by the
+#                 session's runs, with the guest files' hash that the
+#                 configuration gives and the session's clock, tagged with
+#                 your per-user key (made if missing); the manifest must
+#                 not exist
+#   -a            adopt an image made elsewhere: check its manifest and
+#                 image, and replace the tag with one under your key; its
+#                 contents are not checked
+#
+# The launcher runs the cm2-emu that CM2_EMU names, or else the first on
+# PATH. Without -i, QEMU waits for a client on the console socket in the
+# run directory, whose path the launcher prints. The run directory, which
+# keeps the logs and the "result" file, is removed after a run that ends
+# cleanly, unless -w named it or the front panel's viewer was lost or
+# killed, whose panel.log it keeps. Exit status: 0 when the run ended
+# with QEMU's normal exit and both programs exited 0, 1 otherwise.
+#
+# To watch the lights, run with -P 0 -R: a port chosen afresh for each
+# run shares its browser origin with no other local web application, and
+# pacing holds modeled time to host time, so the lights change at the
+# rate a real CM-2's would. The page's URL holds a token that keeps other
+# local users and other web pages out; anyone who reads it, from the
+# terminal, panel.url or the browser's history, can watch the lights for
+# the length of the run. The viewer runs with your rights, unconfined,
+# like any local tool you start; it can change nothing in the machine,
+# since cm2-emu reads nothing from it.
+
+# Fail clearly under an old Ruby, such as macOS's /usr/bin/ruby 2.6. The
+# guard runs only if the old Ruby can parse this file, so the file uses no
+# syntax newer than Ruby 2.6; the library it loads needs 3.2.
+if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 2]).negative?
+  warn "cm2: needs Ruby 3.2 or later (this is #{RUBY_VERSION})"
+  exit 1
+end
+
+# The library comes from beside this script, found through its real path,
+# never from the current directory or a data directory.
+$LOAD_PATH.unshift(File.join(File.dirname(File.realpath(__FILE__)), "lib"))
+require "cm2fe/image_seal"
+require "cm2fe/import"
+require "cm2fe/run"
+
+# Arguments that match no form of the usage; the message, when there is
+# one, says what is wrong.
+class UsageError < StandardError
+end
+
+USAGE = <<~TEXT
+  usage: cm2 run [-1FINRfil] [-B size] [-C cdrom] [-G picture]
+                 [-M resource=limit] [-P port] [-S sessiondir] -c config
+                 [-g imagedir] [-n fastpath] [-o recording] [-q qemudir]
+                 [-w rundir] [-x exchange] [-y symbols]
+         cm2 session-import [-q qemudir] -S sessiondir disk clock
+         cm2 image-seal -S sessiondir -c config imagedir
+         cm2 image-seal -a imagedir
+TEXT
+
+# Commands of the launcher's design that this launcher does not run, and
+# what they need.
+NOT_RUN = {
+  "restore" => "paired snapshots",
+  "replay" => "paired snapshots and cm2-emu replay"
+}.freeze
+
+# Options of cm2 run that need what this launcher does not have.
+UNSUPPORTED_RUN_OPTIONS = {
+  "O" => "paired snapshots, which need QMP"
+}.freeze
+
+# Split argv as getopt(3) does: options first, flags grouped ("-1fi"), a
+# letter of value_letters taking a value attached ("-B64") or as the next
+# argument, and "--" ending the options. Returns a hash from letter to a
+# list of its values (true for a flag), and the operands.
+def options_and_operands(argv, flag_letters, value_letters)
+  options = Hash.new { |hash, letter| hash[letter] = [] }
+  operands = argv.dup
+  while operands.first&.match?(/\A-./)
+    argument = operands.shift
+    break if argument == "--"
+
+    position = 1
+    while position < argument.length
+      letter = argument[position]
+      if flag_letters.include?(letter)
+        options[letter] << true
+        position += 1
+      elsif value_letters.include?(letter)
+        attached = argument[(position + 1)..]
+        value = attached.empty? ? operands.shift : attached
+        raise UsageError, "-#{letter} needs a value" if value.nil?
+
+        options[letter] << value
+        break
+      else
+        raise UsageError, "unknown option -#{letter}"
+      end
+    end
+  end
+  [options, operands]
+end
+
+# The one value of a letter that may appear once, or nil.
+def single(options, letter)
+  values = options.fetch(letter, [])
+  raise UsageError, "-#{letter} given more than once" if values.size > 1
+
+  values.first
+end
+
+def decimal(text, what, range)
+  value = Integer(text, 10) if text.match?(/\A[1-9][0-9]{0,9}\z/)
+  unless value && range.cover?(value)
+    raise UsageError, "#{what} #{text.inspect} is not a number from " \
+                      "#{range.min} to #{range.max}"
+  end
+
+  value
+end
+
+# The operand of -P, a port: decimal 0 to 65535 without leading zeros, 0
+# for any free one.
+def port_operand(text)
+  value = Integer(text, 10) if text.match?(/\A(?:0|[1-9][0-9]{0,4})\z/)
+  unless value && value <= 65_535
+    raise UsageError, "-P port #{text.inspect} is not a number from 0 to " \
+                      "65535 without leading zeros"
+  end
+
+  value
+end
+
+def run_request(argv)
+  options, operands = options_and_operands(argv, %w[1 F I N R f i l],
+                                           %w[B C G M S c n o q w x g y O P])
+  raise UsageError, "cm2 run takes no operands" unless operands.empty?
+
+  # A paired snapshot of a run with the guest network could not hold the
+  # guest's connections, and its QEMU half would load only into a QEMU
+  # with the network, so the pair is refused before anything else is
+  # looked at.
+  if options.key?("O") && options.key?("N")
+    raise UsageError, "-O and -N exclude each other: a run with the guest " \
+                      "network takes no paired snapshot"
+  end
+
+  UNSUPPORTED_RUN_OPTIONS.each do |letter, need|
+    next unless options.key?(letter)
+
+    raise UsageError, "-#{letter} is not supported: it needs #{need}"
+  end
+  config_path = single(options, "c")
+  raise UsageError, "cm2 run needs -c config" if config_path.nil?
+
+  session_dir = single(options, "S")
+  image_dir = single(options, "g")
+  blank = single(options, "B")
+  panel_port = single(options, "P")
+  symbols = single(options, "y")
+  raise UsageError, "-y needs -P: the symbol file names routines on the " \
+                    "front panel" if symbols && panel_port.nil?
+  if session_dir.nil? && image_dir.nil?
+    raise UsageError, "cm2 run needs -S sessiondir, or -g imagedir for a " \
+                      "batch run"
+  end
+  raise UsageError, "-B needs -S: it makes a new session's disk" \
+    if blank && session_dir.nil?
+  raise UsageError, "-B and -g both say what a new session's disk is" \
+    if blank && image_dir
+
+  Cm2fe::RunRequest.new(
+    config_path: config_path, session_dir: session_dir, image_dir: image_dir,
+    blank_mib: blank && decimal(blank, "-B size", 64..4096),
+    qemu_dir: single(options, "q"), run_dir: single(options, "w"),
+    exchange: single(options, "x"), cdrom: single(options, "C"),
+    recording: single(options, "o"), picture: single(options, "G"),
+    budget_limits: options.fetch("M", []),
+    disabled_fastpaths: options.fetch("n", []),
+    no_fastpaths: options.key?("F"), strict: options.key?("I"),
+    pacing: options.key?("R"), interactive: options.key?("i"),
+    qemu_log: options.key?("l"), firmware_prompt: options.key?("f"),
+    single_user: options.key?("1"),
+    panel_port: panel_port && port_operand(panel_port),
+    symbols_path: symbols,
+    guest_network: options.key?("N")
+  )
+end
+
+def import_request(argv)
+  options, operands = options_and_operands(argv, [], %w[S q])
+  unless operands.size == 2
+    raise UsageError, "cm2 session-import takes a disk and a clock"
+  end
+
+  session_dir = single(options, "S")
+  raise UsageError, "cm2 session-import needs -S sessiondir" if session_dir.nil?
+
+  clock = operands[1]
+  unless clock.match?(/\A[1-9][0-9]{0,9}\z/)
+    raise UsageError, "the clock #{clock.inspect} is not decimal seconds " \
+                      "since 1970"
+  end
+
+  Cm2fe::ImportRequest.new(session_dir: session_dir,
+                           qemu_dir: single(options, "q"), disk: operands[0],
+                           clock_s: Integer(clock, 10))
+end
+
+def image_seal_request(argv)
+  options, operands = options_and_operands(argv, %w[a], %w[S c])
+  unless operands.size == 1
+    raise UsageError, "cm2 image-seal takes one image directory"
+  end
+
+  adopt = options.key?("a")
+  session_dir = single(options, "S")
+  config_path = single(options, "c")
+  if adopt && (session_dir || config_path)
+    raise UsageError, "cm2 image-seal -a takes no -S and no -c"
+  end
+  if !adopt && (session_dir.nil? || config_path.nil?)
+    raise UsageError, "cm2 image-seal needs -S sessiondir and -c config, " \
+                      "or -a"
+  end
+
+  Cm2fe::ImageSealRequest.new(image_dir: operands[0], session_dir: session_dir,
+                              config_path: config_path, adopt: adopt)
+end
+
+def main(argv)
+  command, *arguments = argv
+  case command
+  when "run"
+    Cm2fe::Run.new(run_request(arguments), env: ENV).main
+  when "session-import"
+    Cm2fe::SessionImport.new(import_request(arguments), env: ENV).main
+  when "image-seal"
+    Cm2fe::ImageSeal.new(image_seal_request(arguments), env: ENV).main
+  when *NOT_RUN.keys
+    warn "cm2: #{command} is not available: it needs #{NOT_RUN[command]}"
+    1
+  else
+    raise UsageError
+  end
+rescue UsageError => e
+  warn "cm2: #{e.message}" unless e.message == e.class.name
+  warn USAGE
+  1
+end
+
+exit main(ARGV)

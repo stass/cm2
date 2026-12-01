@@ -1,0 +1,23 @@
+cm2-array-test 1
+# Error timing (design-array 6.16): a LOADA in cycle 0 reads a word with
+# an uncorrectable syndrome on chip 0, whose Error-Enable is set. Bundle
+# 0's step raises code 4; bundle 1's step records it with the syndrome in
+# the error register; the error line carries bundle 0's error and a
+# microword in cycle 3 samples it. The word is the zero word with check
+# bits E(0) XOR 0x03, an even syndrome [BETA pp. 21-22].
+machine processors 32 memory-bits 64 chip beta
+cite BETA pp. 14, 21-22, 29; SEQSCH sheet 34; design-array 6.7, 6.10, 6.16
+init memory chip=0 row=0 data=0x0000 check=0x0c
+init chip chip=0 error-enable=1
+loada addr=0
+expect chip chip=0 error-code=0 pending-codes=0x10
+expect rug chip=0 reg=error value=0x0002
+nop
+expect chip chip=0 error-code=0x10 syndrome=0x03
+expect rug chip=0 reg=error value=0x4032
+expect sense error=0
+nop
+expect sense error=1
+nop
+expect sense error=0
+expect plane a chip=0 value=0x0000

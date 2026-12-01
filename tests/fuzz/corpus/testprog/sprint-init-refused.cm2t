@@ -1,0 +1,5 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta sprint version-1
+init sprint node.bypass node=0 value=1
+init sprint node.rows node=0 index=100 value=1
+expect sprint node.bypass node=0 value=0

@@ -1,0 +1,31 @@
+The configuration file syntax, case by case.
+
+Each case is a file NAME.conf and its outcome NAME.expect. The outcome is
+either one line per entry of the file, in file order,
+
+    entry LINE KEY VALUE
+
+or, for a file that breaks a rule, the one line
+
+    error LINE RULE
+
+naming the first rule broken and its line, 0 for a rule of the whole
+file. A file with no entries has an empty outcome. LINE counts from 1;
+KEY and VALUE are the entry's two tokens as the file spells them; every
+outcome line ends in a line feed. RULE is one of
+
+    file-size    the file is longer than 65,536 bytes (LINE 0)
+    line-length  a line is longer than 256 bytes, its line feed not counted
+    byte         a byte that is neither printable ASCII nor a tab
+    no-value     a key with no value
+    extra-token  a third token after the value
+
+A line is checked for its length, then its bytes (comments included),
+then its tokens, after a '#' and the rest of the line are dropped. The
+syntax knows no keys: which keys exist, and their values, are the
+configuration's rules, not the syntax's.
+
+The C parser's syntax layer (tests/test_config_syntax.c) and the cm2
+launcher's reader of its configuration both run every case, so the two
+readers of the syntax cannot drift apart. Every rule has a case, and a
+new rule needs one.

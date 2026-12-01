@@ -1,0 +1,29 @@
+cm2-array-test 1
+# Immediate arithmetic, LOADA LOADI LOADB STORE: the LOADA loads F with
+# the carry flag and the carry table, its address immaterial; the LOADI
+# loads A with the immediate, one bit per processor, and C from the
+# STORE's address; the LOADB loads B and COND and the sum table; the
+# STORE writes the sum where COND is set and C elsewhere.
+# b = 0x3c3c, immediate 0x0ff0, carry 0x00ff: sum 0x3333, carry 0x0cfc.
+machine processors 32 memory-bits 64 chip beta
+cite BETA p. 12; CMIS p. 19; design-array 6.3
+init memory chip=0 row=1 data=0x3c3c
+init memory chip=0 row=2 data=0xaaaa
+init plane flag0 chip=0 value=0x00ff
+# Unconditional three-address: row 2 <- b + immediate.
+loada addr=33 flagr=carry aluc=0xe8
+loadi addr=2 data=0x0ff0
+loadb addr=1 cond=zero inv=1 alus=0x96
+store addr=2 flagw=carry we-cntl=hi-lo
+expect memory chip=0 row=2 data=0x3333
+expect plane flag0 chip=0 value=0x0cfc
+# Conditional two-address: row 1 <- row 1 + immediate where flag 1 is set.
+init plane flag0 chip=0 value=0x00ff
+init plane flag1 chip=0 value=0xff00
+loada addr=40 flagr=carry aluc=0xe8
+loadi addr=1 data=0x0ff0
+loadb addr=1 cond=context alus=0x96
+store addr=1 flagw=carry we-cntl=hi-lo
+expect memory chip=0 row=1 data=0x333c
+expect plane flag0 chip=0 value=0x0cff
+expect inference loadi-bit-order

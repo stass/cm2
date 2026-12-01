@@ -1,0 +1,9 @@
+# A formed member whose formed= field LIT and view member lit would be two
+# members named lit in its input structure.
+# expect: member fp_instr reads field LIT and view member lit, one name in its input structure
+# research: member fp_instr reads field LIT and view member lit, one name in its input structure
+@@ old
+view=ybus@FPARG-INSTR cite=
+@@ new
+view=lit@FPARG-INSTR cite=
+@@ end

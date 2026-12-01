@@ -1,0 +1,7 @@
+# A bits= list of five names on a 4-bit member.
+# expect: member provenance names 5 bits but is 4 bits wide
+@@ old
+member recorder provenance 5
+@@ new
+member recorder provenance 4
+@@ end

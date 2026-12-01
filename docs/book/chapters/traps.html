@@ -1,0 +1,559 @@
+<p class="lede">Most of the time the microcode decides for itself which
+microinstruction comes next. This chapter answers what happens when that
+plan must be dropped at once: when a part of the sequencer detects an
+error, when the microcode itself finds something it cannot handle, or when
+the front end needs to take control. The answer is one mechanism, the
+<span data-forward>trap</span>, with eight fixed destinations, and a few registers that tell the
+front end what went wrong.</p>
+
+<h2 id="dropping-the-plan">Dropping the plan</h2>
+
+<p>Every microword names the next address, or a rule for finding it, and
+the sequencer follows it (<a data-chapter="microword"></a>). Some events
+cannot wait for the microcode to look for them. A microword read from the
+control store may have a damaged bit; a routine may be about to run past
+the end of a table; the person at the front end may want the machine to
+stop what it is doing and report its state.</p>
+
+<p>For such events the sequencer has a way to override the microword. A
+<dfn data-term="trap" data-gloss="A forced jump: the sequencer drops the next address the microword asked for and goes to a fixed address instead, because of an error, a request in the microword, or a request from the front end.">trap</dfn>
+forces the sequencer to a fixed address instead of the next address the
+current microword asked for
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp; SEQSCH sheet 22</ref>.
+Each fixed address is a
+<dfn data-term="trap-vector" data-gloss="One of the eight fixed control-store addresses, 0xFFF0 to 0xFFF7, to which a trap sends the sequencer; each kind of trap has its own.">trap vector</dfn>.
+Think of the supervisor of the hall in <a data-chapter="big-idea"></a>,
+reading out instructions, who hears the fire bell: whatever line she has
+reached, she leaves it and goes to the place the fire plan names. The
+comparison stops there, because the sequencer has eight such places, one
+for each kind of trap.</p>
+
+<p>The microcode puts its eight trap vectors at the addresses written
+0xFFF0 to 0xFFF7 <ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+The &ldquo;0x&rdquo; marks a <a data-term="hexadecimal">hexadecimal</a>
+number: 0xFFF0 is 65,520, and
+0xFFFF, 65,535, is the last address of the 65,536-word control store. The
+symbol file reserves the top sixteen addresses, 65,520 to 65,535, for the
+trap vectors <ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.</p>
+
+<h2 id="eight-vectors">Eight vectors</h2>
+
+<p>The microcode calls vectors 0 to 3 hardware traps and vectors 4 to 7
+front-end traps <ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+Thinking Machines&rsquo; tests of the sequencer show what raises each one
+<ref>ARC61 tape 2, cm-optional diagnostics/ucode/beta/f6101/basic-ucode.lisp, diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>,
+and the microcode image shows what the code at each vector does
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>:</p>
+
+<table>
+<caption>The eight trap vectors</caption>
+<thead>
+<tr><th class="num">Vector</th><th>Address</th><th>Raised by</th><th>The code there</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>0xFFF0</td><td>an error line from the Nexus, which the two parity errors tested raise</td><td>loops on itself</td></tr>
+<tr><td class="num">1, 2</td><td>0xFFF1, 0xFFF2</td><td>reserved</td><td>loop on themselves</td></tr>
+<tr><td class="num">3</td><td>0xFFF3</td><td>a microword that asks for a trap</td><td>loops on itself</td></tr>
+<tr><td class="num">4</td><td>0xFFF4</td><td>the front end</td><td>switches traps back on and loops, idle</td></tr>
+<tr><td class="num">5</td><td>0xFFF5</td><td>the front end</td><td>switches traps back on and goes back to the dispatch cycle</td></tr>
+<tr><td class="num">6</td><td>0xFFF6</td><td>the front end</td><td>jumps to a routine that copies words from the input FIFO to the output FIFO, forever</td></tr>
+<tr><td class="num">7</td><td>0xFFF7</td><td>the front end</td><td>jumps to a routine that dumps the sequencer&rsquo;s ALU registers</td></tr>
+</tbody>
+</table>
+
+<p>The eight addresses after them, 0xFFF8 to 0xFFFF, switch traps back on
+and jump to address 0 <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.
+<a data-fig="trap-vectors"></a> puts the sources and the vectors
+together.</p>
+
+<figure data-fig="trap-vectors" data-svg="trap-vectors.svg"
+ data-alt="Three sources of traps on the left. First, an error in the sequencer, such as a parity error, a bounds error or a full stack, recorded in the error register; unless masked it goes out to the Nexus, and by an inference comes back on the Nexus's error line, a path drawn dashed. Second, a microword that asks for a trap. Third, the front end writing a trap number from 4 to 7. All three lead to the trap logic in the middle, which picks a vector number n, puts the address 0x3FFF0 plus n on the branch-address bus and replaces the microword's instruction, by an inference with a jump; the front end sees that address, and the control store ignores the two top bits and runs the word at 0xFFF0 plus n. On the right, the top of the control store: 0xFFF0, vector 0, the Nexus's error line, loops on itself; 0xFFF1 and 0xFFF2, vectors 1 and 2, reserved; 0xFFF3, vector 3, forced trap, loops on itself; 0xFFF4 to 0xFFF7, vectors 4 to 7 from the front end: idle with traps on, back to the dispatch cycle, copy input FIFO to output FIFO, dump the ALU registers; 0xFFF8 to 0xFFFF switch traps on and jump to address 0. A note below: the two parity errors tested trap only when traps are on and the error mask is clear; a front-end request is taken whatever the setting; a forced trap is taken in every setting the test tries, a strong inference; which source wins when two arrive together is unknown.">
+<figcaption>Where traps come from and where they lead. A forced trap in
+the microword and a request from the front end reach the trap logic
+directly; an error in the sequencer reaches it, by an inference, by way of
+the Nexus. Each kind of trap has its own vector at the top of the control
+store.</figcaption>
+</figure>
+
+<h2 id="front-end-traps">The front end&rsquo;s way in</h2>
+
+<p>The front end cannot write into the middle of a running routine, but it
+can trap the sequencer. It writes a trap number, 4 to 7, into three bits
+of the sequencer&rsquo;s main control register, together with the bit
+that lets the sequencer run <ref>ARC611 etc.sun4/coldboot-paris</ref>.
+<a data-chapter="febi"></a> describes that register; the three bits can
+only be written, and read back as 0
+<ref>ARC61 tape 2, cm-optional hardware/diagnostics/f6000/test-ucc-group-1.lisp</ref>.
+Writing the number n sends the sequencer to vector n. Thinking
+Machines&rsquo; trap test forces each of the four, with traps switched on
+and off and with the error mask (below) set and clear, and expects every
+one to be taken <ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.
+Nothing the microcode does can keep the front end out.</p>
+
+<p>The trap logic has an output that clears the register holding the
+front end&rsquo;s request <ref>SEQSCH sheets 4, 22</ref>.</p>
+
+<p class="inference">So a request is used up when its trap is taken, and
+the front end must write the number again to trap a second time. The
+drawing shows the clearing signal but not the logic that drives it. An
+earlier design says the same of itself: the signal that puts the vector
+on the branch-address bus also clears the front end&rsquo;s trap bits
+<ref>DEF5 p. 30</ref> (see <a href="traps.html#traps-1987">the plan
+of 1987</a>, below).</p>
+
+<p>The loader program uses these traps to look inside a sequencer that has
+stopped answering. Its error report traps the sequencer to the idle loop
+(vector 4), then to the FIFO copying routine (6), reads the ALU registers
+through the register-dump trap (7), and finally sends the sequencer back
+to the dispatch cycle (5) <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>The copying routine waits for a word in the input FIFO, puts it
+unchanged into the output FIFO, removes it from the input FIFO and starts
+again, for ever. Its source in the microcode says so, and the shipped
+microcode image does exactly that
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp; ARC611 microcode-cm2/paris-ucode.cs</ref>.
+The routine also has a dispatch code of its own, so the front end can
+start it with an ordinary command as well as with the trap
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.
+Thinking Machines&rsquo; error tools in Lisp use it to read back, through
+the output FIFO, the commands the sequencer had not yet taken: when the
+sequencer reports a word still waiting in its input FIFO, they trap to
+this routine and read what comes out
+<ref>ARC61 tape 2, cm-optional hardware/error/f6101/fifo-handlers.lisp</ref>.
+The loader&rsquo;s error report traps to it too, but only after it has
+reset the sequencer <ref>ARC611 etc.sun4/coldboot-paris</ref>, and that
+reset empties both FIFOs
+<ref>SEQSCH sheets 1, 3, 4; ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref>
+(research survey &sect;31), so the report finds nothing left from before
+it. The routine never checks
+for room in the output FIFO before it writes. Thinking Machines&rsquo;
+1991 tests expect one word written into a full output FIFO to be kept;
+<span class="certainty inference">a second, written before the front end
+reads, very likely replaces it</span>, though no test tries
+(<a data-chapter="sequencer-board"></a>; <a data-microcode="2.10"></a>).</p>
+
+<h2 id="forced-traps">Traps the microcode asks for</h2>
+
+<p>A microword can ask for a trap itself. One of its encoded control
+fields has a code that forces a trap <ref>rev-4-uwdefs, ENC FLD A</ref>,
+and the trap that results goes to vector 3
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.
+This is how the microcode reports a condition it cannot handle.</p>
+
+<p><a data-chapter="dispatch"></a> showed one use: every slot of the dispatch table whose
+routine is missing holds a microword that forces a trap
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. The routines use the same
+device wherever they detect an error. A file that shipped with the
+microcode, its trap table, has one line for each place in the microcode
+that raises an error, so a routine with several such places has several
+lines. Each line gives the name of the routine, the control-store address
+of the microword that raises the error in each of the two arrangements of
+the microcode, and an index. The indexes run from 0 to 98, one to a line,
+and each picks the message for its place in an error-reporting program
+generated for the front end. The tool that writes the table then adds a
+last line of its own, with the index &minus;1, for the place where one
+routine, ERROR-IF-LOCATION, raises its error. The same place has a
+numbered line too, with the index 13, so that last line is a second
+entry for it (research survey &sect;68)
+<ref>ARC611 microcode-cm2/trap-table.traps; ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/gen-c-error-interpreter.lisp</ref>.
+In the table that shipped with the 1992 system software, every place
+but one has the same
+address in both arrangements. The exception exists only in the second
+arrangement, and its address in the first is given as &minus;1, the value
+the tool writes for an address it did not find
+<ref>ARC611 microcode-cm2/trap-table.traps; ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/gen-c-error-interpreter.lisp</ref>. The words at those
+addresses force a trap
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<p>Every forced trap lands on the same vector, so the vector alone does not
+say which error it was. The address says where it was raised, and so which
+error. The sequencer keeps the
+address of the microword that trapped, and the front end looks it up in
+the trap table <ref>ARC61 tape 2, cm-optional hardware/error/f6101/software-error.lisp</ref>;
+<a href="traps.html#front-end-learns">a later section</a> follows that.</p>
+
+<p>Thinking Machines&rsquo; trap test forces this trap in three settings:
+traps on with the error mask clear, the mask set, and traps off. It
+expects the trap to be taken in all three, although the description
+written above the test says that the mask or switching traps off would
+stop it <ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.</p>
+
+<p class="inference">The forced trap cannot be switched off. This is a
+strong inference: the test&rsquo;s code is what ran against the hardware,
+and the description repeats, word for word, the one written above the
+parity tests, so it was probably copied from there. The reference manual
+gives the same reading (<a data-microcode="4.7"></a>).</p>
+
+<h2 id="errors-and-masks">Errors and masks</h2>
+
+<p>The sequencer watches its own parts. When one of them detects a fault,
+a bit is set in a register the front end can read, status register 1, and
+the bit stays set until the front end clears the errors
+<ref>ARC61 tape 2, cm-optional hardware/beta/f5300/ucc-defs.sbin4; SEQSCH sheet 5</ref>.
+The faults it records, grouped:</p>
+
+<table>
+<caption>What status register 1 records</caption>
+<thead>
+<tr><th>Bits</th><th>Fault</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>any sequencer error, a summary</td></tr>
+<tr><td>1 to 4</td><td>errors reported by the processor array and by the I/O system</td></tr>
+<tr><td>5, 6, 15</td><td>a parity error in a microword, in a word from the input FIFO, or in the scratch RAM</td></tr>
+<tr><td>7 to 9</td><td>a memory address below, between or above the two windows of <a data-term="bounds-checking">bounds checking</a></td></tr>
+<tr><td>10, 11</td><td>a parity error in data read back from the processor chips</td></tr>
+<tr><td>12 to 14</td><td>the scratch-RAM address counter running past either end; the sequencer chip&rsquo;s stack full</td></tr>
+<tr><td>16, 17</td><td>temperature warnings</td></tr>
+<tr><td>18</td><td>a trap forced by the microcode</td></tr>
+<tr><td>20</td><td>a glitch on the clock from the Nexus</td></tr>
+<tr><td>31</td><td>a signal from the Nexus, its composite error (explained below)</td></tr>
+</tbody>
+</table>
+
+<p>Bit 19 reports the state of the input FIFO, not an error. Bits 21 to
+30 are reserved: nothing drives them on the drawing, so the resistors
+that hold an undriven line of the bus high make them read as 1
+<ref>ARC61 tape 2, cm-optional hardware/beta/f5300/ucc-defs.sbin4; SEQSCH sheet 5</ref>.
+The parity checks rest on the extra bit that every microword carries so
+that its count of 1s is odd (<a data-chapter="microword"></a>); the board
+checks every word as it enters the
+<a data-term="pipeline-register">pipeline register</a>
+<ref>SEQSCH sheets 22, 28</ref>.</p>
+
+<p>Three bits of the main control register are masks. A mask is a bit
+that, when set, tells the hardware to ignore a kind of error: one for
+sequencer errors, one for errors from the processor array and one for
+errors from the I/O system <ref>ARC611 sys/cm.c</ref>. On the drawings, a
+<a data-term="pal">PAL</a> combines the recorded errors under the three
+masks into two signals. One goes to the Nexus; the other is the summary
+in bit 0 <ref>SEQSCH sheet 22</ref>. Neither goes straight to the part
+that makes traps. That part takes, among its inputs, an error line that
+comes back from the Nexus <ref>SEQSCH sheet 22</ref>.</p>
+
+<p>Bit 31 of status register 1 shows a second signal from the Nexus, on a
+line of its own. The register definitions call it the Nexus&rsquo;s
+composite error <ref>ARC61 tape 2, cm-optional hardware/beta/f5300/ucc-defs.sbin4; SEQSCH sheet 5</ref>.
+Composite means made of several parts. The name suggests that the Nexus
+combines several errors into this one signal, but no document says
+which. With the error mask clear, the tests find bit 31 set whenever they
+force an error
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.</p>
+
+<p class="inference">The error line into the trap logic carries the same
+composite error, and an error reaches the trap logic by a round trip: out
+to the Nexus as the sequencer&rsquo;s error, back as the composite error,
+which then raises vector 0. If the Nexus combines the errors of all the
+sequencers it serves, one sequencer&rsquo;s error can trap all of them.
+The drawings show the two lines from the Nexus separately and no direct
+path from the error register to the trap logic, and no drawing of the
+Nexus is available.</p>
+
+<p>For two errors the tests settle the rule. A forced parity error in a
+microword, and one in the scratch RAM, each send the sequencer to vector
+0, but only when traps are switched on and the sequencer error mask is
+clear; with the mask set, or with traps switched off, the test expects no
+trap <ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.
+With the error mask clear, each of the three errors the tests force,
+the two parity errors and the forced trap, sets its own bit in status
+register 1, bit 0 and bit 31
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.</p>
+
+<p class="inference">Every other error recorded in status register 1 also
+sets bits 0 and 31 and traps through vector 0. No test checks it; the
+reference manual infers it from the shared path
+(<a data-microcode="4.7"></a>).</p>
+
+<p>Traps can be switched on and off by the microword: the same encoded
+field that forces a trap has a code for each
+<ref>rev-4-uwdefs, ENC FLD A</ref>. The code at vectors 0 to 3 does not
+switch them back on; the code at vectors 4 and 5 does, and so do the
+words at 0xFFF8 to 0xFFFF <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.
+The front end can ask for the same switch with a command. Its routine
+switches traps on if its argument is not 0, and off if it is
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.</p>
+
+<p>The loader sends that command once, asking for traps on, but at a
+point in its work where every first argument reaches its routine as 0
+(<a data-chapter="dispatch"></a>). So the command switches traps off
+<ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+<span class="certainty unknown">What a reset does to the switch is not
+known</span>: the equations of the PAL that holds it are not on the
+drawings (below). Unless the resets of the loader&rsquo;s later restarts
+switch traps on, the loader leaves the machine with traps off, and they
+stay off until another such command with an argument other than 0, or a
+front-end trap 4 or 5, whose code switches them on
+(<a data-chapter="cold-boot"></a>; <a data-manual="16.4"></a>).
+<span class="certainty inference">The start-up program of the 1991 Lisp
+software also clears the sequencer&rsquo;s registers before it asks for traps,
+and very likely ends the same way</span>
+<ref>ARC61 tape 2, cm-optional boot/beta/f6101/init.lisp</ref>.</p>
+
+<p class="inference">Taking an error trap or a forced trap, vector 0 or
+3, switches further traps off, and the handlers the front end sends the
+sequencer to switch them back on. That fits the code at the vectors, and
+no test takes two traps in a row; but the 1991 sources do not say it.</p>
+
+<p class="unknown">Whether a trap from the front end also switches traps
+off is not known. <a href="traps.html#traps-1987">The plan of
+1987</a>, below, says it does not; the reference manual lists the
+question as open
+(<a data-manual="22"></a>).</p>
+
+<p class="unknown">Whether the masks for array errors and I/O errors also
+stop traps, or only hide the errors from the summary, is not known. The
+answer is in the equations programmed into the PALs, which the drawings
+do not give.</p>
+
+<h2 id="trap-logic">The trap logic on the drawings</h2>
+
+<p>The whole mechanism fits on one sheet of the sequencer board&rsquo;s
+drawings, sheet 22, titled &ldquo;trap logic&rdquo;
+<ref>SEQSCH sheet 22</ref>. Its parts are PALs, and each is drawn with
+its inputs and outputs but without the logic inside it. Three PALs in the
+middle of the sheet record the errors; <a data-fig="seqsch-trap-pal"></a>
+shows the two on the right that decide what to do about them.</p>
+
+<figure data-fig="seqsch-trap-pal" data-crop="SEQSCH" data-page="22"
+ data-box="0.631 0.125 0.972 0.83" data-dpi="200"
+ data-alt="Part of a schematic sheet. At the top, a chip labelled error PAL takes seventeen saved error signals, such as bound errors, parity errors, a sync error, stack full and a saved microcode trap, and three mask inputs for CM, I/O and microcontroller errors, and drives two outputs, UC ERROR and LOCAL ERR. Below, a chip labelled trap PAL, clocked by its own trap clock, takes the Nexus error, three host trap bits, four encoded field bits, the host error reset, bad microword parity, the forced trap and the microcontroller error mask, and puts out three trap vector bits, a trap enable status, the bus select PL OE, a signal that clears the host trap, and two combined signals, COMP ERR OUT and COMP TRAP.">
+<figcaption>The error PAL and the trap PAL, from sheet 22, &ldquo;trap
+logic&rdquo;, of the 1987 drawings of the sequencer board
+<ref>SEQSCH sheet 22</ref>.</figcaption>
+</figure>
+
+<p>One PAL, the trap PAL, makes every decision. It is a registered PAL,
+whose outputs change only on its clock, and it takes in every source of
+a trap <ref>SEQSCH sheet 22</ref>:</p>
+
+<ul>
+<li>the error line from the Nexus;</li>
+<li>the front end&rsquo;s three-bit trap request;</li>
+<li>four bits of the microword&rsquo;s encoded field, which carry the
+codes that force a trap and switch traps on and off;</li>
+<li>a separate signal named for the forced trap;</li>
+<li>a bad parity in the current microword;</li>
+<li>the front end&rsquo;s &ldquo;reset error&rdquo; bit and the sequencer
+error mask.</li>
+</ul>
+
+<p>Its outputs say what to do <ref>SEQSCH sheets 8, 22</ref>:</p>
+
+<ul>
+<li>a three-bit vector number;</li>
+<li>a select signal that, when a trap is taken, puts the vector instead
+of the microword&rsquo;s literal on the branch-address bus;</li>
+<li>the signal that clears the front end&rsquo;s request;</li>
+<li>a status bit for traps switched on, which nothing else on the board
+uses;</li>
+<li>two signals that tell the rest of the board a trap is happening. One
+of them goes to the clock logic and the logic that runs or stops the
+sequencer; the other becomes the exception signal the front end sees,
+described below.</li>
+</ul>
+
+<p>The address is built from two halves. A multiplexer puts a 0 and the
+three-bit vector number on the four lowest bits of the branch-address
+bus, and the two trap-mux PALs drive the fourteen bits above them with
+1s <ref>SEQSCH sheet 22; ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.
+At the same time a fourth PAL, the trap instruction PAL, replaces the
+microword&rsquo;s instruction to
+the sequencer chip, and its choice of branch source, on their way to the
+chip (<a data-fig="seqsch-trap-vector"></a>) <ref>SEQSCH sheet 22</ref>.</p>
+
+<figure data-fig="seqsch-trap-vector" data-crop="SEQSCH" data-page="22"
+ data-box="0.035 0.445 0.31 0.865" data-dpi="200"
+ data-alt="Part of a schematic sheet. At the top, a multiplexer chip passes either literal bits 3 to 0 or a constant and the three trap vector bits onto branch-address bus bits 3 to 0, chosen by the signal PL OE. Below, a chip labelled trap inst PAL takes the four sequencer instruction bits and the branch-source select from the microword, and the signal PL OE, and puts out the four instruction bits and the branch-source select that go on to the sequencer.">
+<figcaption>The vector multiplexer and the trap instruction PAL, from the
+same sheet <ref>SEQSCH sheet 22</ref>.</figcaption>
+</figure>
+
+<p>So a trap needs nothing special from the sequencer chip. The
+<a data-term="am2910">Am2910</a> family has an output that can switch on
+a third source of addresses for its next jump, such as the first address
+of a routine that handles an outside event, but on the CM-2 board it is
+not connected <ref>IDT410 pp. 2, 5-6; SEQSCH sheet 21</ref>. A trap reaches the sequencer chip the way an
+ordinary jump does, through its branch-address input, with the trap
+logic supplying both the address and the instruction.</p>
+
+<p class="inference">A trap is decided in one cycle and takes effect in
+the next, and the instruction put in the microword&rsquo;s place is a jump
+to the address on the branch-address bus. That follows from the
+registered PAL and the two signals it drives, but the PAL equations that
+would confirm it are not on the drawings.</p>
+
+<p><strong>The address the front end sees.</strong>
+<a data-chapter="sequencer-board"></a> showed that the micro-address has
+two more bits, 17 and 16, than the control store
+uses. A trap sets bits 17 to 4 to 1s and bits 3 to 0 to the vector
+number. The trap test forces front-end trap n and expects to find the
+sequencer at 0x3FFF0 + n, an 18-bit address. The control store ignores
+the top two bits, so the word actually fetched is the one at 0xFFF0 + n.
+The next jump to a literal address reloads the two bits from the
+literal, so after the vector&rsquo;s jump to itself the front end sees
+0xFFF3, not 0x3FFF3
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4; SEQSCH sheets 7, 23-25</ref>.</p>
+
+<p class="inference">A forced trap takes vector 3 although it also raises
+the composite error that leads to vector 0. Either the trap PAL prefers
+the forced trap, or the composite error, coming back through the Nexus,
+arrives after the trap has switched traps off. The sources allow both.</p>
+
+<p class="unknown">Which source wins when two arrive in the same cycle,
+and whether vectors 1 and 2 are ever produced, are not known. A copy of
+the PAL&rsquo;s programming, or a test that forces two errors at once,
+would settle them; the reference manual lists them in its question 13
+(<a data-manual="22"></a>).</p>
+
+<h2 id="front-end-learns">What the front end learns</h2>
+
+<p>A trapped sequencer has stopped doing useful work, and it is the front
+end&rsquo;s job to find out why. Three things help it.</p>
+
+<p><strong>The saved state.</strong> The sequencer keeps the
+micro-address and the whole microword of the word that trapped. With one
+bit of the main control register set, the front end reads them through
+the registers it normally uses to load the control store
+<ref>ARC61 tape 2, cm-optional hardware/error/f6101/ucc-error.lisp</ref>
+(<a data-chapter="febi"></a>). Its error handler uses the address: if it
+lies inside the dispatch table, the handler reports a call to an
+undefined function; anywhere else, it looks the address up in the trap
+table to name the error
+<ref>ARC61 tape 2, cm-optional hardware/error/f6101/software-error.lisp</ref>.</p>
+
+<p><strong>Status register 1</strong>, with the error bits of the
+previous section.</p>
+
+<p><strong>The exception signal.</strong> The trap PAL&rsquo;s second
+signal leaves the sequencer as an exception line to the Nexus
+<ref>SEQSCH sheets 8, 22</ref>, and the interface board in the front end
+shows it as one bit of its status
+<ref>ARC611 sys/cmreg.h</ref>. This signal is the
+<dfn data-term="cm-exception" data-gloss="The signal by which the CM-2 tells the front end that an error has stopped the sequencer. The front end's interface board shows it in its status and can turn it into an interrupt.">CM exception</dfn>.
+The board can also turn it into an interrupt: a signal that makes the
+front end&rsquo;s processor put aside what it is doing and run a
+handler <ref>ARC611 sys/cmreg.h</ref>.</p>
+
+<p>What happens next is up to software on the front end. The 1988 paper
+describes a helper program, written in Lisp, that examines the hardware
+to find the cause. The user decides where its report goes and what
+follows it; a program that has not said otherwise is stopped
+<ref>OS88 p. 6</ref>.</p>
+
+<p>Errors are not always found at once. Because a program usually checks
+for them only when it reads a result, an error may wait some time before
+anyone notices, as <a data-chapter="dispatch"></a> explained. The bits
+of status register 1 stay set meanwhile
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>,
+and, as the 1988 paper puts it, an error does not cost the machine its
+state <ref>OS88 p. 9</ref>.</p>
+
+<h2 id="breakpoints">Breakpoints</h2>
+
+<p>A trap jumps; a
+<dfn data-term="breakpoint" data-gloss="A stop in the microcode: a microword with its breakpoint bit set holds the sequencer until the front end sets a continue bit.">breakpoint</dfn>
+stops. One bit of every microword is the breakpoint bit. A microword
+with it set holds the sequencer until the front end sets a
+&ldquo;continue&rdquo; bit in the main control register
+<ref>rev-4-uwdefs, BREAKPOINT</ref>, and another bit of that register
+tells the front end that a breakpoint has been reached
+<ref>ARC611 sys/cm.c</ref>.</p>
+
+<p>The shipped microcode uses no breakpoints: none of its microwords has
+the bit set
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. Thinking Machines&rsquo;
+trap test uses them. Before it forces front-end trap n, it places a
+breakpoint at the address the trap produces, 0x3FFF0 + n, and afterwards
+it checks the saved micro-address
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-traps.sbin4</ref>.
+Its tool sets the bit by reading the microword at that address through
+the control-store registers and writing it back, with no mask on the
+address <ref>ARC61 tape 2, cm-optional hardware/sequencer/f5301/control-store-utilities.sbin4, control-store.sbin4; SEQSCH sheet 7</ref>.
+<span class="certainty inference">The control store again uses only the
+low 16 bits, so the breakpoint lands in the word at 0xFFF0 + n, the one
+the trap fetches</span> (<a data-microcode="4.7"></a>).</p>
+
+<h2 id="traps-1987">The plan of 1987</h2>
+
+<p>A Thinking Machines design document for the sequencer, of March 1987,
+describes an earlier form of the same scheme <ref>DEF5 p. 18</ref>:</p>
+
+<ul>
+<li>eight vectors, numbered as in 1991 and listed by priority: the
+Nexus&rsquo;s composite error first, two reserved vectors, the
+microcode&rsquo;s own trap, then the four front-end traps;</li>
+<li>a trap is a plain jump that remembers no return address;</li>
+<li>an error trap or a microcode trap stops the sequencer and switches
+traps off, and the state at the error is saved; a front-end trap does
+neither and saves nothing;</li>
+<li>the front end, finding the sequencer stopped, looks at the saved
+state, lets the sequencer run the trap&rsquo;s code, which may be a
+jump to itself, and then sends it elsewhere with a front-end trap; the
+microcode switches traps back on as it leaves, or the front end does by
+resetting the errors.</li>
+</ul>
+
+<p>Minutes of a design review of December 1986 add three points about
+parity errors in a microword <ref>DEF5 p. 30</ref>. Such an error in one
+of four sequencers traps all four, the faulty one a step sooner. The
+software will not use the parity-error trap to report errors it finds
+itself; the microcode has its own trap code for that. And on a real
+parity error, the error handler should find the failed bit by reading
+the good word from the other three sequencers.</p>
+
+<p>Much of this matches the 1991 machine: the numbering, and the
+self-loops at vectors 0 and 3. The front-end rule fits the code too:
+of the eight vectors, only the handlers at 4 and 5 switch traps on, and
+a front-end trap is how the front end moves on a sequencer that an error
+has stopped. One point needs care. In 1987 the composite error outranks
+the microcode&rsquo;s trap, so a forced trap that also raised the
+composite error would have gone to vector 0, while the 1991 test expects
+vector 3.</p>
+
+<p class="inference">Either the priority changed after 1987, or it did
+not and the composite error, which goes out to the Nexus and comes back,
+arrives only after the forced trap has been taken. Which of the two
+holds is not known (<a data-microcode="4.7"></a>).</p>
+
+<p class="unknown">Whether the 1991 boards still stop the sequencer on
+an error trap is not known.</p>
+
+<section class="in-short">
+<ul>
+<li>A trap overrides the microword&rsquo;s choice of next address and
+sends the sequencer to one of eight trap vectors, 0xFFF0 to 0xFFF7, at
+the top of the control store.</li>
+<li>Vector 0 is taken on an error line from the Nexus, which the parity
+errors raise and which, by an inference, carries the Nexus&rsquo;s
+composite error; vector 3 on a microword that forces a trap; vectors 4 to
+7 on the front end&rsquo;s request. Vectors 1 and 2 are reserved.</li>
+<li>The front end&rsquo;s requests cannot be refused, and the forced
+trap, by a strong inference, cannot be switched off either; the parity
+errors tested trap only when traps are on and the error mask is
+clear.</li>
+<li>The microcode reports its own errors with forced traps, and the front
+end names each one by looking up the saved micro-address in the trap
+table.</li>
+<li>Status register 1 records which errors happened, and the CM exception
+tells the front end that something did.</li>
+<li>A breakpoint bit in a microword stops the sequencer until the front
+end lets it continue; the shipped microcode uses none.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The trap vectors and what raises them come from Thinking
+Machines&rsquo; own tests of the sequencer, on the 1991 software tapes,
+whose compiled code was read for the addresses and settings they expect,
+and from the Lisp source of the microcode. The code at each vector comes
+from the decoded microcode image. The trap logic, the error registers and
+the exception line come from the sequencer board&rsquo;s drawings of
+1987, and the error register&rsquo;s bit names from the register
+definitions on the same tapes. Thinking Machines&rsquo; definition of the
+sequencer of March 1987 gives the earlier plan. The front end&rsquo;s
+side comes from the loader of the 1992 system software, the error handlers on the tapes and
+the 1988 paper on the operating system. The microcode companion gives the
+full account in <a data-microcode="4.7"></a>, and the reference
+manual summarizes it in <a data-manual="8.5"></a> and lists what
+is still open as question 13 of <a data-manual="22"></a>.</p>
+</section>

@@ -1,0 +1,172 @@
+cm2-array-test 1
+# The matrix boards' bus-parity clear and status read, as the 1991 cold
+# boot issues them (manual 16.4; design-array 7.2), on a machine of two
+# boards whose memory has 65,536 bits per processor. Step 4 clears the
+# bus parity of every board number from 0 to 127, attached or not: a
+# LOADI of data 0 at address 0 whose chip-select value has bit 12 set,
+# the board number in bits 11:5 and register 2 in bits 4:0. The chips
+# take each LOADI with no chip selected, so A takes the data and COND
+# clears everywhere; the boards change nothing, and no chip's memory
+# changes. Step 8 clears the attached boards again, then reads each
+# one's status register, register 0, with a READ at address 0. A working
+# board answers with bits 11:0 clear, the bits the error mask covers,
+# among them bit 8, the thermal warning the hot-board check looks for;
+# bit 15 clear, the configuration memory not busy; and the memory-part
+# code 1 for 65,536 bits in bits 14:12, which is 0x1000 (inference
+# board-status).
+machine processors 1024 memory-bits 65536 chip beta
+cite ARC61 tape 2 cm-optional boot/beta/f6101/boot.lisp, boot/beta/f6101/init.lisp, paris/hardware/common/f6101/common-ucode-interface.lisp, defs/beta/f6101/matrix-board-specification.sbin4; ARC611 etc.sun4/coldboot-paris, static analysis; manual 5.8, 16.4; design-array 7.2
+init memory chip=0 row=0 data=0x5a5a
+init memory chip=63 row=0 data=0xa5a5
+init plane a chip=0 value=0x1234
+init plane cond chip=0 value=0xffff
+init plane cond chip=63 value=0xffff
+# Step 4: the bus-parity clear of boards 0 to 127.
+loadi addr=0 data=0 chip-select=0x1002
+loadi addr=0 data=0 chip-select=0x1022
+loadi addr=0 data=0 chip-select=0x1042
+loadi addr=0 data=0 chip-select=0x1062
+loadi addr=0 data=0 chip-select=0x1082
+loadi addr=0 data=0 chip-select=0x10a2
+loadi addr=0 data=0 chip-select=0x10c2
+loadi addr=0 data=0 chip-select=0x10e2
+loadi addr=0 data=0 chip-select=0x1102
+loadi addr=0 data=0 chip-select=0x1122
+loadi addr=0 data=0 chip-select=0x1142
+loadi addr=0 data=0 chip-select=0x1162
+loadi addr=0 data=0 chip-select=0x1182
+loadi addr=0 data=0 chip-select=0x11a2
+loadi addr=0 data=0 chip-select=0x11c2
+loadi addr=0 data=0 chip-select=0x11e2
+loadi addr=0 data=0 chip-select=0x1202
+loadi addr=0 data=0 chip-select=0x1222
+loadi addr=0 data=0 chip-select=0x1242
+loadi addr=0 data=0 chip-select=0x1262
+loadi addr=0 data=0 chip-select=0x1282
+loadi addr=0 data=0 chip-select=0x12a2
+loadi addr=0 data=0 chip-select=0x12c2
+loadi addr=0 data=0 chip-select=0x12e2
+loadi addr=0 data=0 chip-select=0x1302
+loadi addr=0 data=0 chip-select=0x1322
+loadi addr=0 data=0 chip-select=0x1342
+loadi addr=0 data=0 chip-select=0x1362
+loadi addr=0 data=0 chip-select=0x1382
+loadi addr=0 data=0 chip-select=0x13a2
+loadi addr=0 data=0 chip-select=0x13c2
+loadi addr=0 data=0 chip-select=0x13e2
+loadi addr=0 data=0 chip-select=0x1402
+loadi addr=0 data=0 chip-select=0x1422
+loadi addr=0 data=0 chip-select=0x1442
+loadi addr=0 data=0 chip-select=0x1462
+loadi addr=0 data=0 chip-select=0x1482
+loadi addr=0 data=0 chip-select=0x14a2
+loadi addr=0 data=0 chip-select=0x14c2
+loadi addr=0 data=0 chip-select=0x14e2
+loadi addr=0 data=0 chip-select=0x1502
+loadi addr=0 data=0 chip-select=0x1522
+loadi addr=0 data=0 chip-select=0x1542
+loadi addr=0 data=0 chip-select=0x1562
+loadi addr=0 data=0 chip-select=0x1582
+loadi addr=0 data=0 chip-select=0x15a2
+loadi addr=0 data=0 chip-select=0x15c2
+loadi addr=0 data=0 chip-select=0x15e2
+loadi addr=0 data=0 chip-select=0x1602
+loadi addr=0 data=0 chip-select=0x1622
+loadi addr=0 data=0 chip-select=0x1642
+loadi addr=0 data=0 chip-select=0x1662
+loadi addr=0 data=0 chip-select=0x1682
+loadi addr=0 data=0 chip-select=0x16a2
+loadi addr=0 data=0 chip-select=0x16c2
+loadi addr=0 data=0 chip-select=0x16e2
+loadi addr=0 data=0 chip-select=0x1702
+loadi addr=0 data=0 chip-select=0x1722
+loadi addr=0 data=0 chip-select=0x1742
+loadi addr=0 data=0 chip-select=0x1762
+loadi addr=0 data=0 chip-select=0x1782
+loadi addr=0 data=0 chip-select=0x17a2
+loadi addr=0 data=0 chip-select=0x17c2
+loadi addr=0 data=0 chip-select=0x17e2
+loadi addr=0 data=0 chip-select=0x1802
+loadi addr=0 data=0 chip-select=0x1822
+loadi addr=0 data=0 chip-select=0x1842
+loadi addr=0 data=0 chip-select=0x1862
+loadi addr=0 data=0 chip-select=0x1882
+loadi addr=0 data=0 chip-select=0x18a2
+loadi addr=0 data=0 chip-select=0x18c2
+loadi addr=0 data=0 chip-select=0x18e2
+loadi addr=0 data=0 chip-select=0x1902
+loadi addr=0 data=0 chip-select=0x1922
+loadi addr=0 data=0 chip-select=0x1942
+loadi addr=0 data=0 chip-select=0x1962
+loadi addr=0 data=0 chip-select=0x1982
+loadi addr=0 data=0 chip-select=0x19a2
+loadi addr=0 data=0 chip-select=0x19c2
+loadi addr=0 data=0 chip-select=0x19e2
+loadi addr=0 data=0 chip-select=0x1a02
+loadi addr=0 data=0 chip-select=0x1a22
+loadi addr=0 data=0 chip-select=0x1a42
+loadi addr=0 data=0 chip-select=0x1a62
+loadi addr=0 data=0 chip-select=0x1a82
+loadi addr=0 data=0 chip-select=0x1aa2
+loadi addr=0 data=0 chip-select=0x1ac2
+loadi addr=0 data=0 chip-select=0x1ae2
+loadi addr=0 data=0 chip-select=0x1b02
+loadi addr=0 data=0 chip-select=0x1b22
+loadi addr=0 data=0 chip-select=0x1b42
+loadi addr=0 data=0 chip-select=0x1b62
+loadi addr=0 data=0 chip-select=0x1b82
+loadi addr=0 data=0 chip-select=0x1ba2
+loadi addr=0 data=0 chip-select=0x1bc2
+loadi addr=0 data=0 chip-select=0x1be2
+loadi addr=0 data=0 chip-select=0x1c02
+loadi addr=0 data=0 chip-select=0x1c22
+loadi addr=0 data=0 chip-select=0x1c42
+loadi addr=0 data=0 chip-select=0x1c62
+loadi addr=0 data=0 chip-select=0x1c82
+loadi addr=0 data=0 chip-select=0x1ca2
+loadi addr=0 data=0 chip-select=0x1cc2
+loadi addr=0 data=0 chip-select=0x1ce2
+loadi addr=0 data=0 chip-select=0x1d02
+loadi addr=0 data=0 chip-select=0x1d22
+loadi addr=0 data=0 chip-select=0x1d42
+loadi addr=0 data=0 chip-select=0x1d62
+loadi addr=0 data=0 chip-select=0x1d82
+loadi addr=0 data=0 chip-select=0x1da2
+loadi addr=0 data=0 chip-select=0x1dc2
+loadi addr=0 data=0 chip-select=0x1de2
+loadi addr=0 data=0 chip-select=0x1e02
+loadi addr=0 data=0 chip-select=0x1e22
+loadi addr=0 data=0 chip-select=0x1e42
+loadi addr=0 data=0 chip-select=0x1e62
+loadi addr=0 data=0 chip-select=0x1e82
+loadi addr=0 data=0 chip-select=0x1ea2
+loadi addr=0 data=0 chip-select=0x1ec2
+loadi addr=0 data=0 chip-select=0x1ee2
+loadi addr=0 data=0 chip-select=0x1f02
+loadi addr=0 data=0 chip-select=0x1f22
+loadi addr=0 data=0 chip-select=0x1f42
+loadi addr=0 data=0 chip-select=0x1f62
+loadi addr=0 data=0 chip-select=0x1f82
+loadi addr=0 data=0 chip-select=0x1fa2
+loadi addr=0 data=0 chip-select=0x1fc2
+loadi addr=0 data=0 chip-select=0x1fe2
+expect plane a chip=0 value=0x0000
+expect plane cond chip=0 value=0x0000
+expect plane cond chip=63 value=0x0000
+expect memory chip=0 row=0 data=0x5a5a
+expect memory chip=63 row=0 data=0xa5a5
+# Step 8: the bus-parity clear of the attached boards, 0 and 1.
+loadi addr=0 data=0 chip-select=0x1002
+loadi addr=0 data=0 chip-select=0x1022
+# Step 8: the status read of each attached board.
+read addr=0 chip-select=0x1000
+nop
+nop
+expect sense section=0 read=0x1000
+read addr=0 chip-select=0x1020
+nop
+nop
+expect sense section=0 read=0x1000
+expect memory chip=0 row=0 data=0x5a5a
+expect inference board-status
+expect inference chip-select-decode

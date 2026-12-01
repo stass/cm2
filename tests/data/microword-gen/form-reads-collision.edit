@@ -1,0 +1,14 @@
+# A formed member instr_reads, whose hook is microword_form_instr_reads,
+# and a field= member microword_form_instr, whose table of fields read is
+# microword_form_instr_reads too.
+# expect: the generated name microword_form_instr_reads is not unique
+@@ old
+member cycle instr 16 formed=
+@@ new
+member cycle instr_reads 16 formed=
+@@ end
+@@ old
+member cycle cm_op 3 field=
+@@ new
+member cycle microword_form_instr 3 field=
+@@ end

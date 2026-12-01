@@ -1,0 +1,11 @@
+# A field the allowlist admits with any value gains a role: WCS-SP-2
+# gates the inference recorder's read of bound_error. The allowlist still
+# admits it, so the counting word's read sets must refuse a word with
+# WCS-SP-2 set and accept one with it clear
+# (tests/tools/seq-skip-allowlist.sh).
+# field: WCS-SP-2
+@@ old
+formed=LIT-VERT,PMODE,ARG-INSTR,CM-OP-SF,SPRINT-OP-SF,STATIC-FPARG-INSTR view=ybus@ARG-INSTR,odd@CM-OP-SF,bound_error@CM-OP-SF+SPRINT-OP-SF bits=
+@@ new
+formed=LIT-VERT,PMODE,ARG-INSTR,CM-OP-SF,SPRINT-OP-SF,STATIC-FPARG-INSTR,WCS-SP-2 view=ybus@ARG-INSTR,odd@CM-OP-SF,bound_error@CM-OP-SF+SPRINT-OP-SF+WCS-SP-2 bits=
+@@ end

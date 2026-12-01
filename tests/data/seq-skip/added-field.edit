@@ -1,0 +1,15 @@
+# A field the table gains: TEST-ADDED, two bits that contain the spare
+# bits WCS-SP-8 and WCS-SP-9. Idle skipping's allowlist does not name it,
+# so a counting word with TEST-ADDED nonzero must be refused and one with
+# it zero accepted (tests/tools/seq-skip-allowlist.sh).
+# field: TEST-ADDED
+@@ old
+field WCS-SP-8 126 1
+@@ new
+field TEST-ADDED 126 2
+  kind number
+  means a field added by the allowlist test
+  cite S-UWDEFS:0xbed0
+
+field WCS-SP-8 126 1
+@@ end

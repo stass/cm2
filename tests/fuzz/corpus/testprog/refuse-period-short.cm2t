@@ -1,0 +1,4 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta
+repeat 2 period=2
+nop

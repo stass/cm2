@@ -1,0 +1,25 @@
+cm2-array-test 1
+# The global latch takes the NOR over the chip's processors of COND AND
+# carry, and the global pin, with Global-Enable set, the OR of the same
+# term: with the carry table all ones and COND clear the line stays low
+# and the latch reads 1; with COND set in one processor the line rises
+# and the latch reads 0.
+machine processors 32 memory-bits 64 chip beta
+cite BETA pp. 8, 16, 29; ARC61 tape 2 cm-optional diagnostics/chip/f6102/global-tester.sbin4; design-array 6.10
+init chip chip=0 global-enable=1
+init chip chip=1 global-enable=1
+loadb cond=context
+loada aluc=0xff
+store flagw=zero
+nop
+expect sense global=0
+expect chip chip=0 global-latch=1
+expect chip chip=1 global-latch=1
+init plane flag1 chip=1 value=0x0100
+loadb cond=context
+loada aluc=0xff
+store flagw=zero
+nop
+expect sense global=1
+expect chip chip=0 global-latch=1
+expect chip chip=1 global-latch=0

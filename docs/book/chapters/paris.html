@@ -1,0 +1,691 @@
+<p class="lede">Everything so far has been hardware: processors, memory, the
+sequencer and its microcode. A programmer of the CM-2 saw none of it
+directly. The lowest level Thinking Machines offered its customers was
+Paris, a library of parallel operations called from an ordinary program on
+the front end. This chapter shows the machine as Paris presents it: sets of
+virtual processors, fields of memory, flags and addresses. It also shows
+how one physical processor plays the part of several, and what Paris
+promised, and did not promise, about numbers.</p>
+
+<h2 id="paris-library">A library of parallel operations</h2>
+
+<p><a data-chapter="big-idea"></a> introduced Paris as the CM-2&rsquo;s
+lowest public programming interface. Its manual places it at the very
+bottom of the ways in which the front end can control the processors
+<ref>PARIS60 p. 21</ref>. Below Paris lie the two levels this book has
+followed so far: the microcode, which the sequencer runs, and the
+nanoinstructions, which the processors carry out. Thinking Machines called
+Paris a &ldquo;macroinstruction set&rdquo; because it is about as rich as
+the instruction set of an ordinary computer of the day, such as the VAX
+<ref>PARIS60 p. 21</ref>.</p>
+
+<p>Paris is not a language with a compiler of its own. It is a library.
+A program written in an ordinary language runs on the front end and uses
+Paris through functions, macros and variables. A call to one of the
+functions sends <a data-term="macroinstruction">macroinstructions</a> to
+the sequencer, and the variables answer questions about the machine, for
+instance how many processors the program has <ref>PARIS60 p. 21</ref>.
+There was a Lisp library, a C library and a Fortran library. All three
+offer the same operations; only the spelling of the calls and the data
+types follow the host language <ref>PARIS60 p. 21; TS90 p. 79</ref>.</p>
+
+<p>There are operations for arithmetic on whole numbers, signed or
+unsigned, and on floating-point numbers; for messages from one processor
+to another; and for moving data between the processors and the front end
+<ref>PARIS60 p. 21</ref>. The 1990 Technical Summary sorts them into
+groups: managing memory, arithmetic (from add and multiply to square root,
+sine and the hyperbolic functions), operations on bit fields (the logical
+operations, move and swap), communication through the router and the grid,
+scans and spreads, and transfers to and from the front end
+<ref>TS90 pp. 84-87</ref>.</p>
+
+<p>Paris was meant above all as a base for higher-level languages
+<ref>PARIS60 p. 21</ref>. A program could call it directly from standard
+Lisp, C or Fortran, or from within the CM-2&rsquo;s own languages
+<ref>PARIS60 p. 699</ref>, which <a data-chapter="languages"></a>
+describes. The manual this chapter mostly follows is the reference manual
+for version 6.0, revised in February 1991 from a first printing of
+February 1989 <ref>PARIS60 p. 2</ref>. Its copy has the release notes for
+version 6.1, dated January 1992, bound in at the back. Paris 6.1 shipped
+with microcode version 6104 <ref>PARIS60 p. 699</ref>, the microcode that
+<a data-chapter="cold-boot"></a> loaded.</p>
+
+<p>When the Paris manual says &ldquo;the machine&rdquo;, it means the part
+of a CM-2 that the program is using. A user could be given 8,192, 16,384,
+32,768 or 65,536 processors <ref>PARIS60 p. 23</ref>; how a program
+obtains its share is the subject of <a data-chapter="driver"></a>. Paris
+variables report the size of that share: the number of physical
+processors, the memory of each one, including the part the system keeps for
+itself, and limits such as the longest integer every operation can handle,
+which is never less than 128 bits <ref>PARIS60 p. 37</ref>.</p>
+
+<h2 id="vp-sets">Sets of virtual processors</h2>
+
+<p>Chapter 1 explained the idea of the
+<a data-term="virtual-processor">virtual processor</a>: each real
+processor can play the part of several, and the
+<a data-term="vp-ratio">VP ratio</a> says how many. Paris turns the idea
+into the programmer&rsquo;s whole view of the machine. A program gives one
+virtual processor, a VP for short, to each element of its data
+<ref>PARIS60 p. 25</ref>. For an image of 512 by 128 pixels, that is
+65,536 VPs, one per pixel, arranged as a grid of the same shape
+<ref>TS90 p. 80</ref>.</p>
+
+<p>The VPs that belong to one collection of data form a
+<dfn data-term="vp-set" data-gloss="In Paris, a group of virtual processors created together for one collection of data, one virtual processor per element. Its size is fixed when it is made, and it has its own fields, flags and grid shape.">VP set</dfn>
+<ref>TS90 p. 80</ref>. A program may need more than one. The Technical
+Summary&rsquo;s example is a program that searches text: it works with
+articles at some times and with words at others, so it has one VP set with
+a VP per article and a second, much larger, with a VP per word
+<ref>TS90 p. 80</ref>. The rules for VP sets are few:</p>
+
+<ul>
+<li>A VP set is created and deleted by calls to Paris, and its size is
+fixed when it is created <ref>PARIS60 p. 25</ref>.</li>
+<li>The size must be a multiple of the number of physical processors
+<ref>TS90 p. 80</ref>, and the VP ratio, the size divided by that number,
+must be a power of two <ref>PARIS60 p. 25</ref>. So on 16,384 processors a
+VP set may have 16,384 VPs, or 32,768, or 65,536, and so on, doubling each
+time.</li>
+<li>Each VP set has a <a data-term="geometry">geometry</a>, the shape of
+its grid, which <a data-chapter="news"></a> described. A geometry has from
+1 to 31 dimensions, each a power of two in size, and a VP set may be given
+a new geometry at any time, provided the total stays the same: a
+16 &times; 512 &times; 2 set can become 64 &times; 256
+<ref>PARIS60 p. 29</ref>.</li>
+<li>Only one VP set is active at a time, the <strong>current</strong> VP
+set. The others are latent and execute nothing until the program makes
+one of them current with a Paris call <ref>PARIS60 p. 25; TS90 p. 81</ref>.</li>
+</ul>
+
+<p>Paris spreads each VP set over the whole machine, so that its VP ratio
+is as small as it can be <ref>PARIS60 p. 26</ref>. Every operation the
+program issues in the current set is then carried out by every physical
+processor once for each of its VPs. The manual&rsquo;s example has two VP
+sets, A with 64K VPs and B with 256K (65,536 and 262,144)
+<ref>PARIS60 p. 26</ref>:</p>
+
+<table>
+<caption>The VP ratios of two VP sets on machines of two sizes, from the
+Paris manual&rsquo;s example <ref>PARIS60 p. 26</ref>.</caption>
+<thead><tr><th>Physical processors</th><th>VP ratio of A (64K VPs)</th><th>VP ratio of B (256K VPs)</th></tr></thead>
+<tbody>
+<tr><td class="num">65,536</td><td class="num">1</td><td class="num">4</td></tr>
+<tr><td class="num">16,384</td><td class="num">4</td><td class="num">16</td></tr>
+</tbody>
+</table>
+
+<p>On the larger machine, an operation in set A is done once by each
+processor and an operation in set B four times. On the smaller machine the
+same program runs unchanged, doing everything four times as often. The time
+grows roughly in proportion, and the memory of each physical processor is
+divided among more VPs <ref>PARIS60 p. 23</ref>. Communication is less tidy than
+arithmetic, but the principle holds: a physical processor works through the
+operation&rsquo;s steps for every one of its VPs that takes part
+<ref>PARIS60 p. 26</ref>. The intent is that
+the programmer can forget the physical processors altogether; the
+Technical Summary calls them &ldquo;hardly visible&rdquo;
+<ref>TS90 p. 81</ref>.</p>
+
+<h2 id="paris-fields">Fields on the heap and on the stack</h2>
+
+<p>A new VP set has no memory except its flags <ref>PARIS60 p. 26</ref>.
+Memory is given to it in <a data-term="field">fields</a>. Chapter 2 used
+the word for a group of consecutive bits at the same address in every
+processor, and Paris uses it the same way: a field is some number of
+consecutive bits, of any length greater than zero, and giving a field to a
+VP set means giving one to every VP in it <ref>PARIS60 p. 26; TS90 p. 82</ref>.
+The hardware asks for no particular length or alignment, so a field can
+start at any bit and hold an integer or a floating-point number of almost
+any size <ref>PARIS60 p. 33</ref>.</p>
+
+<p>A program never sees the address of its fields. When Paris makes a new
+field it returns a
+<dfn data-term="field-id" data-gloss="In Paris, the value that names a field. The front-end program receives it when the field is made and passes it to every operation on that field, instead of a memory address.">field ID</dfn>,
+a value the program keeps on the front end and passes to every operation
+on the field <ref>PARIS60 pp. 26, 39</ref>. The manual&rsquo;s first
+example makes a 32-bit field and then sets it to 5.0 in every processor,
+handing the new field ID to the second call along with the two lengths of
+a single-precision number <ref>PARIS60 p. 39</ref>.</p>
+
+<p>The addresses behind the IDs are kept on the front end. The 1988 paper
+on the CM-2&rsquo;s operating system explains why one table is enough: every
+processor&rsquo;s memory is laid out the same way, so a single map, the
+field table, describes it for each program. The table sits in the
+user&rsquo;s own process on the front end, and the sequencer keeps some
+information about the fields used most recently <ref>OS88 p. 8</ref>. Because only the table
+knows where a field is, the system can move a program&rsquo;s memory: it
+copies the data and updates the table <ref>OS88 p. 8</ref>.</p>
+
+<p>Paris has two kinds of field, which differ in how their memory is
+managed <ref>PARIS60 p. 27; TS90 p. 82</ref>:</p>
+
+<ul>
+<li>A
+<dfn data-term="heap-field" data-gloss="A Paris field that can be made and freed in any order: the more flexible of the two kinds of Paris field, and the more costly to manage.">heap field</dfn>
+can be made and freed in any order, whatever VP sets the fields belong
+to. It is the more flexible kind and costs more to manage.</li>
+<li>A
+<dfn data-term="stack-field" data-gloss="A Paris field that must be freed in the reverse order of making, counting the fields of all VP sets together. It is cheaper to manage than a heap field.">stack field</dfn>
+can be made in any VP set at any time, but stack fields are freed newest
+first, with the fields of all VP sets in one sequence. A field made for set
+B on top of one made for set A must go before the field of A can be freed,
+although the two belong to different sets.</li>
+</ul>
+
+<p>The stack fields live on one stack, with a single stack pointer for all
+the processors. The 1987 Technical Summary describes it as a place for the
+automatic variables of compiled programs: one operation reserves space and
+checks that the stack has not overflowed, another gives the space back
+<ref>TS87 p. 23</ref>. Paris uses the stack for itself too. Most of its
+instructions take some temporary space there: a fixed amount, an amount in
+proportion to the VP ratio, or an amount with no set bound. Gets, scans and
+some sends are of the last kind, and a program that runs out of stack in
+one of them stops with a message about temporary memory
+<ref>PARIS60 pp. 706-707</ref>.</p>
+
+<p>Heap fields freed in any order leave holes. Paris compresses the heap
+automatically unless the program turns this off and does it itself, and a
+Paris call reports how many bits per VP are still free for either kind of
+field <ref>PARIS60 p. 47</ref>.</p>
+
+<p>The 1992 release notes give the practical limits. A field can be at
+most 65,535 bits long <ref>PARIS60 p. 704</ref>. Most operations take
+lengths of at most 4,095 bits, because only 12 bits of a length reach the
+microcode. Moves, swaps and transfers to and from single processors take
+16-bit lengths, and multiplication and division, which need scratch memory,
+generally stop at about 255 bits. Only lengths up to 128 bits for integers,
+and up to 96 plus 32 bits for floating-point numbers, are promised to work
+in every operation from one release to the next <ref>PARIS60 p. 705</ref>.</p>
+
+<h2 id="vp-memory">Many processors in one memory</h2>
+
+<p>How does one processor play four? In time, by doing the work four
+times: at a VP ratio of <var>n</var> the whole operation is repeated
+<var>n</var> times, once for each VP <ref>TS90 p. 93</ref>. For a 32-bit
+addition, one turn takes a processor a few tens of microseconds. The 1987
+Technical Summary&rsquo;s list of instructions gives about 26 microseconds
+for the addition and about 21 for a 32-bit move <ref>TS87 p. 17</ref>,
+while a later page of the same summary, and the 1990 summary, give 21 for
+the addition <ref>TS87 p. 25; TS90 p. 93</ref>.
+<span class="certainty inference">The later pages seem to have taken the
+move&rsquo;s time for the addition, so about 26 microseconds is the better
+figure</span>; the reference manual covers this
+(<a data-manual="1.2"></a>). Before each VP&rsquo;s turn,
+that VP&rsquo;s <a data-term="context-flag">context flag</a>, which is kept
+in memory, is loaded into one of the chip&rsquo;s flags so that it can
+condition the rest of the operation <ref>TS90 p. 91</ref>.
+<a href="bit-serial-arithmetic.html#flags-in-memory">Chapter 4</a> showed
+how the microcode moves flags between memory and the chip.</p>
+
+<p>In space, by keeping several copies of everything. The memory of one
+physical processor holds, for each VP set, as many copies of every field
+of that set as the set&rsquo;s VP ratio <ref>PARIS60 p. 26</ref>. Each copy
+lies at a different bit address, so the sequencer must know where each
+VP&rsquo;s copy starts.</p>
+
+<p>The manual for programs stored inside the sequencer, which
+<a data-chapter="imps-cmis"></a> describes, names the
+<a data-term="register">registers</a> of the sequencer that do this
+<ref>IMP p. 8</ref>:</p>
+
+<ul>
+<li>four <strong>pointer registers</strong>, each holding the address of a
+field in memory;</li>
+<li>four <strong>increment registers</strong>, holding &ldquo;stride&rdquo;
+values that one short command adds to the matching pointers;</li>
+<li>a register holding the number of times to repeat;</li>
+<li>for each of the four flags, a register holding the flag&rsquo;s
+<strong>base</strong> address, and registers holding the flags&rsquo;
+increments, again for stepping from one VP to the next.</li>
+</ul>
+
+<p>The manual says that this machinery is used for stepping through VPs,
+that Paris uses it in this way, and that Paris expects the increment
+registers and the repeat count to keep their values between its operations
+<ref>IMP pp. 8, 22</ref>. A worked example in the companion manual for
+low-level programmers starts from the assumption that two increment
+registers already hold the VP strides of the destination and the source
+<ref>CMIS p. 43</ref>.</p>
+
+<p>The recovered source of the Paris library shows where the copies go.
+Making a field, on the stack or on the heap, reserves one block of memory
+as long as the field&rsquo;s length times the current VP ratio, and sets
+the field&rsquo;s VP stride to its length. The copies of a field therefore
+lie side by side in that block, one field length apart: a field of
+<var>n</var> bits in a set with VP ratio <var>r</var> takes
+<var>r</var>&nbsp;&times;&nbsp;<var>n</var> bits, and its stride is
+<var>n</var>. A <em>physical</em> field, which has a single copy in each
+processor whatever the VP ratio, gets a stride of 0
+<ref>ARC61 tape 2, cm-optional paris/vp/f6001/vp-mechanism.lisp</ref>.
+Operands of different lengths therefore step by different amounts, and
+each pointer register has an increment register of its own. The layout
+suits the single stack, where fields of different VP sets are made and
+freed in strict order <ref>PARIS60 p. 27; TS87 p. 23</ref>: each field is
+one block on the stack, whatever its VP set.</p>
+
+<p>The 1991 microcode source has one general loop that plays the VPs,
+used by many of its routines
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp-uc.lisp</ref>:</p>
+
+<ul>
+<li>it counts down from the value in the register that holds the VP
+ratio;</li>
+<li>for each VP it loads the flags the operation needs, that VP&rsquo;s
+own, from memory into the chip&rsquo;s flags, runs the body of the
+operation, and stores the flags back;</li>
+<li>between VPs it adds each operand&rsquo;s stride to the operand&rsquo;s
+address, and each flag&rsquo;s increment to the flag&rsquo;s base
+address;</li>
+<li>at the end it puts the addresses back as they were.</li>
+</ul>
+
+<p>In that source the context flag has an increment of its own, and the
+carry, test and overflow flags share one, while the 1989 manual lists one
+for each of the four <ref>IMP p. 8</ref>. The front-end library remembers
+the four strides it last loaded, and sends a command to reload one only
+when the new value differs
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp.lisp</ref>;
+that is why Paris needs the increment registers left as it found them
+<ref>IMP p. 22</ref>. The reference manual covers this
+(<a data-manual="19.3"></a>), and <a data-chapter="example"></a> follows
+the loop through one addition.</p>
+
+<p><a data-fig="vp-layout"></a> draws the layout for a made-up VP set.
+<span class="synthetic">Synthetic example</span></p>
+
+<figure data-fig="vp-layout" data-svg="vp-layout.svg"
+ data-alt="Part a: one physical processor's memory drawn as a tall column, low bit addresses at the top. A synthetic VP set with VP ratio 4 has two 32-bit fields, A and B, and its context flags. Field A occupies bits 1,024 to 1,151 as four copies of 32 bits, one for each of VP 0 to VP 3; field B occupies bits 1,152 to 1,279 the same way; the four context flags occupy bits 1,280 to 1,283, one bit per VP. Arrows beside the column mark a stride of 32 bits between the copies of A and of B, and of 1 bit between the context flags. To the right, the sequencer's registers while an operation on A and B steps through the VPs: a pointer to A that steps 1,024, 1,056, 1,088, 1,120; a pointer to B that steps 1,152, 1,184, 1,216, 1,248; both strides 32; the context-flag base stepping 1,280 to 1,283 with increment 1; and a repeat count of 4. Part b: the 18-bit number that names one of these VPs in messages, for this VP ratio on 65,536 processors. Bits 17 to 2 name the physical processor; bits 1 and 0 name which of its four VPs.">
+<figcaption>(a) Four virtual processors in one processor&rsquo;s memory,
+laid out the way the Paris library lays out fields; the fields and
+addresses are synthetic. (b) The number that names one of these VPs in
+messages, explained in the next section: its low bits say which of the
+processor&rsquo;s VPs is meant.</figcaption>
+</figure>
+
+<p>The rest of the hardware helps with the repetition. A router node
+places each arriving message in the right part of memory for the VP it was
+sent to <ref>TS90 p. 96</ref>. And the floating-point unit overlaps the
+VPs of one physical processor in its pipeline, so that an operation at VP
+ratio <var>n</var> takes 3<var>n</var>&nbsp;+&nbsp;2 stages instead of
+5<var>n</var> <ref>TS90 p. 94</ref>, as <a data-chapter="sprint"></a>
+showed.</p>
+
+<h2 id="send-addresses">Addresses for messages</h2>
+
+<p>Every VP has two addresses. Its NEWS address is its position in the
+grid of its VP set. Its
+<dfn data-term="send-address" data-gloss="In Paris, the number that names a virtual processor for messages through the router. Its high bits name the physical processor and its low bits name which of that processor&rsquo;s virtual processors is meant.">send address</dfn>
+is a number used to name it in general communication through the router <ref>PARIS60 p. 27</ref>. Both
+are unique within the VP set, but a VP in another set may have the same
+numbers. That causes no confusion: Paris always works in the current set,
+and an operation that sends into another VP set names a field in that set,
+and a field belongs to exactly one VP set <ref>PARIS60 p. 28; TS90 pp. 82-83</ref>.</p>
+
+<p>A send address has two parts. The high bits, the physical part, name the physical
+processor that plays the VP. The low bits, the virtual part, say which of
+that processor&rsquo;s VPs in the set is meant. The size of the machine
+fixes the length of the physical part, and the VP ratio fixes the length of
+the virtual part <ref>PARIS60 p. 27</ref>. The manual&rsquo;s example is a
+machine of 65,536 processors, 2<sup>16</sup>, with a VP set of VP ratio
+64, 2<sup>6</sup>: its send addresses are 16&nbsp;+&nbsp;6&nbsp;=&nbsp;22
+bits long <ref>PARIS60 p. 27</ref>. At a VP ratio of 4 they are 18 bits
+long, as in part (b) of <a data-fig="vp-layout"></a>.</p>
+
+<p>Because the VP ratio is a power of two, the send addresses of a VP set
+fill a range with no gaps: every number from 0 to one less than the size of
+the set names a VP <ref>PARIS60 p. 28</ref>. The manual warns that this
+might change, so that VP ratios need not be powers of two, and discourages
+arithmetic on send addresses. Arithmetic belongs on NEWS coordinates, and a
+program that needs the VPs in a single order can give its set a
+one-dimensional grid <ref>PARIS60 p. 28</ref>. Paris lets every VP find its
+own send address and its own coordinates, and converts between the two
+<ref>PARIS60 pp. 27-28</ref>.</p>
+
+<p>A VP&rsquo;s send address stays the same for the life of its VP set,
+while its NEWS address changes whenever the set is given a new geometry
+<ref>PARIS60 p. 29</ref>. When a program makes a geometry it may add
+hints, the ordering and the weight of each dimension, which change only
+the speed of communication and never the result <ref>PARIS60 p. 29</ref>.
+<a data-chapter="news"></a> described the two orderings. The weight tells
+Paris which dimensions will carry the most traffic, so that it can put VPs
+that talk to each other on the same physical processor, or on the same
+chip, where communication is fastest <ref>PARIS60 p. 30</ref>.</p>
+
+<h2 id="paris-flags">Flags</h2>
+
+<p>Each VP has four one-bit <a data-term="flag">flags</a>. In Paris they
+are fields of a special kind, created automatically with the VP set
+<ref>PARIS60 p. 30</ref>:</p>
+
+<ul>
+<li>the <strong>context flag</strong> marks the active VPs: a VP whose
+context flag is 0 is left alone by almost every operation;</li>
+<li>the <strong>test flag</strong> receives the answer of a comparison or
+other test, and also shows where an operand was unacceptable and the
+operation failed;</li>
+<li>the <strong>carry flag</strong> passes a carry into, or out of, some of
+the integer operations;</li>
+<li>the <strong>overflow flag</strong> is set where a result was too big for
+the field meant to hold it <ref>PARIS60 pp. 30-31</ref>.</li>
+</ul>
+
+<p>Many operations set flags besides, or instead of, writing a field. The
+signed addition sets the carry and overflow flags; the unsigned
+&ldquo;greater than&rdquo; comparison sets the test flag where the first
+operand is the larger <ref>TS90 p. 83</ref>.</p>
+
+<p>Operations that should ignore the context flag come in versions named
+with <code>-always</code>. Operations that work on the context flag itself
+are unconditional by nature, and their names, which contain
+<code>-context</code>, do not repeat the point <ref>PARIS60 p. 40</ref>.</p>
+
+<p>Integer arithmetic wraps around: when a result is too big for its
+field, the field receives as many of its low-order bits as fit, and the
+overflow flag is set <ref>PARIS60 p. 34</ref>. What happens to the flag
+when there is no overflow is stated differently in different places. An
+unsigned operation clears it <ref>PARIS60 p. 34</ref>. For signed
+operations, the manual&rsquo;s chapter on data formats says the flag is left
+unchanged <ref>PARIS60 p. 34</ref>, but the dictionary page for signed
+addition says it is cleared <ref>PARIS60 p. 105</ref>, and the 1992 release
+notes say that every integer operation of version 6 clears it, apart
+from a few exceptions noted in the dictionary <ref>PARIS60 p. 708</ref>
+(<a data-manual="19.4"></a>).</p>
+
+<h2 id="paris-names">Reading an operation&rsquo;s name</h2>
+
+<p>Paris has hundreds of operations, and their names follow rules that
+let a programmer read the argument format from the name
+<ref>PARIS60 p. 41</ref>. A name has at most 32 characters. It begins with
+<code>CM:</code> in Lisp and <code>CM_</code> in C and Fortran
+<ref>PARIS60 p. 41</ref>; the manual writes every name the Lisp way, and a
+C name is made from it by dropping asterisks and turning colons and hyphens
+into underscores <ref>PARIS60 p. 92</ref>. The Technical Summary&rsquo;s
+example is &ldquo;signed integer add immediate two-address&rdquo;
+<ref>TS90 p. 83</ref>, read piece by piece:</p>
+
+<table>
+<caption>The parts of the Paris name <code>CM_s_add_constant_2_1L</code>
+<ref>TS90 p. 83; PARIS60 pp. 40-42</ref>.</caption>
+<thead><tr><th>Part</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>CM_</code></td><td>a Paris name, spelled for C or Fortran</td></tr>
+<tr><td><code>s</code></td><td>the operands are signed integers; <code>u</code> would be unsigned, <code>f</code> floating-point, <code>c</code> complex</td></tr>
+<tr><td><code>add</code></td><td>the main name: what the operation does</td></tr>
+<tr><td><code>constant</code></td><td>one operand is a value from the front end, sent to all the processors, instead of a field</td></tr>
+<tr><td><code>2</code></td><td>two operands in all, counting the constant: the destination field, which is also the first source, and the constant</td></tr>
+<tr><td><code>1L</code></td><td>one length argument, which gives the length of every field</td></tr>
+</tbody>
+</table>
+
+<p>The other rules fill in the rest <ref>PARIS60 pp. 41-42</ref>:</p>
+
+<ul>
+<li>The suffixes always come in the same order: <code>-constant</code>,
+<code>-always</code>, the number of operands, the number of lengths.</li>
+<li>The number of operands distinguishes formats. The three-operand
+multiplication stores the product of two fields in a third; the two-operand
+one stores it over the first.</li>
+<li>A floating-point field is described by two numbers, the lengths of its
+significand and its exponent, but they count as one length.</li>
+<li>When a name has two type prefixes, the first is the type of the result:
+the operation <code>s-f-truncate-2-2L</code> makes a signed integer from a
+floating-point number.</li>
+<li>The prefix <code>fe-</code> marks an operation done entirely on the
+front end.</li>
+</ul>
+
+<p>Arguments follow a matching order. Fields come first, the destination
+before the sources, and lengths come last, the floating-point lengths after
+the integer ones <ref>PARIS60 p. 43</ref>.</p>
+
+<p>The dictionary that makes up most of the manual gives each operation a
+page or two. <a data-fig="paris-s-add"></a> shows the first page of the entry
+for signed addition. It lists five formats, from three fields with three
+lengths down to a field and a constant with one length, and requires every
+length to be at least 2 bits, a rule for all signed integers
+<ref>PARIS60 pp. 34, 105</ref>. It allows the two sources to overlap in any
+way, but each must be either entirely separate from the destination or the
+very same field, and it says which flags are set and that the operation is
+conditional <ref>PARIS60 p. 105</ref>. The next page defines the operation
+again in a loose pseudocode, as a loop over every VP of the current set
+<ref>PARIS60 p. 106</ref>.</p>
+
+<figure data-fig="paris-s-add" data-crop="PARIS60" data-page="105"
+ data-box="0.165 0.135 0.905 0.905"
+ data-alt="A page of the Paris dictionary headed S-ADD. Below a two-sentence summary come the Formats, five operation names beside their argument lists; the Operands, one paragraph per argument, each length limited to between 2 and the maximum integer length; a paragraph on Overlap; the Flags, saying when the carry and overflow flags are set or cleared; and the Context, saying the operation is conditional.">
+<figcaption>The dictionary entry for signed integer addition, from the
+1991 Paris manual <ref>PARIS60 p. 105</ref>.</figcaption>
+</figure>
+
+<h2 id="paris-to-hardware">From a call to the machine</h2>
+
+<p>A Paris function does its work by sending macroinstructions to the
+sequencer <ref>PARIS60 p. 21</ref>, which receives them through its input
+<a data-term="fifo">FIFO</a> <ref>OS88 p. 4; IMP p. 6</ref>. The
+sequencer breaks each one down into nanoinstructions that it sends to all
+the processors at once <ref>TS90 p. 98</ref>.
+<a data-chapter="dispatch"></a> followed one macroinstruction from the FIFO
+to its microcode routine. Data moves between the front end and the
+processors in three ways <ref>TS90 p. 98</ref>:</p>
+
+<ul>
+<li><strong>broadcasting</strong> sends one value from the front end to
+every processor, as a <code>-constant</code> operation does with its
+constant;</li>
+<li><strong>global combining</strong> gives the front end one result made
+from a value in every processor, such as their sum or largest value, as
+<a data-chapter="scans"></a> described;</li>
+<li>the <strong>scalar memory bus</strong> lets the front end fetch or
+store a single 32-bit word at any address in the memory of any one
+processor.</li>
+</ul>
+
+<p>Some of the work never reaches the sequencer at all. The field table
+lives on the front end <ref>OS88 p. 8</ref>, so allocating a field is
+largely bookkeeping there, and operations named with <code>fe-</code> run
+entirely on the front end <ref>PARIS60 p. 41</ref>.</p>
+
+<p>Which microcode routines carry out which Paris operation is not
+something this book lists. The symbol file that shipped with the
+microcode names every routine with its dispatch code
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>, and it is the reference;
+<a data-chapter="dispatch"></a> and the microcode companion
+(<a data-microcode="7"></a>) explain how to read it.</p>
+
+<p>A Paris call and a macroinstruction are not the same thing, although
+the Paris manual says Paris is sometimes called a &ldquo;macroinstruction
+set&rdquo; <ref>PARIS60 p. 21</ref>. The C library of the 1992 system
+software shows how the two relate. For 1,026 of the 1,069 routines that
+have a dispatch code, it has a small function that sends just that
+routine, once. But its 1,285 entry points, the functions a program
+calls, mostly reach those small functions through others, and they
+differ in how many commands they can send. Counting the commands each
+entry point can reach through the functions it calls by name (calls
+made through a pointer are not followed, so for some entry points the
+count may be short) <ref>ARC611 lib.sun4/libparis2-6104.a</ref>:</p>
+
+<ul>
+<li>117 send none: attaching to the machine, making geometries, keeping
+the field table and the other bookkeeping done on the front end;</li>
+<li>324 send at most one routine besides a small set-up command,
+described below: 288 send one routine that does the operation after a
+set-up command, 33 that routine alone and 3 only set-up commands;</li>
+<li>844 can send several, either because the operation has one version
+for each kind of floating-point accelerator or because it works in
+stages, as sends, scans, division and multiplication by a constant
+do.</li>
+</ul>
+
+<p>The set-up command loads the sequencer registers that tell the
+microcode how far apart one VP&rsquo;s copy of each field lies from the
+next one&rsquo;s. The library remembers what it loaded last and leaves
+the command out when nothing has changed, so the same call sends one
+command or two, depending on the call before it. The Lisp library keeps
+the same record <ref>ARC611 lib.sun4/libparis2-6104.a; ARC61 tape 2,
+cm-optional paris/hardware/mechanisms/f6101/new-vp.lisp</ref>.</p>
+
+<p>Some operations are short programs, stored inside the sequencer, that
+call microcode routines one after another;
+<a data-chapter="imps-cmis"></a> describes them. Among the libraries of
+such programs that Paris opens when it starts are two named for Paris
+communication and Paris floating-point arithmetic,
+<code>paris-communication</code> and <code>paris-float-arithmetic</code>
+<ref>ARC611 microcode-cm2/cmss-imp-library-list</ref>. On a machine
+with <a data-term="wtl3164">WTL3164</a> chips, a floating-point addition
+in single or double precision is sent as one command that runs a
+program from the second of these, followed by its arguments. With
+<a data-term="wtl3132">WTL3132</a> chips the library sends a routine
+written for them instead, and in the remaining cases a routine of a
+third kind <ref>ARC611 lib.sun4/libparis2-6104.a; ARC611
+microcode-cm2/paris-float-arithmetic.ilb</ref>. Addition is the one
+floating-point call traced this far. 402 of the library&rsquo;s entry
+points can send the command that runs such a program
+<ref>ARC611 lib.sun4/libparis2-6104.a</ref>.
+<span class="certainty inference">Most of them probably choose
+between the chips the same way.</span></p>
+
+<h2 id="paris-floating-point">Floating-point behaviour</h2>
+
+<p>A Paris floating-point field may have any significand and exponent
+lengths; the single and double precision of
+<a data-term="ieee-754">IEEE 754</a> are the two standard choices
+<ref>PARIS60 p. 35</ref>. <a data-chapter="floating-point"></a> described
+the format and listed the parts of the IEEE standard that Paris leaves out.
+The 1992 release notes state the gaps once more: the five IEEE exception
+flags are not provided, there are no
+<a data-term="denormal">denormals</a>, and
+<a data-term="infinity">infinities</a> and
+<a data-term="nan">NaNs</a> are handled only in part
+<ref>PARIS60 p. 707</ref>. Instead of IEEE flags, Paris uses its own
+<ref>PARIS60 p. 707</ref>:</p>
+
+<ul>
+<li>division by zero sets the test flag and the overflow flag;</li>
+<li>a result too large for the format sets the overflow flag;</li>
+<li>a result too small becomes zero, with no other sign.</li>
+</ul>
+
+<p>What a result too large becomes depends on the hardware. With 64-bit
+floating-point accelerators it is what the notes call the IEEE
+standard&rsquo;s &ldquo;biased&rdquo; result for an overflow. The notes
+leave its definition to the standard, and the word has nothing to do with
+the biased exponent of <a data-chapter="floating-point"></a>. Without
+those accelerators the result is &ldquo;either 0.0, or a quiet NaN (plus or
+minus infinity)&rdquo;, and the notes advise programs not to depend on the
+value <ref>PARIS60 p. 707</ref>. A quiet NaN is one of the two kinds of NaN
+in the standard; National Semiconductor&rsquo;s NS32580 floating-point
+chip, for one, accepted either kind as an operand but returned only quiet
+ones <ref>NS32580 p. 4</ref>. The 5.1
+release notes describe much the same treatment, with two differences: an
+invalid operation also set the test flag, and the value left by an
+overflow, 0.0, a quiet NaN or the IEEE biased result, varied with the
+floating-point hardware present, without the notes saying which hardware
+gave which <ref>PRN51 p. 14</ref>.</p>
+
+<p>On accuracy the notes are more reassuring. A CM-2 may have no
+accelerators or one for every 32 processors, in a 32-bit or a 64-bit kind;
+a CM-200 always has the 64-bit kind <ref>PARIS60 p. 701</ref>. Machines with
+64-bit accelerators, or with none, get every single- and double-precision
+operation right, and meet the IEEE standard wherever it has a rule. With
+32-bit accelerators, single-precision division and square root miss the
+standard and sine and cosine lose some accuracy, by one or two bits in each
+case, and the notes call this a lasting limit of the chip. A program
+that needs the exact results can use double precision for these operations,
+or switch the accelerator off around the call
+<ref>PARIS60 p. 702</ref>. The switch is a variable of the run-time library
+named after the <a data-term="wtl3132">WTL3132</a>
+<ref>PARIS60 p. 702</ref>, the 32-bit chip of <a data-chapter="weitek"></a>.</p>
+
+<p>Speed is the other difference. On a CM-2 with 64-bit accelerators,
+double-precision operations are about 20 times faster than with 32-bit
+accelerators or none, and single precision is about twice as fast again.
+For most other Paris operations the kind of accelerator changes the speed
+by only 5 to 10 percent <ref>PARIS60 p. 701</ref>.</p>
+
+<h2 id="safety-checking">Safety checking</h2>
+
+<p>A wrong field ID or length passed to Paris does not always fail at once.
+To catch such mistakes, Paris can make extra checks on every operation,
+at the cost of speed. This is
+<dfn data-term="safety-checking" data-gloss="Optional checks made by Paris on every operation: that field IDs are valid and belong to the current VP set, and that lengths fit the fields. They slow a program down and are meant for debugging.">safety checking</dfn>
+<ref>PARIS60 p. 590; UG61 p. 113</ref>. When it is on, Paris checks
+<ref>UG61 p. 114</ref>:</p>
+
+<ul>
+<li>that each field ID passed to an operation names a field in the current
+VP set;</li>
+<li>that each field ID is a valid one at all, although not every invalid
+ID is caught;</li>
+<li>that no length exceeds the length of its field.</li>
+</ul>
+
+<p>On an error, the program stops and a description of the error is
+printed <ref>UG61 p. 114</ref>. The checks had gaps: Paris 5.1 accepted a
+negative field length even with safety on, and the bad length could later
+cause a <a data-term="cm-exception">CM exception</a>
+<ref>PRN51 p. 19</ref>.</p>
+
+<p>A program turns the checking on and off with a Paris call that takes 0
+or 1 <ref>PARIS60 p. 590</ref>. A user can also do it from outside, with
+the command <code>cmsetsafety</code>. The command is typed in the shell,
+the program that reads a user&rsquo;s commands, that attaching to the
+machine starts (<a data-chapter="driver"></a>). In that shell checking
+starts out off. A setting called <code>CM_DEFAULT_SAFETY</code> turns it on
+by default for every program, including programs queued to run later as
+batch requests
+<ref>UG61 pp. 114-115</ref>. The setting is an environment variable: a
+named value that the shell hands on to every program it starts. When the
+variable is on,
+it overrides <code>cmsetsafety</code>, and <code>cmsetsafety</code> has no
+effect on a program that attaches by itself <ref>RN611 p. 13</ref>. The
+release notes for Paris 6.1 point out that a C program linked with Paris
+runs with safety off unless told otherwise, and suggest turning it on while
+debugging <ref>PARIS60 p. 712</ref>.</p>
+
+<p>Safety checking protects a program from its own mistakes. It does not
+protect users from each other: that is the job of the sequencer&rsquo;s
+<a data-term="bounds-checking">bounds checking</a>, which
+<a href="memory.html#bounds">Chapter 3</a> described, and of the
+operating system in <a data-chapter="driver"></a>.</p>
+
+<section class="in-short">
+<ul>
+<li>Paris is a library of parallel operations, with the same functions for
+Lisp, C and Fortran. Each call sends macroinstructions to the
+sequencer.</li>
+<li>A program creates VP sets, one virtual processor per data element. The
+VP ratio of a set is a power of two, and only the current set executes.</li>
+<li>Memory comes in fields named by field IDs. Heap fields can be freed in
+any order; stack fields, on one global stack, in reverse order only.</li>
+<li>A physical processor plays its VPs by repeating each operation once per
+VP, stepping pointers and flag addresses by fixed strides. The copies of a
+field lie side by side in one block, so a field&rsquo;s stride is its
+length.</li>
+<li>A send address is the physical processor number with the VP number
+below it; a NEWS address is a grid position and changes with the
+geometry.</li>
+<li>Names such as <code>CM_s_add_constant_2_1L</code> spell out type,
+operation, operands and lengths.</li>
+<li>Paris floating point follows IEEE 754 only in part, and safety checking
+is optional and off unless turned on.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The virtual machine, the naming rules and the dictionary page come from
+the Paris Reference Manual, version 6.0 of 1991, and the limits,
+floating-point behaviour and flag rules from the Paris 6.1 release notes
+of January 1992 bound into the same copy; the 1990 Technical Summary&rsquo;s
+chapter on Paris gives the same picture more briefly, with timings from its
+chapter on the architecture. The stack is from the 1987 Technical Summary,
+the field table from the 1988 operating-system paper, and safety checking
+from the 1991 User&rsquo;s Guide and the 1989 and 1992 release notes. The
+registers used for stepping through virtual processors come from the
+manual for programs stored in the sequencer and its companion for
+low-level programmers, both of 1989; the memory layout and the loop come
+from the source of Paris and its microcode, recovered from the software
+tapes of release 6.1. The
+reference manual covers Paris in
+<a data-manual="19"></a>.</p>
+</section>

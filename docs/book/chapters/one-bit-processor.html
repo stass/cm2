@@ -1,0 +1,709 @@
+<p class="lede">This chapter opens up one of the CM-2's 65,536 processors. It
+answers two questions: what is inside a processor that handles only one bit
+at a time, and how can such a thing add two numbers? Everything the machine
+does with integers is built from the three small steps described here, so
+the rest of the book leans on this chapter.</p>
+
+<h2 id="sixteen-on-a-chip">Sixteen processors on a chip</h2>
+
+<p>The CM-2's processors are not separate parts. They are built sixteen at a
+time into one kind of chip, the
+<dfn data-term="processor-chip" data-gloss="The custom chip that holds sixteen of the CM-2's one-bit processors, together with their share of the router and the NEWS grid. Its specification calls this version Beta, so it is also called the Beta chip.">processor chip</dfn>
+<ref>CMIS p. 8; TS87 p. 24</ref>. Its specification calls this version of
+the design &ldquo;Beta&rdquo; <ref>BETA p. 2</ref>, so it is often called
+the Beta chip. A full machine has 4,096 of them <ref>TS87 p. 24</ref>.</p>
+
+<p>Besides its sixteen processors, each chip holds the parts that connect
+them to the rest of the machine: one stop on the router, which serves all
+sixteen, and the logic for the NEWS grid <ref>TS90 pp. 92, 95</ref>. Those parts
+have chapters of their own (<a data-chapter="router"></a> and
+<a data-chapter="news"></a>). The chips are numbered, and chip number
+<var>i</var> holds processors 16<var>i</var> to 16<var>i</var>&nbsp;+&nbsp;15
+<ref>TS90 p. 95</ref>.</p>
+
+<p>The processors keep their data outside the chip, in ordinary commercial
+memory chips <ref>TS87 p. 24</ref>. Processor chips work in pairs. The
+two chips of a pair share one group of memory chips, a floating-point
+interface chip and, if the machine has one, a floating-point unit
+<ref>TS90 pp. 91-92; CMIS p. 7</ref>. That
+group, two processor chips with their memory and floating-point help, is a
+<dfn data-term="node" data-gloss="The CM-2's basic repeated unit: two processor chips (32 processors) sharing one memory, with a floating-point interface chip and an optional floating-point unit.">node</dfn>:
+32 processors and everything they need <ref>TS90 p. 91; CMIS p. 7</ref>.
+A full machine has 2,048 nodes. <a data-fig="building-blocks"></a> shows
+how the pieces nest.</p>
+
+<figure data-fig="building-blocks" data-svg="building-blocks.svg"
+ data-alt="Diagram of four nested levels. A processor is one small box. A processor chip holds sixteen of them. A node holds two processor chips, the memory chips they share, and floating-point chips. A full machine holds 2,048 nodes, 65,536 processors in all.">
+<figcaption>From processor to machine. Sixteen processors make a processor
+chip; two chips with their shared memory and floating-point chips make a
+node; 2,048 nodes make a full 65,536-processor machine.</figcaption>
+</figure>
+
+<p><a data-fig="ts90-node"></a> is Thinking Machines' own drawing of a node,
+from the 1990 Technical Summary. Several of its labels name parts that later
+chapters explain.</p>
+
+<figure data-fig="ts90-node" data-crop="TS90" data-page="92"
+ data-box="0.18 0.14 0.85 0.81"
+ data-alt="Block diagram of a CM-2 node from the 1990 Technical Summary: two processor chips, each drawn with sixteen boxes marked P, a block for the circuits that link the processors, and an error-checking block, share one memory over two 22-bit paths; a floating-point and memory interface chip sits beside the memory and passes 32 bits at a time to a floating-point execution chip.">
+<figcaption>A CM-2 node as drawn in the 1990 Technical Summary: two
+processor chips with their memory and floating-point chips
+<ref>TS90 p. 92</ref>.</figcaption>
+</figure>
+
+<h2 id="memory-columns">Memory as columns of bits</h2>
+
+<p>The memory of a node is 32 bits wide. Picture it as a tall table with 32
+columns, one per processor, and one row for every memory location. Each row
+holds one bit for each of the 32 processors, and each processor owns one
+column: everything that processor stores lives in its column, one bit per
+row <ref>CMIS p. 7</ref>.</p>
+
+<p>The rows are numbered from 0 upwards. A row's number is a
+<dfn data-term="bit-address" data-gloss="The number of a row in a node's memory. Each processor stores one bit at each bit address; the same address picks the same row for every processor.">bit address</dfn>:
+it picks out one bit in every processor's column. A sequencer sends the
+same bit address to every node it drives, so at any moment all the
+processors of its section are looking at the same row
+<ref>CMIS p. 7</ref>. (<a data-chapter="sprint" data-forward></a>
+describes the one way to break that rule.) A bit address is 20 bits long,
+so it could name about a million rows; the machines were built with 65,536 or 262,144 bits per
+processor <ref>CMIS p. 7</ref>, and by 1990 with up to a million
+<ref>TS90 p. 12</ref>.</p>
+
+<p>A number needs more than one bit, so it occupies several rows. A
+<dfn data-term="field" data-gloss="A run of consecutive bit addresses that holds one value, named by its first address and its length. The same field exists in every processor's memory.">field</dfn>
+is a run of consecutive rows that holds one value. It is named by its
+first bit address and its length: a 32-bit field at address 1,000 takes
+rows 1,000 to 1,031 <ref>PARIS60 p. 34</ref>. Because every processor uses
+the same rows, a field exists in every processor at once. When a program
+says &ldquo;the field at 1,000&rdquo;, it means 65,536 numbers, one in
+each processor&rsquo;s column (<a data-fig="memory-columns"></a>).</p>
+
+<figure data-fig="memory-columns" data-svg="memory-columns.svg"
+ data-alt="A grid with eight columns labelled processor 0 to processor 7 and rows labelled with bit addresses. A band of four rows is shaded and labelled field A; another band is labelled field B. One column is outlined to show that a processor's value is read down its own column.">
+<figcaption>A node's memory as a table. Each processor owns one column; each
+row is a bit address. A field is a band of rows, so it holds one value in
+every processor. (Only eight of the 32 columns are drawn, and the bits in
+them are made up.)</figcaption>
+</figure>
+
+<p>Each processor chip also receives six extra bits with every row, used to
+catch and repair memory errors <ref>TS90 p. 92</ref>;
+<a data-chapter="memory"></a> explains how.</p>
+
+<h2 id="binary">A short refresher on binary</h2>
+
+<div class="aside">
+<p class="aside-title">If you can already read numbers written with 0s and
+1s, skip to the next section.</p>
+
+<p>Everyday numbers are written with ten digits, and each place is worth ten
+times the place to its right: ones, tens, hundreds. A
+<dfn data-term="binary" data-gloss="A way of writing numbers with only the digits 0 and 1, in which each place is worth twice the place to its right: ones, twos, fours, eights and so on.">binary number</dfn>
+uses only the digits 0 and 1, and each place is worth twice the place to
+its right: ones, twos, fours, eights, and so on. So binary 0110 is
+0&times;8 + 1&times;4 + 1&times;2 + 0&times;1, which is six.</p>
+
+<table class="bits">
+<caption>The number six as a 4-bit binary number</caption>
+<thead>
+<tr><th class="label">Place value</th><th>8</th><th>4</th><th>2</th><th>1</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">Bit</td><td>0</td><td>1</td><td>1</td><td>0</td></tr>
+</tbody>
+</table>
+
+<p>The bit in the ones place is the
+<dfn data-term="lsb" data-gloss="The bit in the ones place of a binary number, the one worth least; Paris stores it at the lowest bit address of a field.">least significant bit</dfn>,
+the bit at the other end the most significant. Paris stores a field
+with its least significant bit at the field's first bit address and the
+most significant bit at the last <ref>PARIS60 p. 34</ref>.</p>
+
+<p>Adding binary numbers by hand works the way you learned at school, only
+with fewer facts to remember. Start at the ones place. 0 + 0 = 0,
+0 + 1 = 1, and 1 + 1 = 2, which in binary is written 10: you write 0 and
+pass 1 along into the next place. The 1 passed along is the
+<dfn data-term="carry" data-gloss="The 1 passed from one place to the next when a column of an addition adds up to two or more; in the CM-2 it is kept inside the processor between steps.">carry</dfn>.
+With a carry coming in, a place can add up to 1 + 1 + 1 = 3, binary 11:
+write 1, carry 1. Each place therefore takes three bits in (one from each
+number and the carry) and gives two bits out (the result bit and a new
+carry). Hold on to that: it is exactly the shape of a CM-2
+processor.</p>
+</div>
+
+<h2 id="flags">Flags: a few bits kept inside</h2>
+
+<p>Memory is outside the processor chip. Inside it, each processor has a
+handful of one-bit storage places of its own, called
+<dfn data-term="flag" data-gloss="A one-bit storage place inside each processor, on the processor chip, used for short-lived values such as the carry of an addition or whether the processor takes part in an operation.">flags</dfn>.
+Flags hold short-lived single-bit values, such as the carry while an
+addition moves from place to place <ref>BETA p. 5</ref>.</p>
+
+<p>The chip specification gives every processor eight flag numbers. Numbers 0
+to 3 are four general flags that can be read and written freely. Of the
+other four, two are reserved, one connects to the router, and one always
+reads as 0 and ignores anything written to it <ref>BETA p. 5</ref>. That
+last one is handy: an operation that has no use for a flag input can name
+it and get a steady 0.</p>
+
+<p>A Thinking Machines manual of 1989 for programmers working close to the
+hardware, which this book calls the low-level programmers' manual
+<ref>CMIS p. 1</ref>, calls the processor's four flags <code>TEST</code>,
+<code>OVERFLOW</code>, <code>CARRY</code> and <code>CONTEXT</code>, and the
+always-zero one <code>ZERO</code>. The names come from the jobs the Paris
+software gives these flags; as far as the hardware is concerned, each of
+the four can do any of those jobs <ref>CMIS p. 8</ref>.</p>
+
+<p>The definitions that Thinking Machines&rsquo; microcode tools were
+built with in 1991 pair the names with the numbers. Flag 0 is
+<code>CARRY</code>, 1 is <code>CONTEXT</code>, 2 is <code>TEST</code> and
+3 is <code>OVERFLOW</code>; 4 and 5 are reserved, 6 is the router&rsquo;s
+flag, and 7 is the always-zero flag, which they call <code>ZERO</code> or
+<code>SINK</code> <ref>ARC61 tape 2, cm-optional defs/beta/f6101/chip-specification.sbin4</ref>.
+That is the layout of the specification&rsquo;s flag table, with names
+added <ref>BETA p. 5</ref>.</p>
+
+<p>The specification says flags 4 and 5 cannot be written, and that
+what happens when a program writes one anyway is undefined, kept back
+for some later chip <ref>BETA p. 5</ref>. Thinking Machines&rsquo;
+software of 1991 writes them all the same. Its test of a chip&rsquo;s
+flags stores all ones, then all zeros, into each of flags 4 to 7, and
+after every such write checks that flags 0 to 3 still hold what they
+held; it never looks at flags 4 to 7 themselves <ref>ARC61 tape 2,
+cm-optional diagnostics/chip/f6102/contract-flagtest.sbin4</ref>. And
+one microcode routine, which moves data between chips when a value is
+copied along a row of processors, writes a 0 into flag 4 or 5 in four
+of the cases it handles, two of them only on machines of 32,768
+processors or more, because it hands one of its arguments to another
+routine in the place of a different one
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional
+paris/hardware/news-scan/f6100/scan-news-uc.lisp</ref>. No reading of
+either flag is known: no instruction of the 1991 microcode names flag 4
+or 5 as the flag it reads, though some instructions take that flag from
+data the microcode computes as it runs, and those have not been
+followed <ref>ARC611 microcode-cm2/paris-ucode.cs</ref>.</p>
+
+<p class="inference">So a write to flag 4 or 5 probably changes nothing
+a program can see: the chip test demands that it leave the four general
+flags alone, and no program is known to read flag 4 or 5 back. What
+reading flag 4 or 5 gives is not known.</p>
+
+<h2 id="alu">The one-bit ALU</h2>
+
+<p>The part of a processor that computes is its
+<dfn data-term="alu" data-gloss="Arithmetic logic unit: the part of a processor that computes. In the CM-2 each processor's ALU takes three one-bit inputs and produces two one-bit outputs.">ALU</dfn>,
+short for arithmetic logic unit. In a computer that works a word at a time,
+the ALU handles a whole word in one step. A CM-2 processor's ALU is far
+smaller. It takes three bits in and gives two bits out
+<ref>TS90 p. 91; HA88 p. 8</ref>:</p>
+
+<ul>
+<li>two inputs, called A and B, come from memory;</li>
+<li>the third input, called F, comes from one of the processor's flags;</li>
+<li>one output, called Sum, goes back to memory;</li>
+<li>the other output, called Carry, goes to a flag
+<ref>BETA p. 4</ref>.</li>
+</ul>
+
+<p>The names come from addition, the ALU's most common job: A and B are one
+bit of each number, F is the carry coming in, Sum is the result bit and
+Carry is the carry going out. But the ALU is not limited to addition. Each
+output can be any function of the three inputs at all
+<ref>BETA p. 4; TS90 p. 91</ref>.</p>
+
+<p>How can one small circuit compute any function? With a lookup table.
+Three input bits can take only eight combinations, from 000 to 111. List
+the output you want for each of the eight, and you have described the
+function completely. Such a list is a
+<dfn data-term="truth-table" data-gloss="A list of the output bit a function gives for every combination of its input bits. With three inputs there are eight combinations, so a CM-2 truth table is eight bits long.">truth table</dfn>,
+and for three inputs it is just eight bits long. The ALU holds one truth
+table for Sum and one for Carry, and the sequencer sends both, as part of
+the nanoinstructions it broadcasts <ref>BETA p. 4; TS90 p. 91</ref>.</p>
+
+<p><a data-fig="one-bit-processor"></a> shows the whole processor.</p>
+
+<figure data-fig="one-bit-processor" data-svg="one-bit-processor.svg"
+ data-alt="Diagram of one processor. Two bits read from the processor's memory column, A and B, and one bit from a flag, F, enter a box labelled ALU holding two eight-bit tables. The Sum output goes back to memory; the Carry output goes to a flag. The sequencer sends the bit addresses to memory and the tables and flag numbers to the ALU.">
+<figcaption>One CM-2 processor. Bits A and B come from the processor's
+memory, F from a flag; the two outputs go back to memory and to a flag.
+The two truth tables, sent by the sequencer, decide what the ALU
+computes; the ones shown are for addition.</figcaption>
+</figure>
+
+<p>The 1988 technical report draws the processor the same way
+(<a data-fig="ha88-processor"></a>). Its drawing has one more input, which
+a later section of this chapter explains.</p>
+
+<figure data-fig="ha88-processor" data-crop="HA88" data-page="8"
+ data-box="0.19 0.14 0.85 0.462"
+ data-alt="Line drawing from the 1988 technical report: an ALU with inputs A and B from an off-chip memory of 64K by 1 bits and an input F from a set of flags; one output returns to memory and one to the flags; a further input from the flags is labelled context.">
+<figcaption>The CM-2 bit-serial processor as drawn in the 1988 technical
+report by Douglas, Kahle and Vasilevsky <ref>HA88 p. 8</ref>.</figcaption>
+</figure>
+
+<p>To look up an answer, the ALU treats its three inputs as a three-bit
+binary number: A is the fours place, B the twos place and F the ones place.
+That number, 4A + 2B + F, from 0 to 7, is the position in the table where
+the output is found <ref>BETA pp. 4-5</ref>. The specification's example
+is the table for &ldquo;A and B&rdquo;, which is 1 only when both A and B
+are 1. That happens at positions 6 and 7, so the table, written with
+position 7 on the left, is 11000000 <ref>BETA p. 4</ref>
+(<a data-fig="truth-table-index"></a>).</p>
+
+<figure data-fig="truth-table-index" data-svg="truth-table-index.svg"
+ data-alt="The three input bits A, B and F are shown combining into a position number 4A + 2B + F. Below, an eight-cell table numbered 7 down to 0 holds the bits 1 1 0 0 0 0 0 0, the table for A AND B. An example with A = 1, B = 1, F = 0 points to position 6, which holds 1.">
+<figcaption>How the ALU looks up a result. The inputs form a position
+number, 4A + 2B + F; the output is the table bit at that position. Shown is
+the table for &ldquo;A and B&rdquo;, 11000000.</figcaption>
+</figure>
+
+<p>Addition needs two tables. The Sum bit is 1 when an odd number of the
+three inputs are 1; the Carry bit is 1 when at least two of them are. The
+Technical Summary calls these a three-way exclusive OR and a three-input
+majority function <ref>TS90 p. 91</ref>. Working through the eight
+positions gives the two tables in the table below; anyone can check them
+with a pencil.</p>
+
+<table class="bits">
+<caption>The two truth tables for addition</caption>
+<thead>
+<tr><th class="label">Position (4A + 2B + F)</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr>
+<tr><th class="label">Inputs A B F</th><th>111</th><th>110</th><th>101</th><th>100</th><th>011</th><th>010</th><th>001</th><th>000</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">Sum (odd number of 1s)</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td></tr>
+<tr><td class="label">Carry (two or more 1s)</td><td>1</td><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+
+<p>Programmers usually write such 8-bit tables in
+<dfn data-term="hexadecimal" data-gloss="A shorthand for binary numbers that writes each group of four bits as one symbol: the digits 0 to 9 for the values 0 to 9, and the letters A to F for 10 to 15. The bits 11101000 are E8, often written 0xE8.">hexadecimal</dfn>,
+a shorthand that writes each group of four bits as one symbol. Four bits
+can hold any value from 0 to 15, so the shorthand needs sixteen symbols:
+the digits 0 to 9 for the values 0 to 9, and the letters A to F for 10 to
+15 (A is 10, B 11, C 12, D 13, E 14 and F 15). To convert a table, split
+it into two groups of four bits and replace each group by its symbol. The
+Sum table 10010110 splits into 1001, which is 9, and 0110, which is 6, so
+it is written 96. The Carry table 11101000 splits into 1110, which is 14,
+written E, and 1000, which is 8: it is E8. Programs and manuals often put
+0x in front of a hexadecimal number, as in 0x96, so that it is not
+mistaken for an everyday number such as ninety-six. The reference manual
+gives the same two tables (<a data-manual="4.3"></a>).</p>
+
+<p><a data-fig="beta-table1"></a> is the table in the chip specification
+that fixes this order.</p>
+
+<figure data-fig="beta-table1" data-crop="BETA" data-page="5"
+ data-box="0.10 0.078 0.66 0.23"
+ data-alt="Typewritten table from the Beta chip specification with columns for the A input, B input and flag input and for the carry and sum outputs; each of the eight input rows selects one numbered bit of the carry table and of the sum table.">
+<figcaption>The chip specification's table of the eight input combinations,
+showing which bit of each truth table each combination selects
+<ref>BETA p. 5</ref>.</figcaption>
+</figure>
+
+<h2 id="three-steps">One bit in three cycles</h2>
+
+<p>The processor chip works in steps, paced by a clock: one step for every
+beat. Such a step is a
+<dfn data-term="cycle" data-gloss="One step of the processor chip, started by one pulse of its clock, in which it carries out one nanoinstruction. The memory can do one read or one write per cycle.">cycle</dfn>.
+In each cycle the sequencer presents one nanoinstruction, and every
+processor carries it out <ref>BETA p. 7; TS90 p. 93</ref>. In one cycle the memory can do
+one read or one write, not both <ref>TS90 p. 93; CMIS p. 7</ref>.</p>
+
+<p>That rule shapes everything. One bit of an addition needs two bits read
+from memory and one written, so it cannot happen in one cycle; it takes
+three. Between cycles the processor has to remember what it has read so
+far. It does so in
+<dfn data-term="latch" data-gloss="A one-bit holding place inside a processor that keeps a value from one cycle to the next, such as a bit just read from memory.">latches</dfn>:
+one-bit holding places that keep a value from one cycle to the next. Each
+processor has latches called A, B and C for bits read from memory, one
+called F for the flag that feeds the ALU, and a condition latch, described
+in the next section <ref>BETA pp. 4, 7-8</ref>. Some figures shorten its
+name to &ldquo;cond&rdquo;.</p>
+
+<p>The three cycles of one bit of arithmetic are
+<ref>TS90 p. 93; BETA pp. 7-8; CMIS p. 8</ref>:</p>
+
+<ol>
+<li><dfn data-term="loadb" data-gloss="The nanoinstruction that reads one bit from memory into each processor's B latch. It also carries the Sum truth table and names the flag that decides which processors take part.">LOADB</dfn>
+reads one bit from memory into the B latch. The same nanoinstruction
+carries the Sum truth table and names the flag that decides which
+processors take part.</li>
+<li><dfn data-term="loada" data-gloss="The nanoinstruction that reads one bit from memory into each processor's A latch. It also carries the Carry truth table and names the flag used as the ALU's third input.">LOADA</dfn>
+reads one bit from memory into the A latch, and a copy into the
+<a data-term="c-latch" data-forward>C latch</a>, kept for a purpose the next
+section explains.
+It carries the Carry truth table and names the flag to use as the third
+input, F.</li>
+<li><dfn data-term="store-cycle" data-gloss="The nanoinstruction that writes each processor's Sum output to memory and its Carry output to a named flag, in processors that take part.">STORE</dfn>
+writes the Sum output into memory and the Carry output into a flag that it
+names.</li>
+</ol>
+
+<p>The 1990 Technical Summary lists LOADA first; the 1988 technical report
+and the low-level programmers' manual put LOADB first, as here
+<ref>HA88 p. 8; CMIS p. 16</ref>. The chip specification lists sequences in
+both orders <ref>BETA p. 11</ref>: the ALU only needs both latches filled
+by the time STORE comes.
+<a data-fig="three-steps"></a> follows one bit through the three cycles.</p>
+
+<figure data-fig="three-steps" data-svg="three-steps.svg"
+ data-alt="Three panels side by side. LOADB: a bit moves from memory row B into the B latch, and the Sum table arrives from the sequencer. LOADA: a bit moves from memory row A into the A latch and a copy into a second latch that the next section explains, and the Carry table and flag number arrive. STORE: the ALU looks up both tables; Sum is written to memory row A and Carry to a flag.">
+<figcaption>One bit of an addition in three cycles. The two reads fill the
+latches and deliver the two truth tables; the STORE writes the
+results. The sequencer sends the memory row with every cycle.</figcaption>
+</figure>
+
+<p>What exactly does the sequencer send on each cycle? Three wires carry an
+operation code that picks one of eight kinds of cycle, and seventeen more
+carry the rest. Sixteen of those hold the fields that kind of cycle needs:
+the eight bits of a truth table, the number of a flag, and so on. The
+seventeenth is an extra bit that lets the chip catch a bit damaged on
+the way <ref>BETA p. 7</ref>. The bit address goes
+separately, from the sequencer to the memory chips
+<ref>CMIS p. 7</ref>. The eight kinds are listed below; this chapter needs
+only the first four.</p>
+
+<table>
+<caption>The eight kinds of cycle of the processor chip</caption>
+<thead>
+<tr><th class="num">Code</th><th>Name</th><th>What it does</th><th>Explained in</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>NOP</td><td>nothing</td><td>here</td></tr>
+<tr><td class="num">1</td><td>LOADA</td><td>read a bit into A and C</td><td>here</td></tr>
+<tr><td class="num">2</td><td>LOADB</td><td>read a bit into B</td><td>here</td></tr>
+<tr><td class="num">3</td><td>STORE</td><td>write Sum to memory and Carry to a flag</td><td>here</td></tr>
+<tr><td class="num">4</td><td>READ</td><td>let one chosen chip send the sixteen bits it reads from memory to the sequencer</td><td><a data-chapter="memory"></a></td></tr>
+<tr data-forward><td class="num">5</td><td>LOADI</td><td>take the A bit from the nanoinstruction instead of memory</td><td><a data-chapter="bit-serial-arithmetic"></a></td></tr>
+<tr><td class="num">6</td><td>ROUTE</td><td>one step of the router</td><td><a data-chapter="router"></a></td></tr>
+<tr data-forward><td class="num">7</td><td>RUG</td><td>move bits between the latches and a small store of chip settings</td><td><a data-chapter="memory"></a></td></tr>
+</tbody>
+</table>
+
+<p>The table follows the chip specification <ref>BETA pp. 7-9</ref>. The
+full layout of each kind is in
+<a data-chapter="app-nano"></a>.
+<a data-fig="beta-cycles"></a> shows the specification's own table of the
+formats.</p>
+
+<figure data-fig="beta-cycles" data-crop="BETA" data-page="7"
+ data-box="0.10 0.21 0.72 0.47"
+ data-alt="Typewritten table from the Beta chip specification: eight columns, one per kind of cycle, and one row per instruction bit from I0 to I16, giving the meaning of each bit in each kind of cycle.">
+<figcaption>The chip specification's table of the eight kinds of cycle and
+the meaning of each instruction bit in each <ref>BETA p. 7</ref>.</figcaption>
+</figure>
+
+<p class="unknown">The specification used in this chapter is the one
+<a data-chapter="big-idea"></a> describes: dated July 1985, and surviving
+in printouts of January and February 1987
+<ref>BETA p. 2; BETA-FEB p. 3</ref>. The definitions that Thinking
+Machines built its 1991 microcode with agree with it wherever the two have
+been compared: the eight kinds of cycle and their numbers, the place and
+width of every field, the flag numbers and the order of the truth tables
+<ref>ARC611 mop/beta/f5300/beta-instr; ARC61 tape 2, cm-optional defs/beta/f6101/beta-chip-instructions.sbin4, chip-specification.sbin4</ref>.
+They also agree on the chip&rsquo;s bank of settings, the code it uses
+to check its memory and the list of its pins, which later chapters
+describe <ref>ARC61 tape 2, cm-optional defs/beta/f6101/chip-specification.sbin4, ecc.lisp</ref>.
+They differ in two ways. The 1991 definitions size the
+router&rsquo;s storage for the smallest of the three kinds of processor
+chip the software knows, with five buffers where the
+specification&rsquo;s comments give seven
+(<a data-chapter="router"></a> describes the kinds), and their
+list of named settings for the circuit that reorders bits on their way
+to memory gives seven of the names to other settings
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp, chip-specification.sbin4</ref>.
+But the definitions record what the software assumed, not a measurement of
+the chips, so whether the chips in the machines that ran that software
+follow the listing in every detail is not known. The reference manual
+records the same open question (<a data-manual="4.3"></a>).</p>
+
+<h2 id="context">Taking part, or not</h2>
+
+<p>Often an operation should apply to only some of the data. A program
+that brightens a picture may want to leave alone the dots that are already
+white; a program that divides may want to skip the values that are zero.
+<span class="synthetic">Synthetic example</span> A data-parallel machine
+handles this by letting each processor sit out an operation while the
+others carry it out <ref>HA88 pp. 14-15</ref>.</p>
+
+<p>Each processor decides with a flag. On LOADB, the sequencer names a
+flag, and each processor copies that flag's value, or its opposite if the
+nanoinstruction asks, into its condition latch <ref>BETA p. 8</ref>. The
+flag named this way serves as the condition: if it holds 1 the processor
+takes part; if it holds 0 the processor's memory and flags stay as they
+were <ref>BETA pp. 4, 8</ref>. Paris gives every processor a
+<dfn data-term="context-flag" data-gloss="In Paris, the flag that says whether a processor takes part in an operation. The microcode copies it into the flag that serves as the condition, so a processor whose context flag is 0 leaves its memory and flags unchanged.">context flag</dfn>
+that says whether it takes part in Paris's operations, and the microcode
+copies it into the flag that serves as the condition before an operation
+begins <ref>HA88 p. 15; TS90 p. 91</ref>.</p>
+
+<p>The way the chip does this is neat. A processor that sits out does not
+skip the STORE; it still writes to memory. It writes back the bit that was
+there before. That is the job of the
+<dfn data-term="c-latch" data-gloss="A latch in each processor that, in an ordinary operation, holds a copy of the bit LOADA read (a few other kinds of cycle also load it). A processor that is not taking part writes it back on STORE, so its memory is unchanged.">C latch</dfn>,
+which received a copy of the bit LOADA read. So on STORE every processor
+writes to memory, and its condition latch decides what. With a 1 there,
+the new Sum goes to memory and the Carry to its flag. With a 0, the old
+bit saved in the C latch is written instead, and no flag changes
+<ref>BETA pp. 4, 8; CMIS p. 8</ref>
+(<a data-fig="conditional-store"></a>).</p>
+
+<p class="inference">The router&rsquo;s flag, flag 6, is probably the one
+exception. Writing it hands the router the bit the last LOADB read, as
+the processor&rsquo;s request to send a message <ref>BETA p. 5</ref>, and
+that write seems to reach every processor, whether it takes part or not.
+Thinking Machines&rsquo; 1991 microcode for sending messages writes the
+router&rsquo;s flag while the flag serving as the condition holds 0 in
+every processor, having set it to 0 just before; if the write obeyed the
+condition, no processor could ever ask to send <ref>ARC61 tape 2,
+cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>.
+<a data-chapter="router"></a> describes the requests, and
+<a data-manual="4.2"></a> the evidence.</p>
+
+<p class="inference">In the 1988 report's drawing
+(<a data-fig="ha88-processor"></a>) the box marked C sits between the flags
+and the ALU's context input, so it is probably the condition latch, not
+the C latch of the chip specification. The report does not label it
+further <ref>HA88 p. 8</ref>.</p>
+
+<figure data-fig="conditional-store" data-svg="conditional-store.svg"
+ data-alt="Two processors on the same STORE cycle. The left one has its condition latch at 1: its Sum goes to memory and its Carry to a flag. The right one has its condition latch at 0: the ALU outputs are ignored, the C latch is written back to memory unchanged, and no flag is written.">
+<figcaption>Two processors on the same STORE. The one taking part writes its
+results; the one sitting out writes back the old bit from its C latch and
+leaves its flags alone, except probably the router&rsquo;s flag.</figcaption>
+</figure>
+
+<p>The trick has one consequence worth remembering. The C latch holds the
+bit from the address LOADA read, so a processor that sits out leaves
+memory unchanged only if the STORE writes to that same address; the chip
+specification makes it a rule for conditional operations
+<ref>BETA p. 11</ref>. The rule costs little, because most CM-2 operations
+already put their result in place of one of their operands, in the form
+&ldquo;A + B goes to A&rdquo;, and the design relies on that
+<ref>HA88 pp. 14-15</ref>. If the result should go to a third
+place instead, a processor that sits out would copy A there, and the
+microcode has to spend an extra cycle to avoid it <ref>CMIS pp. 17-18</ref>.</p>
+
+<p>Choosing processors this way is also a tool for arithmetic. A
+multiplication of two 16-bit numbers can be done as 16 additions, each one
+made conditional on one bit of the multiplier: each bit in turn is used as
+the context flag <ref>HA88 p. 15</ref>.
+<a data-chapter="bit-serial-arithmetic"></a> works through it.</p>
+
+<h2 id="worked-addition">Adding 6 and 3, one bit at a time</h2>
+
+<p>Now everything can be put together. The example below is made up to show
+the mechanism; the addresses are invented, and the fields are only four bits
+long to keep the tables short.
+<span class="synthetic">Synthetic example</span></p>
+
+<p>Suppose every processor holds a 4-bit number in a field A at bit
+addresses 100 to 103, and another in a field B at 200 to 203. We follow one
+processor in which A is 6 (binary 0110) and B is 3 (binary 0011). The
+operation is &ldquo;A + B goes to A&rdquo;. Before the first bit, the
+microcode does two things <ref>TS90 p. 91</ref>:</p>
+
+<ul>
+<li>it copies the context of the virtual processor being served into the
+flag that will serve as the condition, so processors that should sit out
+will do so. Paris keeps each virtual processor's flags in memory and copies
+them into the hardware flags when they are needed
+<ref>TS90 p. 91; CMIS p. 13</ref>;</li>
+<li>it clears the flag that will hold the carry, because nothing is carried
+into the ones place.</li>
+</ul>
+
+<p>Then it repeats LOADB, LOADA and STORE once per bit, starting with the
+least significant bit and adding 1 to both addresses each time
+<ref>TS90 p. 91; CMIS p. 16</ref>. Every LOADB carries the Sum table
+10010110, every LOADA the Carry table 11101000, and the carry flag is both
+the F input on LOADA and the flag written on STORE. (On the last bit the
+STORE writes its carry into another flag instead; a later section
+explains why.) The table shows what our processor sees.</p>
+
+<table class="bits">
+<caption>Adding 6 + 3 in four rounds of three cycles</caption>
+<thead>
+<tr><th class="label">Bit (place value)</th><th>LOADB reads B</th><th>LOADA reads A</th><th>F (carry in)</th><th>Position 4A + 2B + F</th><th>Sum written</th><th>Carry out</th></tr>
+</thead>
+<tbody>
+<tr><td class="label">0 (ones)</td><td>1</td><td>0</td><td>0</td><td>2</td><td>1</td><td>0</td></tr>
+<tr><td class="label">1 (twos)</td><td>1</td><td>1</td><td>0</td><td>6</td><td>0</td><td>1</td></tr>
+<tr><td class="label">2 (fours)</td><td>0</td><td>1</td><td>1</td><td>5</td><td>0</td><td>1</td></tr>
+<tr><td class="label">3 (eights)</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+</tbody>
+</table>
+
+<p>Read the Sum column from the bottom up: 1001, which is 8 + 1 = 9. Each
+round used the carry the round before left in the flag, exactly as you
+would carry by hand. <a data-fig="serial-add-steps"></a> draws the same
+four rounds.</p>
+
+<figure data-fig="serial-add-steps" data-svg="serial-add-steps.svg"
+ data-alt="Four rows, one per bit of the addition. In each row the processor reads one bit of B and one bit of A, combines them with the carry flag, writes a Sum bit into field A and passes a carry to the next row. At the end field A holds 1001, which is 9.">
+<figcaption>The four rounds of 6 + 3. In each round one bit of B and one
+bit of A meet the carry from the round before; the Sum bit replaces the A
+bit, and the new carry waits in a flag for the next round.</figcaption>
+</figure>
+
+<p>All 65,536 processors did this at once, each with its own numbers. The
+sequencer sent twelve nanoinstructions, plus a few to set up; the machine
+performed 65,536 additions.</p>
+
+<h2 id="negative">Negative numbers and overflow</h2>
+
+<p>The CM-2 stores signed integers in
+<dfn data-term="twos-complement" data-gloss="The usual way of writing negative integers in binary: in an n-bit field the top bit counts as minus 2 to the power n-1 instead of plus, so the same adder works for positive and negative numbers.">two's complement</dfn>
+form <ref>PARIS60 p. 34</ref>, as nearly every computer does. The idea is
+simple: in an <var>n</var>-bit field, the most significant place counts as
+negative. In four bits the places are worth &minus;8, 4, 2 and 1. So 1101
+is &minus;8 + 4 + 1 = &minus;3, and four bits can hold any number from
+&minus;8 to 7.</p>
+
+<p>The beauty of this form is that addition needs no change. Add 6 (0110)
+and &minus;3 (1101) with the same tables as before, and the four Sum bits
+come out as 0011, which is 3. The final carry out of the top place is not
+part of the result.</p>
+
+<p>Sometimes the true answer does not fit. That is
+<dfn data-term="overflow" data-gloss="What happens when the true result of an operation does not fit in the field that should hold it. The field keeps the low-order bits, and a flag records that it happened.">overflow</dfn>.
+Our 6 + 3 is an example: 9 is too large for a signed 4-bit field, and the
+bits 1001 that came out read as &minus;7. Paris keeps as many low bits of
+the true result as fit and sets a flag to say that overflow happened
+<ref>PARIS60 p. 34</ref>.</p>
+
+<p>How does the processor notice? A signed addition has overflowed exactly
+when the carry into the top place differs from the carry out of it. In the
+6 + 3 table, the carry into bit 3 is 1 and the carry out is 0, so the
+addition overflowed. The CM-2 checks this the cheap way: on the last bit
+the STORE writes its carry into a different flag, so the last two carries
+sit side by side and can be compared <ref>TS90 p. 91</ref>. In the
+6 + &minus;3 example both carries are 1, and there is no overflow.</p>
+
+<h2 id="speed">How fast</h2>
+
+<p>Three cycles per bit means that a 16-bit addition takes 48 memory cycles
+<ref>HA88 p. 8</ref>. Thinking Machines put the cost at roughly half a
+microsecond for each bit, plus a few microseconds to decode the
+instruction and start the operation <ref>TS90 p. 93</ref>. The 1987
+Technical Summary, in its list of operations, gives about 26 microseconds
+for a whole 32-bit addition, all the work of issuing it included, and
+about 21 for a 32-bit move, which copies a number from one field to
+another <ref>TS87 p. 17</ref>.</p>
+
+<p>That is slow for a single addition. But all 65,536 processors do it at
+once. Thinking Machines quoted the total as about 2.5 billion 32-bit
+additions per second, a figure that includes all the overhead of issuing
+and decoding instructions <ref>TS87 pp. 9, 17; TS90 p. 93</ref>. The two
+figures agree: 65,536 additions every 26 microseconds make about 2.5
+billion a second. If each processor stands in for several virtual
+processors, the whole sequence is simply repeated once for each
+<ref>TS90 p. 93</ref>.</p>
+
+<p class="inference">Two other passages, in the 1987 summary's chapter on
+the hardware and in the 1990 summary, give the addition 21 microseconds
+<ref>TS87 p. 25; TS90 p. 93</ref>. That would make about 3.1 billion
+additions a second, not the 2.5 billion they quote with it. They probably
+took the move's time for the addition's, and this book uses 26
+microseconds.</p>
+
+<p>Not all three cycles are equally long. The sequencer measures how long
+each cycle lasts in
+<a data-term="clock-tick" data-forward>ticks</a> of a fast clock, which
+<a data-chapter="timing"></a> explains. An ordinary cycle lasts four
+ticks <ref>IMP p. 19</ref>. The tool that assembled the microcode gives a
+LOADB or a LOADA four ticks and a STORE seven
+<ref>ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>, and the
+microcode mostly follows the tool: a step can name its own length instead,
+and a later pass lengthens some steps to six ticks
+<ref>ARC611 cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4; ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/link-paris.lisp</ref>. The
+manual for programs inside the sequencer gives a write eight
+<ref>IMP p. 19</ref>. <span class="certainty unknown">Which of the two a
+STORE really lasts is not known: the sequencer board counts out each
+length with a programmed chip in its clock circuit, and the drawings of
+the board do not show what that chip was programmed with</span>
+<ref>SEQSCH sheet 20</ref>
+(<a data-manual="9.2"></a>). With the tool's figures one bit takes
+4 + 4 + 7 = 15 ticks, nearly four ordinary cycles.</p>
+
+<p>How long is a tick? The 1992 release notes give the clock setting of a
+CM-2 as 7 million beats a second, and a test run they show measures
+exactly that <ref>RN611 pp. 12, 31</ref>. A clock's speed is given in
+<dfn data-term="megahertz" data-gloss="Millions of beats a second: the unit of a clock's speed, written MHz.">megahertz</dfn>,
+millions of beats a second, written MHz, so the CM-2's clock runs at
+7&nbsp;MHz. Short times are given in
+<dfn data-term="nanosecond" data-gloss="A billionth of a second. A thousand nanoseconds make a microsecond.">nanoseconds</dfn>,
+billionths of a second: one beat of a 7&nbsp;MHz clock lasts about
+143 nanoseconds. The fast clock that counts the ticks runs four times as
+fast, so four ticks make one beat: comments in Thinking Machines'
+microcode give a 28&nbsp;MHz fast clock for a 7&nbsp;MHz machine, and the
+documentation of the sequencer's timer gives four ticks as one count of
+125 nanoseconds, a beat of an 8&nbsp;MHz clock
+<ref>ARC61 tape 2, cm-optional paris/hardware/random/f6102/bitblt.lisp; rev-4-uwdefs, PERF MON</ref>.
+At 7&nbsp;MHz a tick lasts about 36 nanoseconds, and fifteen ticks come to
+about 536 nanoseconds per bit, which matches the published &ldquo;about
+half a microsecond&rdquo;. <a data-chapter="timing"></a> and the reference
+manual (<a data-manual="9.1"></a>) give the rest of the evidence.</p>
+
+<p class="inference">One source disagrees. The manual for programs inside
+the sequencer agrees that the timer counts the fast clock divided by four,
+but gives each count as 500 nanoseconds on an 8&nbsp;MHz machine
+<ref>IMP p. 19</ref>, four times one beat of that clock. That figure is
+probably a slip.</p>
+
+<p class="inference">The 1988 technical report gives a third rate for the
+addition: 4,300 million 32-bit additions a second, with 8,600 million for
+16-bit and 17,200 million for 8-bit additions, exactly in proportion to
+the width <ref>HA88 p. 18</ref>. That is about 15 microseconds for each
+32-bit addition. It fits one ordinary cycle for each of the three steps of
+every bit, 96 cycles, at the 6.5&nbsp;MHz the report assumes elsewhere
+<ref>HA88 p. 12</ref>, which comes to about 14.8 microseconds. Such a count
+leaves out the time to decode the instruction, the longer STORE and
+anything else that stretches a cycle. The
+reference manual reads the figure the same way
+(<a data-manual="1.2"></a>).</p>
+
+<section class="in-short">
+<ul>
+<li>Processors come sixteen to a processor chip. Two chips share one memory
+and floating-point chips, making a node of 32 processors.</li>
+<li>A node's memory is a table: each processor owns a column, each row has a
+bit address, and a field is a band of rows holding one value in every
+processor.</li>
+<li>Each processor's ALU takes two bits from memory and one from a flag and
+produces two bits, Sum for memory and Carry for a flag. Two 8-bit truth
+tables, sent by the sequencer, say what it computes.</li>
+<li>One bit of arithmetic takes three cycles: LOADB and LOADA read the
+operand bits into latches, and STORE writes the results. An addition
+repeats them once per bit, carrying through a flag.</li>
+<li>A processor whose context flag is 0 sits out: on STORE it writes back
+the old bit from its C latch and leaves its flags alone, except probably
+the router&rsquo;s flag, which a STORE writes in every processor.</li>
+<li>Negative numbers use two's complement, so the same tables add them;
+comparing the last two carries reveals overflow.</li>
+<li>One processor needs about 26 microseconds for a 32-bit addition, but
+65,536 of them together make about 2.5 billion additions per second.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The processor's structure, the truth-table order and the eight kinds of
+cycle come from the Beta chip specification, dated July 1985 and surviving
+in printouts of January and February 1987. The three-cycle addition, the
+context flag and the speed figures come from the 1987 and 1990 Technical
+Summaries and the 1988 technical report by Douglas, Kahle and Vasilevsky
+(page numbers refer to the complete copy of the report, whose PDF pages
+match its printed pages). The flag names and the details of conditional
+stores come from the low-level programmers' manual for the sequencer, the
+flag numbers, and the comparison of those definitions with the
+specification, from the chip definitions on the 1991 software tapes, the
+cycle lengths and the tick ratio from the microcode tools and comments on
+those tapes, and the field and integer formats from the Paris Reference
+Manual. The reference manual treats the same material in
+<a data-manual="4"></a> and <a data-manual="5"></a>; its microcode
+companion shows how the sequencer issues the three cycles and how long
+each lasts, in <a data-microcode="3.11"></a> and
+<a data-microcode="3.8"></a>.</p>
+</section>

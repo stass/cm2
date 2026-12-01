@@ -1,0 +1,8 @@
+# The CLK-CNTL code 14-TICK without its ticks= attribute.
+# expect: CLK-CNTL code 14-TICK has no ticks= from 1 to 255
+# research: CLK-CNTL code 14-TICK has no ticks= from 1 to 255
+@@ old
+  code 14 14-TICK  ticks=14  14 ticks
+@@ new
+  code 14 14-TICK  14 ticks
+@@ end

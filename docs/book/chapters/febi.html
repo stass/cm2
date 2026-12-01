@@ -1,0 +1,644 @@
+<p class="lede"><a data-chapter="dispatch"></a> and <a data-chapter="traps"></a>
+spoke of the front end writing words and reading registers. This chapter answers how a workstation actually does
+that: through a board in the workstation, a cable to the Nexus, and a
+switch that decides which sequencer hears which front end. It describes
+the board as it was sold for Sun workstations, the registers it shows to
+a program, and the Nexus that sits between the boards and the
+sequencers.</p>
+
+<h2 id="the-path">From workstation to sequencer</h2>
+
+<p>A computer&rsquo;s processor reaches its memory and its expansion boards
+over a set of shared wires called a bus. The
+<a data-term="febi">FEBI</a>, the front-end bus interface, is a board on
+the front end&rsquo;s own bus: the VMEbus of a Sun-4 workstation or the
+VAXBI bus of a Digital VAX <ref>TS87 p. 30; TS90 p. 21</ref>. The 1987
+summary also offers one for the Symbolics 3600 Lisp machines, without
+naming the bus it plugs into <ref>TS87 pp. 28, 30-31</ref>. Each front end&rsquo;s
+board is linked to the <a data-term="nexus">Nexus</a>, and the Nexus to
+the sequencers <ref>TS87 p. 10</ref>.</p>
+
+<p>Thinking Machines&rsquo; software gives the two links names. The link
+from a FEBI to the Nexus is the
+<dfn data-term="hbus" data-gloss="The link from a front end's interface board (FEBI) to the Nexus. The Nexus passes what arrives on it to the sequencers over the GBUS.">HBUS</dfn>,
+and the link from the Nexus to each sequencer is the GBUS
+<ref>ARC61 tape 1, cm-required hardware/vmefebi/f6100/vmefebi-code.lisp; ARC611 sys/cm.c</ref>.
+Both run in cables: the software for the board names a problem with the
+HBUS cables as one cause of an HBUS error
+<ref>ARC61 tape 1, cm-required hardware/vmefebi/f6100/vmefebi-code.lisp</ref>,
+and the sequencer&rsquo;s error handler names the GBUS cables from the
+Nexus to the sequencer <ref>ARC61 tape 2, cm-optional hardware/error/f6101/sequencer-error.lisp</ref>.
+So a word on its way from a program to a sequencer crosses the front
+end&rsquo;s bus, the FEBI, the HBUS, the Nexus and the GBUS.</p>
+
+<p>A program controls all of this through sixteen registers: four control
+the Nexus and twelve reach registers of the sequencer or sequencers the
+program has been given, two of them the sequencer&rsquo;s FIFOs. Each
+part also has a few status and configuration registers
+<ref>OS88 pp. 4-5</ref>. The front end&rsquo;s operating system maps the
+registers straight into the address space of the program attached to the
+machine. To the program they are ordinary memory locations: a command is
+a plain store, with no call into the operating system
+<ref>OS88 pp. 5-6; TS87 p. 30</ref>.</p>
+
+<p>The link is built for many small words, not for large blocks. The
+front end&rsquo;s processor writes every word itself; the board cannot
+fetch a block from the front end&rsquo;s memory on its own (the method
+called direct memory access), because most of what crosses is short
+commands. Words cross at about 2.5 to 3.5 megabytes a second
+<ref>OS88 p. 3</ref>.</p>
+
+<h2 id="vme-board">The VME board</h2>
+
+<p>The interface for Sun workstations is a VMEbus board. The header file
+of the SunOS driver, the part of the operating system that manages the
+board, calls it the &ldquo;vmefebi&rdquo; and describes its registers as
+of revision 2, dated 30 May 1988 <ref>ARC611 sys/cmreg.h</ref>.
+<a data-fig="vmeph-board"></a> shows one.</p>
+
+<figure data-fig="vmeph-board" data-crop="VMEPH" data-page="2"
+ data-box="0 0.03 1 0.56"
+ data-alt="Photograph of a tan circuit board seen from above, covered in rows of black chips. A small red block of eight switches sits near the top edge. A grey ribbon-cable connector is on the left edge and a long connector on the right edge, where the board is fixed to a narrower green adapter board printed with its maker's name.">
+<figcaption>The upper half of the VME interface board. The red block at the
+top edge is the eight-position switch that sets the board&rsquo;s address;
+on the right the board is mounted on an adapter <ref>VMEPH photo 2</ref>.</figcaption>
+</figure>
+
+<p>On a bus, each board answers to its own range of addresses. The
+VME interface answers to a block of 64 kilobytes, and a front end can
+hold several boards, each at its own place
+<ref>ARC611 sys/cmreg.h, sys/cm.config.sun4</ref>. The place is set by
+hand. A label on the board&rsquo;s front panel explains it
+(<a data-fig="vmeph-label"></a>): eight switches, SW1 to SW8, set address
+bits 23 to 16, a switch that is on gives a 0, and the default address is
+800000 in hexadecimal, with bit 23 off and the other seven on
+<ref>VMEPH photo 1</ref>. The low 16 bits of an address then pick a
+place inside the board&rsquo;s 64-kilobyte block.</p>
+
+<figure data-fig="vmeph-label" data-crop="VMEPH" data-page="1"
+ data-box="0.10 0.13 0.90 0.745"
+ data-alt="Photograph of the edge of the board: a small sticker with a part number and a serial number, and beside it a white label on a metal front panel. Under the heading Thinking Machines, VME Address Selection, it lists SW1 = A23 down to SW8 = A16, then ON = 0 (zero) and OFF = 1 (one), then Default Address 800000 (HEX), with A23 = OFF and A22 to A16 = ON.">
+<figcaption>The address-selection label on the board&rsquo;s front panel:
+which switch sets which address bit, and the default address
+<ref>VMEPH photo 1</ref>.</figcaption>
+</figure>
+
+<p>The driver&rsquo;s configuration agrees with the label. It expects up to
+four boards, at hexadecimal 800000, 810000, 820000 and 830000, one block
+of 64 kilobytes apart, each interrupting at priority 3
+<ref>ARC611 sys/cm.config.sun4</ref>.</p>
+
+<p>A Thinking Machines technical bulletin of March 1992 requires
+revision A7 of a board it calls the &ldquo;VBI&rdquo; in the Sun 600-series front ends, without
+which the system crashes, at start-up or later
+<ref>TB92 p. 1</ref>.</p>
+
+<p class="inference">The VBI is this VME interface board. The release
+notes of the same year call a test in the diagnostic program
+<code>vbutil</code> a test of the VME interface board, and the program&rsquo;s
+name begins with the same letters; and Thinking Machines&rsquo; list of
+known problems counts VBIs in a front end, as boards are counted
+<ref>RN611 p. 13; BUG612 TMCaa01724</ref>.</p>
+
+<h2 id="register-block">The register block</h2>
+
+<p>The 64-kilobyte block is divided into slots of 1 kilobyte, 256 words of
+32 bits. Each register occupies one slot and answers at every address in
+it, so a program may use any address in the slot
+<ref>ARC611 sys/cmreg.h</ref>. <a data-fig="febi-registers"></a> shows the
+whole block and where each register lives. The most important of them for
+controlling the sequencer is
+<dfn data-term="ucsr0" data-gloss="Microcontroller status register 0: the sequencer register through which the front end starts, stops and resets the sequencer, sets error masks, requests traps and reads the state of the FIFOs.">UCSR0</dfn>,
+microcontroller status register 0, through which the front end starts,
+stops and resets the sequencer; <a href="febi.html#ucsr0">a section
+below</a> goes through its bits. At the end of the block is an EEPROM,
+a small memory on the board that keeps its contents without power.</p>
+
+<figure data-fig="febi-registers" data-svg="febi-registers.svg"
+ data-alt="A column of slots, each labelled with its offset in hexadecimal. At 0x0000 to 0x0C00, the control/status register, the interrupt vector, the last HBUS data and the HBUS status, which live on the interface board itself. At 0x1000 and 0x1400, the Nexus status register and the Nexus shadow register, which reach the Nexus over the HBUS. From 0x1800 to 0x2800, UCSR0, UCSR1 (status register 1), UCSR2 (used only with the CM-1), and the control-store address and data registers UCCSA and UCCSD, which reach the sequencer over the HBUS, the Nexus and the GBUS. At 0x2C00 an HBUS no-op that forces a time-out. Reserved space follows, then at 0x4000 the FIFO register, which also reaches the sequencer, more reserved space, and at 0x8000 an EEPROM of 2,048 bytes on the board itself, one byte in the low 8 bits of each word, holding a maintenance log.">
+<figcaption>The register block of the VME interface board. Some registers
+are on the board itself; the others reach the Nexus or, through it, the
+sequencer.</figcaption>
+</figure>
+
+<p>The registers fall into three groups <ref>ARC611 sys/cmreg.h</ref>:</p>
+
+<table>
+<caption>The registers of the VME interface board</caption>
+<thead>
+<tr><th>Offset</th><th>Register</th><th>Where it lives</th></tr>
+</thead>
+<tbody>
+<tr><td>0x0000</td><td>control/status register (CSR)</td><td>the board</td></tr>
+<tr><td>0x0400</td><td>interrupt vector</td><td>the board</td></tr>
+<tr><td>0x0800</td><td>last HBUS data</td><td>the board</td></tr>
+<tr><td>0x0C00</td><td>HBUS status (HSTAT), read only</td><td>the board</td></tr>
+<tr><td>0x1000</td><td>Nexus status: Nexus register 0</td><td>the Nexus</td></tr>
+<tr><td>0x1400</td><td>Nexus shadow: Nexus register 1, 2 or 3</td><td>the Nexus</td></tr>
+<tr><td>0x1800</td><td>microcontroller status register 0 (UCSR0)</td><td>the sequencer</td></tr>
+<tr><td>0x1C00</td><td>status register 1 (UCSR1), read only</td><td>the sequencer</td></tr>
+<tr><td>0x2000</td><td>status register 2 (UCSR2), marked as a CM-1 register</td><td>the sequencer</td></tr>
+<tr><td>0x2400</td><td>control-store address (UCCSA)</td><td>the sequencer</td></tr>
+<tr><td>0x2800</td><td>control-store data (UCCSD)</td><td>the sequencer</td></tr>
+<tr><td>0x2C00</td><td>HBUS no-op, which forces a time-out error</td><td>none</td></tr>
+<tr><td>0x4000</td><td>the FIFO register (UCFIFO)</td><td>the sequencer</td></tr>
+<tr><td>0x8000</td><td>EEPROM, 2,048 bytes</td><td>the board</td></tr>
+</tbody>
+</table>
+
+<p>The &ldquo;UC&rdquo; in the names stands for the microcontroller,
+Thinking Machines&rsquo; other name for the sequencer
+<ref>ARC611 sys/cmreg.h</ref>. Thinking
+Machines&rsquo; own Lisp software numbers the registers that cross the
+HBUS from 0 to 15: for example 1 writes the sequencer&rsquo;s input FIFO
+and 4 reads its output FIFO, 2 writes UCSR0 and 5 reads it, and 12 to 15
+read and write the two control-store registers
+<ref>ARC61 tape 1, cm-required hardware/vmefebi/f6100/vmefebi-low-level.c</ref>.
+The board&rsquo;s status register shows a four-bit code for the register
+of the last HBUS transfer <ref>ARC611 sys/cmreg.h</ref>.</p>
+
+<p class="inference">The numbers 0 to 15 are the code the board puts on
+the HBUS to say which register it means, and the four-bit code in the
+status register is that code. The software&rsquo;s numbering and the
+status field match in size, but no source says that they are the same
+thing.</p>
+
+<p>An earlier source supports the step. A Thinking Machines design
+document for the sequencer, of March 1987, names a four-bit register
+select and gives the same numbers to the same registers: 1 writes the
+input FIFO, 2 writes UCSR0 and 5 reads it, 4 reads the output FIFO, 6
+reads status register 1, and 12 to 15 read and write the control-store
+registers <ref>DEF5 p. 14</ref>. Its codes 8 and 9 read and write Nexus
+status, and a few others had other uses or none.</p>
+
+<h2 id="board-registers">The board&rsquo;s own registers</h2>
+
+<p><strong>The control/status register</strong> holds the board&rsquo;s
+settings and remembers what has happened <ref>ARC611 sys/cmreg.h</ref>.
+Its low bits set a time limit for HBUS transfers and the priority of the
+board&rsquo;s interrupts. Other bits switch on interrupts for particular
+events: the input FIFO becoming empty or ready, the output FIFO holding a
+word, an HBUS error, and a CM exception
+(<a data-chapter="traps"></a>). More bits control parity checking, what
+happens on an error, and resets. The top byte records events as they
+happen <ref>ARC611 sys/cmreg.h</ref>. The driver&rsquo;s usual setting
+switches on the HBUS, its parity checking, its asynchronous mode and
+interrupts as a whole, with time-limit code 2 and interrupt priority 3.
+It leaves the interrupts for errors off, because programs check for
+errors themselves <ref>ARC611 sys/cmreg.h</ref>.</p>
+
+<p><strong>The interrupt vector</strong> is the number a board hands the
+front end&rsquo;s processor when it interrupts, so that the processor can
+tell which routine should answer. The register holds a full 32-bit word:
+<code>vbutil</code> writes and reads back every one of its bits. At every
+reset of the board the driver writes into it a number from its
+configuration, hexadecimal 83, 85, 87 and 89 for boards 0 to 3
+<ref>ARC611 etc.sun4/vbutil, sys/cm.c, sys/cm.config.sun4</ref>.
+<span class="certainty inference">The board hands over the low 8 bits
+of the register when the front end answers its interrupt.</span>
+<span class="certainty unknown">How many bits it actually sends, and
+whether the upper 24 bits have any use, is not known.</span></p>
+
+<p>One bit of that byte, which the header calls &ldquo;HBUS dirty&rdquo;,
+is an activity flag. The driver looks at it a hundred times a second,
+counts each look that finds it set as a moment in which the input FIFO
+had been used, and clears it again
+<ref>ARC611 sys/cmreg.h, sys/cm.c, sys/cmacct.h</ref>.
+<a data-chapter="driver"></a> shows what the count is for. The
+diagnostic program <code>vbutil</code> reports a board on which a read
+of the Nexus status sets the flag as lacking a correction it names the
+&ldquo;HDIRTY ECO&rdquo; <ref>ARC611 etc.sun4/vbutil</ref>.</p>
+
+<p class="inference">The flag is set by use of the FIFO register, not by
+every transfer over the HBUS. The driver&rsquo;s own reads of other
+registers, made right after each look, do not seem to set it: a sample
+record in Thinking Machines&rsquo; manual page counts the FIFO used in
+most of a program&rsquo;s time but not all of it, which those reads would
+not allow if they set the flag (<a data-manual="10.2"></a>).</p>
+
+<p class="inference">A recorded event stays recorded until the program
+writes a 1 to its bit. No document states that rule, but every program
+that clears one of these bits behaves so, the driver included
+<ref>ARC611 sys/cm.c, etc.sun4/vbutil</ref>.</p>
+
+<p>For the three FIFO events, &ldquo;recorded&rdquo; lasts as long as the
+FIFO stays empty or ready: a bit cleared while its condition still holds
+reads as set again, whether or not its interrupt is switched on. The
+diagnostic program <code>vbutil</code> clears the bits with every
+interrupt switched off and counts an error for each bit that then reads
+clear while the HBUS status register, described below, shows its
+condition
+<ref>ARC611 etc.sun4/vbutil</ref>.</p>
+
+<p class="unknown">Whether the CM exception&rsquo;s bit behaves the same
+way is not known (<a data-manual="10.2"></a>).</p>
+
+<p><strong>The HBUS status register</strong> shows, in most of its bits,
+the present state of things, not a memory of them: the driver and the
+Lisp software read it to see how the FIFOs stand now
+<ref>ARC611 sys/cmreg.h, sys/cm.c; ARC61 tape 1, cm-required hardware/vmefebi/f6100/vmefebi-code.lisp</ref>.
+Those bits include:</p>
+
+<ul>
+<li>input FIFO ready: the sequencer&rsquo;s 512-word input FIFO has room
+for at least 256 words;</li>
+<li>input FIFO empty;</li>
+<li>output FIFO ready: there is at least one word to read;</li>
+<li>CM exception.</li>
+</ul>
+
+<p>A few bits describe the last HBUS transfer instead: the code of the
+register it used, its parity bit, and a bit that the header calls its
+&ldquo;parity valid&rdquo; bit, without saying more
+<ref>ARC611 sys/cmreg.h</ref>.</p>
+
+<p class="inference">That last bit probably copies a signal that came
+with the transfer to say that its parity bit counts, like the
+parity-valid wire of the GBUS <ref>SEQSCH sheet 42</ref>; no program
+examined reads it (<a data-manual="10.2"></a>).</p>
+
+<p>The meaning of &ldquo;ready&rdquo; comes from Thinking Machines&rsquo;
+software and the sequencer&rsquo;s drawings
+<ref>ARC61 tape 1, cm-required hardware/vmefebi/f6100/vmefebi-code.lisp; SEQSCH sheet 1</ref>.
+This is the register the front end&rsquo;s library reads to count free
+places in the input FIFO before it writes (<a data-chapter="dispatch"></a>).</p>
+
+<p class="inference">Room for 256 words is what the input FIFO&rsquo;s
+chips signal with their half-full outputs: a 7201A keeps that output
+inactive while it holds 256 words or fewer <ref>IDT7201 p. 4</ref>. But
+on the sequencer board those outputs, with the chips&rsquo; full flags,
+enter only a <a data-term="pal">PAL</a> whose logic is not drawn, and
+the PAL&rsquo;s answer leaves the board on the backplane
+<ref>SEQSCH sheets 2, 42</ref>, so the exact rule behind
+&ldquo;ready&rdquo; is not known.</p>
+
+<p><strong>The HBUS no-op</strong> answers nothing: any access to it
+produces a time-out, and so does any HBUS register while the HBUS is
+switched off in the CSR <ref>ARC611 etc.sun4/vbutil</ref>. The header
+describes it as a way to force time-out errors <ref>ARC611 sys/cmreg.h</ref>.</p>
+
+<p><strong>The EEPROM</strong> holds 2,048 bytes, one byte in the low 8
+bits of each word from 0x8000 upward <ref>ARC611 sys/cmreg.h</ref>. It holds a maintenance log in
+plain text. The utility program <code>vbutil</code> prints the log, adds a
+line with the date and an operator&rsquo;s note, and reports the log full
+at offset 0xA000; the driver never touches it
+<ref>ARC611 etc.sun4/vbutil, sys/cm.c</ref>.</p>
+
+<h2 id="ucsr0">The sequencer&rsquo;s control register</h2>
+
+<p>The register that <a data-chapter="traps"></a> called the
+sequencer&rsquo;s main control register is <a data-term="ucsr0">UCSR0</a>. The front end both writes it, to
+control the sequencer, and reads it, to see the sequencer&rsquo;s state
+<ref>ARC611 sys/cm.c; ARC61 tape 2, cm-optional hardware/beta/f5300/ucc-defs.sbin4; SEQSCH sheet 4</ref>:</p>
+
+<table>
+<caption>The bits of UCSR0</caption>
+<thead>
+<tr><th>Bits</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>0 to 3</td><td>run; reset; reset the recorded errors; diagnostic mode</td></tr>
+<tr><td>4</td><td>a breakpoint has been reached</td></tr>
+<tr><td>5</td><td>continue after a breakpoint</td></tr>
+<tr><td>6 to 8</td><td>the error masks: sequencer, processor array, I/O</td></tr>
+<tr><td>9</td><td>show the saved micro-address and microword of a trap in the control-store registers</td></tr>
+<tr><td>10 to 12</td><td>front-end trap request, 4 to 7</td></tr>
+<tr><td>13, 14</td><td>which sequencer register the control-store address register reaches</td></tr>
+<tr><td>15</td><td>the Nexus is ready for I/O</td></tr>
+<tr><td>16 to 24, 31</td><td>full, half full and empty for each of the sequencer&rsquo;s two FIFOs; empty and half full for each of the Nexus&rsquo;s two</td></tr>
+<tr><td>25, 26</td><td>the saved global bit and the global bit coming back from the Nexus</td></tr>
+<tr><td>27, 28</td><td>a state the microcode reports to the front end: 1 idle, 2 suspending, 3 looping</td></tr>
+<tr><td>29, 30</td><td>requests from the front end to suspend, or to loop the FIFOs</td></tr>
+</tbody>
+</table>
+
+<p>On the 1987 drawings the front end reads bits 16 to 21 straight from
+the sequencer board&rsquo;s own full, half-full and empty signals, and
+bits 23 and 24 from the signals that the sequencer also tests as its
+conditions 7 and 6, the empty and half-full signals that come back in
+from the Nexus (<a data-chapter="sequencer-board"></a>)
+<ref>SEQSCH sheets 1-4</ref>.
+The March 1987 design document named four of bits 16 to 21 the other
+way round, as &ldquo;ready&rdquo; bits, used bits 13 and 14 for the size
+of the memory chips, bits 27 and 28 for two Nexus settings named
+dimension enables, and bits 29 and 30 for the sequencer&rsquo;s own number <ref>DEF5 pp. 14-16</ref>.</p>
+
+<p>A test Thinking Machines shipped in 1991 reads bits 16 to 21 in the
+sense of the 1987 drawings: set when a FIFO is full, half full or empty
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref>
+(research survey &sect;31).
+Its input-empty bit leaves out the word waiting at the head of the queue
+(<a data-chapter="sequencer-board"></a>). Writing bit 1 resets the
+sequencer and empties both its FIFOs
+<ref>SEQSCH sheets 1, 3, 4; DEF5 p. 14</ref>.</p>
+
+<p>Bits 0 to 3, 6 to 9 and 13 and 14 read back what was written; the trap
+request and the continue bit can only be written
+<ref>ARC61 tape 2, cm-optional hardware/diagnostics/f6000/test-ucc-group-1.lisp</ref>.
+The two bits at 27 and 28 are where the &ldquo;idle&rdquo; set by the
+dispatch cycle of <a data-chapter="dispatch"></a> appears. They and the
+two request bits at 29 and 30 serve the sharing of one machine among
+several users, which <a data-chapter="driver"></a> describes
+<ref>ARC611 sys/cm.c</ref>.</p>
+
+<p><strong>UCSR1</strong> is status register 1, the error register of
+<a data-chapter="traps"></a>. <strong>UCSR2</strong> is marked in the
+driver&rsquo;s header as a register of the CM-1 <ref>ARC611 sys/cmreg.h</ref>,
+and the CM-2 sequencer board decodes direct reads of registers 0 and 1
+only <ref>SEQSCH sheets 4-7</ref>.</p>
+
+<p class="unknown">What a program gets if it reads UCSR2 on a CM-2, a
+time-out or a word of 1s, is not known; the reference manual lists it
+among its open questions (<a data-manual="22"></a>).</p>
+
+<h2 id="control-store-window">The control-store window</h2>
+
+<p>Two registers give the front end a window into the
+<a data-term="control-store">control store</a>. UCCSA holds an address;
+UCCSD passes data <ref>ARC611 sys/cmreg.h</ref>. To write one microword,
+the front end writes the address to UCCSA and then the microword&rsquo;s
+four 32-bit words, one after another, to UCCSD. Reading works the same
+way in reverse: after the address, four reads of UCCSD return the four
+words <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="inference">The board puts the four words it receives into the
+four parts of the microword in the order they arrive. The loader&rsquo;s
+behaviour fits this, but no drawing of that part of the board says
+so.</p>
+
+<p>The March 1987 design document states that order for the sequencer
+of its time, whose microword had 112 bits: after the address, four
+writes fill bits 0 to 31, 32 to 63, 64 to 95 and 96 to 111, reads return
+them in the same order, and the front end writes the address again
+before the next microword <ref>DEF5 p. 19</ref>. It describes an
+earlier, narrower microword, so for the 128-bit word the order is still
+the inference above.</p>
+
+<p>The same window has three other uses.</p>
+
+<ul>
+<li>When the driver stops a program in the middle of its work to let
+another user&rsquo;s program run (<a data-chapter="driver"></a>), it reads
+the low 18 bits of UCCSA as the sequencer&rsquo;s current micro-address
+<ref>ARC611 sys/cm.c</ref>. The control store itself holds 65,536 words
+and ignores the top two of those bits, which only this register shows
+<ref>SEQSCH sheets 7, 23-25</ref>.</li>
+<li>With bit 9 of UCSR0 set, the two registers show the saved
+micro-address and microword of the last trap
+(<a data-chapter="traps"></a>)
+<ref>ARC61 tape 2, cm-optional hardware/error/f6101/ucc-error.lisp</ref>.</li>
+<li>Bits 13 and 14 of UCSR0 form a two-bit number. Set to 1, which is bit
+13 alone (hexadecimal 2000), it makes UCCSA reach another register of the
+sequencer, register 2, which holds its configuration: its number, the
+size of the machine, the number of processors per sequencer and the
+memory per processor. Set to 2, bit 14 alone, it reaches register 3,
+the interface to a small EEPROM of 2,048 bytes on the sequencer board
+<ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional hardware/beta/f5300/ucc-defs; SEQSCH sheet 6</ref>.</li>
+</ul>
+
+<p><a data-chapter="cold-boot"></a> uses the window to load the whole
+control store.</p>
+
+<h2 id="fifo-register">The FIFO register</h2>
+
+<p>The register that carries all the commands is a single one, at offset
+0x4000. A word written there goes into the sequencer&rsquo;s input FIFO;
+a read takes a word from its output FIFO <ref>ARC611 sys/cmreg.h</ref>.
+The front end&rsquo;s library checks the status register for room before
+it writes, as <a data-chapter="dispatch"></a> described, and the board
+can interrupt the front end when the input FIFO has room again or when
+the output FIFO holds a word <ref>ARC611 sys/cmreg.h</ref>.</p>
+
+<p>A program that does not have its interface to itself gets a writable
+mapping only from the FIFO register upward: the driver refuses to map
+anything below offset 0x4000 for writing
+<ref>ARC611 sys/cm.c, sys/cmreg.h</ref>. UCSR0 and the control-store
+registers all lie below 0x4000, so such a program can send commands but
+cannot reset the sequencer or rewrite its microcode.</p>
+
+<p>The sequencer board answers every access to its FIFOs, whatever they
+hold: the PAL that makes the board&rsquo;s answer takes no input from
+the FIFOs <ref>SEQSCH sheets 7, 8</ref>. A write into a full input FIFO
+therefore completes as usual (<a data-chapter="dispatch"></a> says what
+becomes of its word). A read of an empty output FIFO is answered too,
+and the empty FIFO chips drive nothing onto the data wires
+<ref>IDT7201 p. 4</ref>. Yet the driver waits only once for the output
+FIFO to be ready, then reads every word it wants without looking again,
+and only afterwards checks whether a transfer ran out of time
+<ref>ARC611 sys/cm.c, sys/cmreg.h</ref>.</p>
+
+<p class="inference">So the Nexus or the interface board holds a read
+of an empty output FIFO until a word arrives or the time limit runs
+out.</p>
+
+<p class="unknown">What they actually do is not known: no drawing of the
+Nexus or of the interface board is available
+(<a data-manual="12.1"></a>).</p>
+
+<h2 id="nexus">The Nexus</h2>
+
+<p>The Nexus is the switch between up to four front ends and up to four
+sequencers. Front-end software can set it to connect any front end to
+any sequencer or allowed group of sequencers, in seconds, and once it is
+set the words pass through without it getting in the way
+<ref>TS87 pp. 12, 32</ref>. It also supplies the sequencers&rsquo; clocks and
+their requests to refresh memory <ref>SEQSCH sheets 20, 42</ref>.</p>
+
+<p>The Nexus described here is its third revision, the one the
+driver&rsquo;s header and Thinking Machines&rsquo; Nexus test describe
+<ref>ARC611 sys/nexus-code.h; ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>.
+It has four 32-bit registers, numbered 0 to 3. A front end
+reads and writes register 0 directly, through the Nexus status register
+of its FEBI. To reach register 1, 2 or 3, it first writes, into a field of
+register 0, the number of the register it wants together with its own
+number, and then uses the shadow register
+<ref>ARC611 sys/nexus-code.h, sys/cm.c</ref>.</p>
+
+<p>Writing that field makes a <strong>claim</strong>. While the field
+names one front end, the others&rsquo; writes to register 0 have no
+effect, so they cannot change the switch or reach registers 1 to 3 in
+the meantime. A front end that finds itself locked out this way can
+break the claim by writing a 1 into bit 30 of register 0
+<ref>ARC611 sys/nexus-code.h, sys/cm.c; ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>.
+Whether that same write can make the writer&rsquo;s own claim is an open
+question (<a data-chapter="open-questions"></a>).</p>
+
+<p>Register 0 holds the connections <ref>ARC611 sys/nexus-code.h; ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>:</p>
+
+<ul>
+<li>for each sequencer, a <strong>write port</strong>: the number of the
+front end whose writes reach that sequencer, and a bit that cuts it off;</li>
+<li>for each front end, a <strong>read port</strong>: the number of the
+sequencer whose answers it reads, and a &ldquo;direct&rdquo; bit;</li>
+<li>the number of the HBUS port the reading front end is connected to,
+and a bit that the driver&rsquo;s header and the Nexus test call
+&ldquo;channel error&rdquo;, and that the description in Thinking
+Machines&rsquo; Nexus software calls a parity error on that front
+end&rsquo;s HBUS <ref>ARC61 tape 2, cm-optional hardware/nexus/f6100/nexus-code.sbin4</ref>.</li>
+</ul>
+
+<p>One more bit of register 0 is a diagnostic mode: the Nexus test sets it
+to read data from the GBUS back to the front end
+<ref>ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>.</p>
+
+<p>Each port takes three bits: a choice among four, and one more bit.
+The front end&rsquo;s software reads the ports that way only when the
+site&rsquo;s description of the machine, in a configuration file
+(<a data-chapter="cold-boot"></a>), says that its Nexus is of revision
+3; otherwise it reads them as fields of four bits
+<ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p class="inference">The four-bit layout is that of the second
+revision, and a machine with a revision 3 Nexus whose description does
+not say so has its ports read wrongly (<a data-manual="16.6"></a>).</p>
+
+<p>Several sequencers can name the same front end in their write ports,
+so one stream of words can reach all of them. According to Thinking
+Machines&rsquo; own description of its Nexus software, a front end that
+reads without the direct bit reads whichever of its sequencers they
+decide among themselves, and with the bit it reads the sequencer its read
+port names; the software uses that to read each sequencer of a group in
+turn <ref>ARC61 tape 2, cm-optional hardware/nexus/f6100/nexus-code.sbin4</ref>.</p>
+
+<p>The loader of 1991 reaches one sequencer of a group at a time in both
+directions. To read one, it points its own read port at that sequencer
+and sets the direct bit. To write one, it leaves its own number in that
+sequencer&rsquo;s write port and moves the other members&rsquo; write
+ports to a front-end number that no front end uses, with the cut-off bit
+set, so that its words reach the one sequencer alone. Afterwards it puts
+the ports back as it found them, and the group is whole again. Attaching
+sets the ports as well: the front end&rsquo;s number goes into the write
+port of every sequencer it asked for, and its read port is left naming
+the lowest-numbered of them, without the direct bit
+<ref>ARC611 etc.sun4/coldboot-paris, bin.sun4/cmattach</ref>.</p>
+
+<p>Each sequencer board keeps a two-bit value, which its drawings call
+QTR, beside every word it puts into its output FIFO, the queue of
+answers waiting for the front end. A PAL makes the value. Among the
+signals it takes are a delayed copy of the high bits of the chip-select
+register, which names the chip a READ reads
+(<a data-chapter="memory"></a>), and the sequencer&rsquo;s number and
+size held in its register 2; the drawings do not show which of them the
+value comes from. The same PAL takes back the value of the oldest word
+in the FIFO and drives two lines of their own, named MEM QTR, towards
+the Nexus <ref>SEQSCH sheets 3, 6, 34, 42</ref>.</p>
+
+<p class="inference">The value is a label naming the
+<a data-term="sequencer-section">sequencer section</a> that holds the chip
+the word was read from, and when a front end reads without the direct
+bit, the Nexus hands it the word of the sequencer whose section the label
+names. The reasoning: the program that starts the machine from scratch,
+its <span data-forward>cold boot</span>, measures a joined group by
+reading chips that only one section holds, without the direct bit
+(<a data-chapter="cold-boot"></a>), so each such read must hand back
+what the sequencer holding the chip read. With the label, a group of
+four 16K sequencers measures as the whole 65,536 processors; if the
+lowest-numbered sequencer always answered, the group would measure as
+16,384, and the start-up would finish with only a warning
+<ref>SEQSCH sheets 3, 34, 42; ARC611 etc.sun4/coldboot-paris</ref>.
+Any other rule that hands back that value would measure 65,536 as well,
+so the measurement alone does not single out the label; what favours the
+label is that the drawings show its path. No drawing of the Nexus shows
+the choice (<a data-manual="3.3"></a>).</p>
+
+<p class="inference">Sequencers joined into one partition all receive the
+same words from the front end through the Nexus, and so run the same
+microcode in step. The reference manual draws this from a note in the
+microword documentation that in a machine with several sequencers each
+one receives the data (<a data-manual="3.2"></a>). The register check of
+two dispatch cycles (<a data-chapter="dispatch"></a>) fits it: its
+source describes it as meant for machines with more than one
+sequencer.</p>
+
+<p>The other three registers serve housekeeping
+<ref>ARC611 sys/nexus-code.h; ARC61 tape 2, cm-optional hardware/nexus/diagnostics/f6100/test-rev-3-nexus.lisp</ref>.
+Register 1 has no function in the hardware: the software uses it as a
+lock, holding 0 when the Nexus is free and n + 1 while front end n holds
+it <ref>ARC611 sys/cmioctl.h, sys/cm.c</ref>. Register 2 is the interface to a small memory in the Nexus
+that keeps its contents without power. Register 3 holds, for each front
+end, an HBUS parity error, its reset and a bit that switches off the
+Nexus&rsquo;s exception signal for it, and also temperature warnings and the choice of
+clock.</p>
+
+<p>Thinking Machines patented a switch of this kind. Two patents by Danny
+Hillis describe several host computers and several processor arrays
+joined by an interconnector with one write multiplexer for each array,
+one read multiplexer for each host, and a status register that holds who
+is connected to whom <ref>P627 FIGS. 3-5; P865</ref>. A multiplexer is a
+switch that passes one of several inputs to its output.</p>
+
+<p class="inference">The interconnector of the patents is the Nexus. The
+patents never use the name, but the Nexus&rsquo;s register 0 has exactly
+their shape: a write port for each sequencer and a read port for each
+front end, each a two-bit choice and one more bit
+(<a data-manual="3.3"></a>).</p>
+
+<p class="unknown">The Nexus&rsquo;s own logic for a read without the
+direct bit, which sequencer answers when a front end reads one of their
+registers that way, what bits 17 to 30 of register 3 do, and the timing
+of the HBUS and the GBUS are not known. A drawing of the Nexus or of the
+FEBI would settle them (<a data-manual="22"></a>, question 6).</p>
+
+<h2 id="vax">The VAX version</h2>
+
+<p>The VAX front end used a board for the VAXBI bus. The driver&rsquo;s
+header describes it with the same functions as the VME board: a CSR, the
+FIFO register, the sequencer&rsquo;s status registers 0 to 3, the Nexus
+registers, the control-store address and data registers, and a register
+that discards what is written to it, each decoded over 512 bytes instead
+of 1 kilobyte; the header was brought up to date for the board&rsquo;s
+revision 5 in January 1990 <ref>ARC611 sys/cmreg.h</ref>. The VAX&rsquo;s operating
+system, ULTRIX, maps the registers into a program with a special request
+to the driver rather than the mapping call SunOS uses
+<ref>OS88 p. 6</ref>.</p>
+
+<p>A VAX could hold up to four FEBIs, so that up to four of its users
+could run Connection Machine programs at the same time
+<ref>TS87 pp. 28, 30</ref>. A Symbolics Lisp machine, a single-user
+workstation, held one <ref>TS87 pp. 30-31</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>A front end reaches the CM-2 through a FEBI board on its own bus,
+the HBUS from the board to the Nexus, and the GBUS from the Nexus to each
+sequencer.</li>
+<li>The registers are mapped into the attached program, so a command is a
+plain store; there is no block transfer, and words cross at a few
+megabytes a second.</li>
+<li>The VME board answers to a 64-kilobyte block whose address is set by
+eight switches, by default at hexadecimal 800000. Each register answers
+anywhere in its 1-kilobyte slot.</li>
+<li>Some registers are on the board itself; the Nexus registers and the
+sequencer&rsquo;s UCSR0, UCSR1, UCCSA, UCCSD and the FIFO register are
+reached over the HBUS.</li>
+<li>UCSR0 starts, stops and resets the sequencer, holds the error masks
+and trap requests, and shows the state of the FIFOs.</li>
+<li>The Nexus&rsquo;s register 0 records, for each sequencer, which front
+end writes to it and, for each front end, which sequencer it reads.</li>
+<li>The software reaches one sequencer of a group by the direct bit for
+reading and by moving the others&rsquo; write ports away for writing.
+Without the direct bit, by inference, the Nexus answers from the
+sequencer that a label kept with each output word names.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The register block and its bits come from the header file of the SunOS
+driver in the 1992 system software, and from the driver itself; the
+Nexus registers from the driver&rsquo;s Nexus header and Thinking
+Machines&rsquo; Nexus tests on the 1991 software tapes. The board&rsquo;s
+address switches come from photographs of a surviving board, the
+revision a 1992 technical bulletin requires and the board&rsquo;s
+missing corrections from the diagnostic program <code>vbutil</code>, and the Nexus revision the software expects from
+the loader&rsquo;s reading of the configuration file. The
+overview of the link comes from the 1988 paper on the operating system by
+Kahle, Nesheim and Isman and from the 1987 Technical Summary, and the
+patents on partitioning are Danny Hillis&rsquo;s. Thinking
+Machines&rsquo; design document for the sequencer of March 1987 gives the
+earlier register codes, status bits and loading order, and the IDT7201A
+data sheet the behaviour of the FIFO chips. The reference manual
+gives the full register tables in <a data-manual="10"></a>, the
+Nexus in <a data-manual="3.3"></a>, the front ends in
+<a data-manual="3.4"></a> and the limits of the FIFOs in
+<a data-manual="12.1"></a>.</p>
+</section>

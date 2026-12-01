@@ -1,0 +1,786 @@
+<p class="lede">Every Paris call crosses from the front end to the sequencer
+through the input FIFO, one command at a time. For operations built from
+many small steps, that crossing costs more than the steps themselves. This
+chapter shows how a program could store a short list of commands inside the
+sequencer and have the sequencer run it alone, and it describes the
+low-level instruction set such stored programs used to drive the processor
+chips, the SPRINT chip and the floating-point unit. It ends with a short
+program of our own, followed step by step.</p>
+
+<h2 id="why-imps">Commands that stay in the sequencer</h2>
+
+<p><a data-chapter="dispatch"></a> showed how each command from the front
+end, a <a data-term="macroinstruction">macroinstruction</a>, arrives
+through the input <a data-term="fifo">FIFO</a> and starts one microcode
+routine. A program that needs a hundred small steps must send a hundred
+commands, and the sequencer waits for each one. The manual for stored
+programs offers a way out: let the sequencer run whole sequences of
+commands by itself. The traffic with the front end then no longer sets the
+price of a command, so each command can afford to do very little, and
+larger operations are assembled from these small pieces
+<ref>IMP p. 5</ref>.</p>
+
+<p>Such a sequence is an
+<dfn data-term="imp" data-gloss="Internal Macroinstruction Procedure: a short program kept in the sequencer's scratch RAM, made of macroinstruction calls with their arguments, which the sequencer runs by itself once the front end starts it.">IMP</dfn>,
+short for &ldquo;Internal Macroinstruction Procedure&rdquo;: a list of
+macroinstruction calls with their arguments, stored in the sequencer&rsquo;s
+<a data-term="scratch-ram">scratch RAM</a> <ref>IMP p. 5</ref>. An IMP
+drives the processors, moving and computing data, and between those steps
+it may loop and branch, use the sequencer&rsquo;s registers and keep a
+stack. While it runs, the front end can feed it values through the input
+FIFO, and it can hand results back through the output FIFO
+<ref>IMP pp. 5-6</ref>.</p>
+
+<p>A programmer wrote an IMP in one of two ways. In Common Lisp, on a
+Symbolics machine or in Lucid Lisp on a Sun, an IMP is a list of Lisp forms
+that a library function assembles. Under UNIX it is a text file translated
+by the IMP assembler, IMPASS, which offers labels, relative branches,
+symbolic register names, conditional assembly and macros
+<ref>IMP p. 6</ref>.</p>
+
+<p>The two manuals this chapter follows are of 1989, version 5.2, by Bob
+Lordi of Thinking Machines <ref>IMP p. 1; CMIS p. 1</ref>; their pages are
+marked as drafts and as proprietary <ref>IMP p. 5; CMIS p. 5</ref>. IMPs were not a fringe feature, though. By
+1992 Paris itself, and the run-time system of the Fortran compiler, loaded
+and ran IMPs through the same mechanism <ref>RN611 p. 30</ref>, and
+<a data-chapter="languages"></a> describes a compiler whose output became
+code of this kind.</p>
+
+<h2 id="imp-executor">The IMP executor</h2>
+
+<p>An IMP does not run by itself: a microcode routine runs it. This routine
+is the
+<dfn data-term="imp-executor" data-gloss="The microcode routine that runs an IMP: it keeps a step counter, calls the macroinstruction of each step in turn, and lets control macroinstructions change the counter for jumps, loops and calls.">IMP executor</dfn>.
+It sets a step counter to the first step, step 0, and calls the
+macroinstruction found there. When that routine returns, it calls the one
+at step 1, and so on; many routines skip that return and start the next
+step themselves, as <a href="#imp-fast-return">the fast return</a>
+below shows. A few special macroinstructions change the
+executor&rsquo;s state instead of the processors&rsquo;, and so make jumps,
+loops and calls <ref>IMP p. 8</ref>. The companion manual describes the
+executor as a &ldquo;very tight dispatching loop&rdquo; in the sequencer
+<ref>CMIS p. 7</ref>: in effect a second
+<a data-term="dispatch-cycle">dispatch cycle</a>, which takes its next
+command from scratch RAM instead of from the FIFO.</p>
+
+<p>The front end starts an IMP by calling a library function with the
+IMP&rsquo;s identifier. The function loads the IMP into the sequencer if it
+is not there already, and runs it once <ref>IMP p. 6</ref>. Starting the
+executor is itself an ordinary command through the
+<a data-term="dispatch-table">dispatch table</a>, which needed no change
+for IMPs, so the front end can mix IMPs and Paris calls freely, as long as
+its IMPs leave alone what Paris relies on <ref>IMP p. 7</ref>. The
+microcode&rsquo;s symbol file accordingly lists, among the routines with
+dispatch codes, routines for loading the scratch RAM and for running an IMP
+<ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.</p>
+
+<p>Three of those commands are enough to run an IMP by hand
+<ref>ARC61 tape 2, cm-optional imps/f6102/interface-ucode.lisp, imps/f6102/mi-io.lisp, imps/f6102/executor.lisp</ref>:</p>
+
+<ul>
+<li>one stores words in scratch RAM: its first word carries how many
+words follow, the next word gives the scratch address, and then come the
+words themselves;</li>
+<li>one sets a named register: after its first word comes one whole word,
+the value;</li>
+<li>the third, <code>EXECUTE-IMP</code>, runs the IMP stored at the address
+it is given. It sets aside one word on the control stack, described
+below, so the stack&rsquo;s pointer must already be set, and works
+through the steps until <code>IMP-EXIT</code> sends the sequencer
+back to the dispatch cycle. Values that the IMP&rsquo;s own steps take from
+the FIFO follow this command.</li>
+</ul>
+
+<p>Each stored step is the address at which the step&rsquo;s routine is
+entered from an IMP, and that address belongs to one particular
+microcode file. The microcode&rsquo;s symbol file gives it twice, once
+for each of the two layouts of the control store, the
+<a data-term="primary-layout">primary</a> and the
+<a data-term="alternate-layout">alternate</a>
+(<a data-chapter="cold-boot"></a>), and for 572 floating-point routines
+the two addresses differ <ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.
+The address also depends on the build. Two builds of the same microcode
+version, 6104, can be compared: the file shipped with the 1992 system
+software, which this book describes, and a second build of the same
+source on the 1991 software tapes. Every low-level instruction of the
+second half of this chapter sits three words further along the control
+store in the 1992 file than in the other build, so each of its step
+addresses is larger by three. The control macroinstructions described
+below keep their addresses in both builds, apart from two that exist
+only in the alternate layout
+<ref>ARC611 microcode-cm2/paris-ucode.mis; ARC61 tape 2, cm-optional macrocode/cm2/paris/f6104/paris-ucode.mis</ref>.
+So a list of step addresses built by hand fits one microcode file and
+one layout.</p>
+
+<p>Every IMP ends with the step <code>IMP-EXIT</code>, the only way out.
+Control then returns to the front end, or, if the IMP was called by another
+IMP, to the caller <ref>IMP p. 17</ref>. Such calls may be nested as deeply
+as a program likes <ref>IMP p. 8</ref>.</p>
+
+<p>What does a step call? Each step names a routine by its
+<a data-term="entry-point">entry point</a> <ref>IMP p. 21</ref>.
+<a data-chapter="dispatch"></a> described the routines that have only
+entry points for other microcode, and cannot be called directly from the
+front end: many of these are meant for IMPs. The low-level instructions
+described later in this chapter are all of that kind: none of the 2,697
+routines whose names begin with <code>CMIS-</code> has a dispatch code
+in the microcode&rsquo;s symbol file, so the front end can reach one
+only as a step of an IMP that it loads and runs. The control
+macroinstructions are mixed. Most have only entry points, but 163 of the
+2,011 entries whose names begin with <code>IMP-</code> also have a
+dispatch code <ref>ARC611 microcode-cm2/paris-ucode.mis</ref>, and the
+manual says that the instructions which send a register&rsquo;s value to
+the front end may be called from the front end directly, which helps when
+testing an IMP <ref>IMP p. 11</ref>. An older Paris routine, written to
+take its arguments from the FIFO, can still be called from an IMP through a special step that
+enters it just past the point where it reads the FIFO. The manual advises
+against this for anyone who does not know the microcode well
+<ref>IMP pp. 7, 16</ref>.</p>
+
+<h2 id="imp-format">How an IMP is stored</h2>
+
+<p>On paper, an IMP is a list of steps. Each step is one word holding the
+entry address of a macroinstruction, followed by that
+macroinstruction&rsquo;s arguments, one word each <ref>IMP pp. 5, 9</ref>.
+Some arguments pack several values into a single word <ref>IMP p. 9</ref>.</p>
+
+<p>In scratch RAM the order is changed. The arguments of each step are
+moved one step later: they are stored after the entry address of the next
+step <ref>IMP p. 21</ref>. <a data-fig="imp-format"></a> shows this for
+part of the program at the end of this chapter; the steps whose names
+begin with <code>CMIS-</code> use a second set of instructions, described
+later in the chapter.</p>
+
+<figure data-fig="imp-format" data-svg="imp-format.svg"
+ data-alt="Two columns. On the left, four steps of an IMP as written: step 7, a low-level instruction that loads the context flag, with no arguments; step 8, a low-level instruction with two arguments, the encoded LOADA and LOADB nanoinstructions in one word and the encoded STORE nanoinstruction in another; step 9 and step 10, two instructions that add a register to a pointer, with no arguments. On the right, the same steps as stored in scratch RAM at synthetic word addresses: 2,207 holds the entry of step 7; 2,208 the entry of step 8; 2,209 the entry of step 9; 2,210 and 2,211 the two arguments of step 8; 2,212 the entry of step 10; 2,213 the entry of step 11. Arrows show that the two arguments of step 8 move down past the entry of step 9.">
+<figcaption>Part of the synthetic IMP from the end of this chapter, as
+written and as stored. Each step&rsquo;s arguments are stored after the
+entry address of the following step.</figcaption>
+</figure>
+
+<p>The manual says only that the skew comes from the way the executor
+steps through an IMP <ref>IMP p. 21</ref>. The executor&rsquo;s own source
+shows how. In a single microword it reads the next step&rsquo;s entry
+address from scratch RAM into the dispatch register, moves the scratch
+RAM&rsquo;s counter on by one, and calls the current step&rsquo;s routine
+<ref>ARC61 tape 2, cm-optional imps/f6102/executor.lisp</ref>. So when the
+routine starts, the counter points just past the next step&rsquo;s entry,
+which is exactly where the skewed format puts the current step&rsquo;s
+arguments, ready for the routine to read. The executor in
+the microcode of the 1992 system software has the same fields
+<ref>ARC611 microcode-cm2/paris-ucode.cs</ref>. That the call in that
+microword goes to the step read before, not to the one being read, rests
+on the source&rsquo;s comment; no measurement shows it.</p>
+
+<p id="imp-fast-return">More than half of the routines written for IMPs do not even return
+to the executor. Their last microword does the executor&rsquo;s work itself: it
+reads the next entry address from scratch RAM into the dispatch
+register, moves the counter on, and jumps to the step already waiting
+in the register. The source calls this a fast return
+<ref>ARC61 tape 2, cm-optional imps/f6102/ucmacros.lisp</ref>. In the
+1992 microcode 2,206 microwords of this form end 2,137 routines in the
+arrangement for WTL3132 chips, and 2,467 end 2,394 routines in the one
+for WTL3164 chips, all of them routines with no dispatch code <ref>ARC611 microcode-cm2/paris-ucode.cs;
+ARC611 microcode-cm2/paris-ucode.mis</ref>.</p>
+
+<p class="inference">So every step of an IMP is started by one jump or
+call through the dispatch register: the executor&rsquo;s call, or the
+previous step&rsquo;s closing jump <ref>ARC61 tape 2, cm-optional
+imps/f6102/ucmacros.lisp; ARC61 tape 2, cm-optional
+imps/f6102/executor.lisp</ref>. A jump, unlike
+a call, saves no return address <ref>IDT410 pp. 5-8</ref>, so the address the executor saved stays
+on top of the sequencer&rsquo;s stack while the steps run on, and the
+first step that ends with an ordinary return goes back to the executor,
+which calls the step after it. The sources describe each half; none
+states the whole, and no measurement shows it.</p>
+
+<p>Some macroinstructions change the order once more. Their first argument
+takes the place of the next step&rsquo;s entry address, so that the
+routine can move it straight into the sequencer chip&rsquo;s
+<a data-term="loop-counter">loop counter</a>; the value stored may even be
+offset by a constant, to allow for delays in the pipeline. The manual calls
+this the &ldquo;arg1-counter&rdquo; feature. IMPASS arranges all of this
+itself, and a programmer need not think about it <ref>IMP p. 22</ref>.</p>
+
+<p>Jumps inside an IMP are relative. A jump adds its offset to the step
+counter, which by then points at the following step, and no check is made
+that the result stays inside the IMP <ref>IMP p. 13</ref>. A call to
+another IMP names it by its address in scratch RAM, which is not known
+when the IMP is assembled; the assembler leaves a reference that is filled
+in when the IMP is loaded <ref>IMP p. 14</ref>.</p>
+
+<p>In the IMP manual the scratch RAM holds 16K words, as it does on
+revision 4 of the sequencer (revision 5 has 64K, as
+<a data-chapter="sequencer-board"></a> said), and the manual divides
+them among the microcode, the IMPs and their stack <ref>IMP p. 21</ref>
+(<a data-fig="imp-scratch-map"></a>):</p>
+
+<table>
+<caption>How the scratch RAM is divided, by word address
+<ref>IMP p. 21</ref>.</caption>
+<thead><tr><th>Words</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td class="num">2,000&ndash;11,999</td><td>the IMPs themselves</td></tr>
+<tr><td class="num">12,000&ndash;12,999</td><td>scratch space for IMPs, reached by two load and store instructions</td></tr>
+<tr><td class="num">13,000&ndash;14,999</td><td>the IMP control stack, growing upward</td></tr>
+<tr><td class="num">15,000&ndash;16,767</td><td>scratch space for microcode; some Paris functions keep a stack here</td></tr>
+</tbody>
+</table>
+
+<figure data-fig="imp-scratch-map" data-crop="IMP" data-page="21"
+ data-box="0.105 0.502 0.94 0.645"
+ data-alt="A typeset table headed Appendix B, Scratch Memory Allocation, saying there are 16K words of scratch space. Four rows give address ranges and their uses: 15000 to 16767, reserved for scratch use by microinstructions, where some Paris functions put a scratch stack; 13000 to 14999, the IMP control stack, growing upwards; 12000 to 12999, IMP scratch space for the scratch load and store instructions; 2000 to 11999, IMPs.">
+<figcaption>The division of the sequencer&rsquo;s scratch RAM, from the
+1989 manual for IMPs <ref>IMP p. 21</ref>.</figcaption>
+</figure>
+
+<p>The table has two loose ends. Its highest address, 16,767, is a slip
+in the manual: it lies beyond a memory of 16K words, whose last word is
+16,383, and beyond the reach of the scratch RAM&rsquo;s 14-bit counter. And two pages later the same manual warns that a few Paris
+functions build a stack from word 12,000 upward, which it calls the
+default place of the IMP control stack <ref>IMP p. 23</ref>, while the
+table puts that stack at 13,000. Either way the advice is the same: an IMP
+should not expect anything it leaves on its stack to survive a Paris
+call <ref>IMP p. 23</ref>.</p>
+
+<p>The 1992 system software lays the scratch RAM out in its own way.
+Its cold boot (<a data-chapter="cold-boot"></a>) keeps its own values
+in words 0 to 954, stores IMPs from word 1,083 up, and puts the control
+stack in the top 284 words, whether the scratch RAM has 16K or 64K words
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The table above is the
+manual&rsquo;s of 1989.</p>
+
+<h2 id="imp-registers">Registers and the control stack</h2>
+
+<p>The sequencer&rsquo;s ALU has 64 registers
+(<a data-chapter="sequencer-board"></a>). The IMP model gives some of them
+names and jobs, so that its instructions need to handle only a few
+registers each, which saves room in the control store <ref>IMP p. 8</ref>.
+<a data-chapter="paris"></a> met several of them, the ones Paris uses to
+step through virtual processors:</p>
+
+<table>
+<caption>The registers of the IMP model <ref>IMP pp. 8, 21</ref>.</caption>
+<thead><tr><th>Name</th><th>Hardware register</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td><code>%A1</code>&ndash;<code>%A12</code></td><td><code>%R1</code>&ndash;<code>%R12</code></td><td>general registers, used for arguments and data</td></tr>
+<tr><td><code>%P1</code>&ndash;<code>%P4</code></td><td><code>%R56</code>, <code>%R57</code>, <code>%R16</code>, <code>%R17</code></td><td>pointers: bit addresses of fields; by custom <code>%P1</code> is the destination</td></tr>
+<tr><td><code>%I1</code>&ndash;<code>%I4</code></td><td><code>%R42</code>&ndash;<code>%R45</code></td><td>increments: strides added to the matching pointers</td></tr>
+<tr><td><code>%V</code></td><td><code>%R41</code></td><td>vector length: how many times to repeat, for example once per virtual processor</td></tr>
+<tr><td><code>%C1</code>&ndash;<code>%C4</code></td><td><code>%R54</code>, <code>%R55</code>, <code>%R13</code>, <code>%R14</code></td><td>counters for loops</td></tr>
+<tr><td>flag bases and increments</td><td><code>%R46</code>&ndash;<code>%R53</code></td><td>for each of the context, test, carry and overflow flags, its address in memory and its stride</td></tr>
+<tr><td><code>%IMP-SP</code></td><td><code>%R58</code></td><td>pointer to the top of the control stack</td></tr>
+</tbody>
+</table>
+
+<p>The table follows the manual of 1989, which gives each flag a stride
+of its own. The microcode of 1991 keeps only two: one for the context flag
+and one shared by the carry, test and overflow flags
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp-uc.lisp</ref>
+(<a data-chapter="paris"></a>).</p>
+
+<p>The microcode of the 1992 system software, built from the 1991
+source, also moves the pointers and counters. Each
+command that takes a named register&rsquo;s value from the input FIFO
+writes one hardware register, so the shipped microcode itself shows where
+each name lives <ref>ARC611 microcode-cm2/paris-ucode.cs; ARC611 microcode-cm2/paris-ucode.mis</ref>,
+and the host software&rsquo;s own list of names gives the same numbers
+for every name except <code>%IO-REG</code>, which it leaves out
+<ref>ARC61 tape 2, cm-optional imps/f6102/uc-accessors.lisp</ref>:</p>
+
+<ul>
+<li>the counters <code>%C1</code>&ndash;<code>%C4</code> are
+<code>%R17</code>&ndash;<code>%R20</code>, and the pointers
+<code>%P1</code>&ndash;<code>%P4</code> are
+<code>%R21</code>&ndash;<code>%R24</code>;</li>
+<li>new names appear: <code>%N1</code>&ndash;<code>%N3</code> in
+<code>%R25</code>&ndash;<code>%R27</code>, whose use the sources do not
+state; eight more pointers, <code>%P5</code>&ndash;<code>%P12</code> in
+<code>%R32</code>&ndash;<code>%R39</code>, which the source reserves for
+<span data-forward>CM Fortran</span>, Thinking Machines&rsquo; Fortran
+compiler <ref>ARC61 tape 2, cm-optional imps/f6102/defs-uc.lisp</ref>; and
+<code>%IO-REG</code> in <code>%R57</code>;</li>
+<li>the general registers, the increments, <code>%V</code>, the flag
+bases and the stack pointer stay where the table puts them.</li>
+</ul>
+
+<p>The other registers belong to the rest of the microcode, and the manual
+warns firmly against changing them <ref>IMP p. 11</ref>. Within one IMP
+every register keeps its value; running an IMP destroys only
+<code>%A1</code> <ref>IMP p. 8</ref>. In the microcode of the 1992 system
+software, a later version than that manual, the
+<a data-term="dispatch-cycle">dispatch cycle</a> copies the 20-bit
+argument of every command from the front end into register 1, which is
+<code>%A1</code> (<a data-microcode="4.4"></a>), and the argument of the
+command that starts an IMP is the IMP&rsquo;s address.
+<span class="certainty inference">That fits the manual&rsquo;s
+statement</span>. Paris is less tidy.
+In the manual of 1989 a Paris call
+overwrites registers <code>%R1</code> to <code>%R39</code>, which include
+all the general registers, two of the counters and two of the pointers,
+and keeps <code>%P1</code>, <code>%P2</code>, <code>%C1</code> and
+<code>%C2</code> <ref>IMP pp. 16, 23</ref>. In the microcode of the 1992
+system software those four sit in <code>%R17</code>&ndash;<code>%R22</code>, inside that
+range, so the rule cannot have stayed the same;
+<span class="certainty unknown">which registers a Paris call keeps in
+that microcode is unknown</span>. In return, an IMP must leave the
+increment registers and <code>%V</code> as it found them, because Paris
+keeps its strides there between calls and does not reload them each time
+<ref>IMP p. 22</ref>.</p>
+
+<p>Twelve general registers are soon used up, and one IMP may call
+another, so the model adds a stack. The
+<strong>control stack</strong> lives in scratch RAM; it is not the Paris
+stack of <a data-chapter="paris"></a>, which lies in the processors&rsquo;
+memory. It grows upward, the word on top is at offset 0, the one below it
+at offset 1, and so on. It keeps the executor&rsquo;s step counter while
+one IMP calls another, and it holds registers that IMPs push and pop
+<ref>IMP p. 9</ref>. Every IMP must leave the stack pointer where it found
+it <ref>IMP p. 12</ref>.</p>
+
+<h2 id="control-macros">The control macroinstructions</h2>
+
+<p>The IMP mechanism comes with its own macroinstructions, which control
+the sequencer and the executor rather than the processors
+<ref>IMP p. 5</ref>. They fall into five groups <ref>IMP pp. 9-20</ref>:</p>
+
+<ul>
+<li><strong>Registers.</strong> Increment and decrement, move between
+registers, load a constant, add one general register to another, and
+receive a register&rsquo;s value from the input FIFO or send it to the
+output FIFO. The send instructions can also be called straight from the
+front end, which is a handy way to look inside the sequencer while
+debugging <ref>IMP p. 11</ref>.</li>
+<li><strong>Stack.</strong> Make and remove stack frames, push and pop
+registers singly, in blocks or by a 16-bit mask, and read or write a word
+at a given depth.</li>
+<li><strong>Flow.</strong> Jump; jump if a counter is zero or not;
+decrement a counter and jump; call another IMP directly or through a
+register; fast calls and loops that keep the step to return or loop back
+to in a general register, called a linkage register, instead of on the
+stack <ref>IMP p. 15</ref>; call an older
+Paris routine; exit; and report an error, which prints a message with a
+code chosen by the programmer <ref>IMP p. 17</ref>.</li>
+<li><strong>Vectors.</strong> The tools for repeating an operation over
+several fields of each processor, of which stepping through virtual
+processors is the main case: copy <code>%V</code> into a counter, add
+increments to pointers, advance the flag bases by their increments, and
+save and restore the flag bases <ref>IMP pp. 17-19</ref>.</li>
+<li><strong>Timing.</strong> Clear, start, stop and read the sequencer
+board&rsquo;s 40-bit counter, set to count clock ticks, microcycles, page
+faults or refreshes <ref>IMP pp. 19-20</ref>; this is the
+<a data-term="performance-monitor">performance monitor</a> of
+<a data-chapter="timing"></a>.</li>
+</ul>
+
+<p>One vector instruction deserves a note. It jumps over a block of steps
+when no processor in the machine is selected, that is, when the context
+flag inside every processor chip is 0. The manual stresses that this is the
+chip&rsquo;s own flag, not the Paris context flag kept in memory
+<ref>IMP p. 18</ref>, the distinction <a data-chapter="paris"></a> drew.</p>
+
+<p>The manual gives costs for several of these instructions, in sequencer
+cycles, so that programmers could choose between them:</p>
+
+<table>
+<caption>Costs of some control macroinstructions, as the manual gives them
+<ref>IMP pp. 12-13, 15-16, 18</ref>.</caption>
+<thead><tr><th>Instruction</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>push or pop one register</td><td class="num">5 cycles</td></tr>
+<tr><td>push or pop registers chosen by a mask</td><td class="num">about 40 cycles</td></tr>
+<tr><td>fast call through a linkage register, and its return</td><td class="num">3 + 3 cycles</td></tr>
+<tr><td>loop exit test of the fast loop, when not taken</td><td class="num">2 cycles</td></tr>
+<tr><td>step a pointer by one</td><td class="num">1 cycle</td></tr>
+<tr><td>add a constant to a pointer</td><td class="num">2 cycles</td></tr>
+<tr><td>jump if no processor is selected, when not taken</td><td class="num">6 cycles</td></tr>
+</tbody>
+</table>
+
+<p>The fast call has a price besides speed: an IMP called that way can no
+longer be started from the front end <ref>IMP p. 15</ref>.</p>
+
+<h2 id="imp-libraries">IMP libraries</h2>
+
+<p>IMPs were shipped in library files. A C or Fortran program that uses
+Paris starts the machine with the call <code>CM_init</code>
+<ref>UG61 p. 127</ref>, and that call opens nine libraries, listed in a
+file generated when the microcode was built: utilities for the floating-point unit, Paris
+communication, Paris floating-point arithmetic, a library for spreading
+values from a leader, a mathematical library, general utilities, two
+libraries named for shuffling (<code>shuffle</code> and
+<code>twuffle</code>) and one for the scientific subroutine library
+<ref>ARC611 microcode-cm2/cmss-imp-library-list</ref>. In the 1992 system
+software the nine files hold about 1.2 million bytes of text; the Paris
+floating-point library alone is about 676,000 bytes, and the smallest, the
+one for spreading values from a leader, is 310 bytes. Together they hold
+528 IMPs, 168 of them for Paris floating-point arithmetic
+<ref>ARC611 microcode-cm2, the nine .ilb files</ref>.</p>
+
+<p>A library file is plain text <ref>ARC611 microcode-cm2/utils.ilb; ARC611 microcode-cm2/shuffle.ilb</ref>:</p>
+
+<ul>
+<li>a first line that marks it as an indexed library and gives, in
+hexadecimal, the length of that line and the index together, which is
+where the first IMP starts;</li>
+<li>an index, one line per IMP, giving its name and, in hexadecimal, where
+it starts, counted from the end of the index;</li>
+<li>for each IMP, a header with its name, the machine type, the microcode
+version (6104 in these files) and a third tag whose meaning is not
+documented;</li>
+<li>the steps, numbered in hexadecimal, each either the symbolic name of a
+macroinstruction or a literal number;</li>
+<li>an end marker.</li>
+</ul>
+
+<p>The steps are already in the skewed stored order: a number that is a
+step&rsquo;s argument comes after the next step&rsquo;s name, and only
+the first argument of an arg1-counter step comes straight after its own
+step, in the place of the next step&rsquo;s name
+<ref>ARC611 microcode-cm2/shuffle.ilb; ARC611 microcode-cm2/math-library.ilb; ARC611 microcode-cm2/utils.ilb</ref>.
+Thinking Machines&rsquo; IMP assembler writes the steps out in that
+order <ref>ARC61 tape 2, cm-optional imps/f6102/impass.lisp</ref>. But
+they name macroinstructions rather than giving their addresses.</p>
+
+<p class="inference">So the loader on the front end must look up each name
+in the microcode that is actually loaded. The error codes of its header file fit this
+reading: they include a macroinstruction that is not in the loaded control
+store, references left unresolved, an IMP compiled for the wrong machine
+type, and an IMP compiled for an older microcode
+<ref>ARC611 include/impctl.h</ref>. Since entry addresses move whenever the
+microcode is rebuilt, a library written with names keeps working across
+builds that keep the routines.</p>
+
+<p class="unknown">A name can stand for two addresses, one in each
+layout, and for 572 floating-point routines the two differ. How the
+loader chooses between them is not known; its code has not been read
+for it.</p>
+
+<p>The same header file shows how the loader manages the space
+<ref>ARC611 include/impctl.h</ref>:</p>
+
+<ul>
+<li>it keeps a map of at most 4,000 loaded IMPs and gaps;</li>
+<li>it can read every IMP back after loading it, to check it, trying up to
+three times;</li>
+<li>it can find and load, by itself, the IMPs that an IMP calls;</li>
+<li>when scratch RAM runs short, it can move or remove loaded IMPs to make
+room.</li>
+</ul>
+
+<p>The same path served as a test of the hardware. A test of the 1992
+diagnostic program, <span data-forward>cmverify</span>
+(<a data-chapter="libraries"></a>), exercises the scratch RAM by
+downloading and running IMPs the way Paris does <ref>RN611 p. 30</ref>.</p>
+
+<h2 id="cmis">CMIS: instructions for the hardware</h2>
+
+<p>The control macroinstructions move registers and steps around; they
+compute nothing in the processors. That is the work of a second set of
+macroinstructions, built for IMPs:
+<dfn data-term="cmis" data-gloss="The low-level instruction set used inside IMPs: macroinstructions that run the basic sequences of the hardware (processor-chip cycles, SPRINT and floating-point pipelines, cube-wire transfers) on physical addresses, with no virtual processors.">CMIS</dfn>.
+CMIS works the hardware directly: the processor chips, the
+<a data-term="sprint-chip">SPRINT</a> chip, the floating-point unit and the
+communication wires <ref>IMP p. 6; CMIS p. 7</ref>. Each of its
+instructions is one of the elementary jobs the hardware can do, such as
+running one pipeline or making one simple transfer, and larger algorithms
+are assembled from them <ref>IMP p. 6</ref>. None of the Thinking Machines
+manuals consulted spells out the name. A Thinking Machines patent and a
+1990 paper by a user of CMIS at Los Alamos both expand it as
+&ldquo;Connection Machine Instruction Set&rdquo;
+<ref>P818 col. 24; BRICKNER90 p. 2</ref>.</p>
+
+<p>CMIS sits below the virtual machine of <a data-chapter="paris"></a>:</p>
+
+<ul>
+<li>Its addresses are always physical bit addresses, and an instruction
+that reaches one processor names it by its physical number, 0 to 65,535
+<ref>CMIS p. 20</ref>. There are no
+<a data-term="vp-set">VP sets</a> and no field IDs; stepping through
+virtual processors is left to the IMP&rsquo;s vector instructions
+<ref>IMP p. 17</ref>.</li>
+<li>Its instructions are unconditional unless they say otherwise.
+Conditions are not part of the CMIS model; instead CMIS has instructions
+that set up the hardware&rsquo;s own means of choosing what takes part
+<ref>CMIS p. 13</ref>. One of them loads the SPRINT chip&rsquo;s
+<a data-term="conditionalization-register">conditionalization register</a>,
+which decides which transfers between the floating-point unit&rsquo;s bus
+and the transposers take place <ref>CMIS p. 8</ref>.</li>
+<li>It uses the IMP registers: pointers for addresses, increments for
+strides, counters, and the flag bases <ref>CMIS p. 13</ref>.</li>
+</ul>
+
+<p>The manual describes the processor chip the way
+<a data-chapter="one-bit-processor"></a> did, as CMIS sees it. It names
+five kinds of cycle: <a data-term="loada">LOADA</a>,
+<a data-term="loadi">LOADI</a>, <a data-term="loadb">LOADB</a>,
+<a data-term="store-cycle">STORE</a>, and a further read cycle that loads
+a memory bit into the C latch only. Of the flags, four are named for the
+Paris flags (test, overflow, carry and context), and a fifth always reads
+as 0 and ignores what is written to it <ref>CMIS p. 8</ref>. A CMIS
+instruction for the processor chip takes its nanoinstructions as inline
+arguments, built by functions of the assembler: a LOADB argument, for
+example, holds the Sum truth table, the flag that decides which processors
+take part, whether to invert that flag, and the memory checking mode
+<ref>CMIS p. 14</ref>.</p>
+
+<p>The instructions fall into groups <ref>CMIS pp. 13-42</ref>:</p>
+
+<ul>
+<li>sequences of processor-chip cycles, for integer arithmetic and
+logic, and moves of flags between memory and the chips;</li>
+<li>reads and writes of single values in one processor, and of 32-bit
+<a data-term="slice">slices</a> in one <a data-term="node">node</a>;</li>
+<li>pipelines through the <a data-term="transposer">transposers</a> and
+the floating-point unit, for both Weitek chips;</li>
+<li>the SPRINT chip&rsquo;s <a data-term="indirect-addressing">indirect addressing</a>;</li>
+<li>transfers over the cube wires.</li>
+</ul>
+
+<p>A name says what an instruction does, not which hardware does it. The
+instruction that writes one slice puts a 32-bit value from a general
+register at one address in one node, chosen by its number, and nowhere
+else; node <var>s</var> holds processors 32<var>s</var> to
+32<var>s</var>&nbsp;+&nbsp;31 <ref>CMIS p. 21</ref>. In the microcode of
+1991 it does not use the SPRINT chip. It names the node&rsquo;s first
+processor chip in the <a data-term="chip-select">chip select</a>
+register and sends a <a data-term="loadi">LOADI</a> carrying the
+value&rsquo;s low 16 bits and a STORE at the address, then does the same
+on the second chip with the high 16 bits
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp; ARC611 microcode-cm2/paris-ucode.cs</ref>.
+<span class="certainty inference">Bit <var>j</var> of the value then
+lands in processor 32<var>s</var>&nbsp;+&nbsp;<var>j</var>, which the
+CMIS manual does not say: the reasoning rests on LOADI taking each
+processor&rsquo;s bit from the instruction and on how Thinking
+Machines&rsquo; routines for a single processor number the bits</span>.
+Whether the other chips&rsquo; memory stays as it was depends on what
+LOADI does to the C latch, which
+<a data-chapter="open-questions#q19-loadi"></a> takes up.</p>
+
+<p>The manual gives timings for some. Its memory-to-memory
+<a data-term="cube-swap">cube swap</a>, for example, takes 0.75
+microseconds per bit when the two fields lie on the same DRAM page and
+1.05 microseconds otherwise, so 25 to 34 microseconds for 32 bits
+<ref>CMIS p. 42</ref>. The manual ends with complete IMPs &ldquo;culled
+from the current PARIS code&rdquo; and from test programs
+<ref>CMIS p. 42</ref>. Two of them carry out Paris floating-point
+operations on the WTL3164, and others work the WTL3132 and the WTL3164
+through longer calculations <ref>CMIS pp. 43-58</ref>. So Paris itself
+was written, at least in part, in this form.</p>
+
+<h2 id="cmis-names">Reading a CMIS name</h2>
+
+<p>The IMP and CMIS manuals describe families of instructions with a
+compact notation <ref>IMP p. 7; CMIS p. 7</ref>:</p>
+
+<ul>
+<li>braces, <code>{a,b,c}</code>, mean exactly one of the choices;</li>
+<li>square brackets, <code>[a,b,c]</code>, mean one of the choices or
+none;</li>
+<li>a range, <code>{1-4}</code>, means one number from 1 to 4, and
+<code>[1-4]</code> one number or none.</li>
+</ul>
+
+<p>The manual&rsquo;s example, <code>CMIS-FRTA-%P{1-4}[-DYN]</code>, stands
+for eight instructions: four pointer registers, each with or without the
+ending <code>-DYN</code> <ref>CMIS p. 7</ref>.</p>
+
+<p>The names of the processor-chip instructions spell out their cycles
+<ref>CMIS pp. 14-19</ref>. <code>LA</code>, <code>LB</code> and
+<code>STORE</code> are single LOADA, LOADB and STORE cycles.
+<code>LAS</code> is a LOADA followed by a STORE, and <code>LBS</code> a
+LOADB followed by a STORE. <code>LLS</code> is LOADB, LOADA, STORE, the
+three-cycle step that <a data-chapter="one-bit-processor"></a> used for
+addition; the manual&rsquo;s own example of it is addition with carry, with
+the Sum and Carry tables of that chapter and the carry flag as both the
+flag read and the flag written <ref>CMIS p. 16</ref>. <code>LLS3</code>
+stores to a third address and is not truly conditional, because a
+deselected processor stores its A operand there; <code>LLLS</code> adds the
+read into the C latch and is the conditional way to write a third field
+<ref>CMIS pp. 17-18</ref>. <code>LILS</code> takes one operand from a
+constant in a general register <ref>CMIS p. 19</ref>.</p>
+
+<p>Endings say how a sequence repeats. Taking one family as an
+example:</p>
+
+<table>
+<caption>The parts of the CMIS name <code>CMIS-LLS-UP-%C2</code>
+<ref>CMIS pp. 16-17</ref>.</caption>
+<thead><tr><th>Part</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>CMIS-</code></td><td>a CMIS instruction</td></tr>
+<tr><td><code>LLS</code></td><td>LOADB from the address in <code>%P2</code>, LOADA from the address in <code>%P1</code>, STORE to the address in <code>%P1</code></td></tr>
+<tr><td><code>UP</code></td><td>repeat, adding 1 to both pointers each time (<code>DOWN</code> would subtract 1); the pointers are left advanced by the count</td></tr>
+<tr><td><code>%C2</code></td><td>take the count, usually the field length, from counter 2; without this ending the count is an inline argument</td></tr>
+</tbody>
+</table>
+
+<p>Its two inline arguments are the nanoinstructions themselves, each
+encoded as the bits the processor chips receive: the LOADA and LOADB
+nanoinstructions packed together in the first word, the STORE
+nanoinstruction in the second <ref>CMIS p. 17</ref>.</p>
+
+<p>The floating-point instructions are named after the path of the data
+through the pipeline <ref>CMIS p. 23</ref>. <code>MRTA-%P2</code> means
+&ldquo;memory reads transposer A&rdquo;, using the address in
+<code>%P2</code>; <code>FWTC</code> means &ldquo;float bus writes
+transposer C&rdquo;; <code>DYN</code> means the instruction issues
+<a data-term="dynamic-part">dynamic instruction parts</a> to the
+floating-point unit from its inline arguments; and <code>STATUS-L3</code>
+means the floating-point unit&rsquo;s status for each operation is caught
+in the <a data-term="status-transposer">status transposer</a> three cycles
+after the operation starts. For these floating-point instructions the same
+page separates two ways of stepping through memory. An incrementing instruction adds 1 to its pointer after
+each word and puts the pointer back as it was at the end; a striding
+instruction adds the matching increment register and leaves the pointer
+just past the last word <ref>CMIS p. 23</ref>.</p>
+
+<h2 id="imp-walk-through">A walk through one IMP</h2>
+
+<p><span class="synthetic">Synthetic example</span> The program in this
+section is ours. It is written with instruction names from the two
+manuals, following their patterns, but it was never run, and no Thinking
+Machines program is copied here. Its job is an operation on the virtual
+processors of <a data-chapter="paris"></a>: in every virtual processor
+whose context flag is 1, replace field A with A exclusive-OR B. The front
+end sends five words: the bit address of the first copy of A, the bit
+address of the first copy of B, the field length, and two
+&ldquo;gaps&rdquo;, the distance from the end of one copy of A to the start
+of the next, and the same for B. With the copies side by side, as in
+<a data-fig="vp-layout"></a>, both gaps are 0.</p>
+
+<table>
+<caption>A synthetic IMP that exclusive-ORs field B into field A in every
+selected virtual processor. Our own example, in the manuals&rsquo;
+notation.</caption>
+<thead><tr><th>Step</th><th>Macroinstruction</th><th>Inline arguments</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td class="num">0</td><td><code>IMP-RECEIVE-%P1</code></td><td></td><td>first word from the FIFO: address of A</td></tr>
+<tr><td class="num">1</td><td><code>IMP-RECEIVE-%P2</code></td><td></td><td>address of B</td></tr>
+<tr><td class="num">2</td><td><code>IMP-RECEIVE-%C2</code></td><td></td><td>field length</td></tr>
+<tr><td class="num">3</td><td><code>IMP-RECEIVE-%A2</code></td><td></td><td>gap after each copy of A</td></tr>
+<tr><td class="num">4</td><td><code>IMP-RECEIVE-%A3</code></td><td></td><td>gap after each copy of B</td></tr>
+<tr><td class="num">5</td><td><code>IMP-SAVE-FLAG-BASES-CTX</code></td><td></td><td>remember where the first context flag is</td></tr>
+<tr><td class="num">6</td><td><code>IMP-MOVE-%V-TO-%C1</code></td><td></td><td>number of virtual processors into counter 1</td></tr>
+<tr><td class="num">7</td><td><code>CMIS-LOAD-FLAGS-ALWAYS-CTX</code></td><td></td><td>this virtual processor&rsquo;s context flag, from memory into the chips</td></tr>
+<tr><td class="num">8</td><td><code>CMIS-LLS-UP-%C2</code></td><td>LOADA and LOADB nanoinstructions; STORE nanoinstruction</td><td>A &larr; A xor B, bit by bit, where the context flag is 1</td></tr>
+<tr><td class="num">9</td><td><code>IMP-ADD-%A2-TO-%P1</code></td><td></td><td>skip the gap to the next copy of A</td></tr>
+<tr><td class="num">10</td><td><code>IMP-ADD-%A3-TO-%P2</code></td><td></td><td>skip the gap to the next copy of B</td></tr>
+<tr><td class="num">11</td><td><code>IMP-ADVANCE-FLAGS-CTX</code></td><td></td><td>move to the next context flag</td></tr>
+<tr><td class="num">12</td><td><code>IMP-DEC-%C1-JUMP-NZ</code></td><td>offset to step 7</td><td>count down; if not done, back to step 7</td></tr>
+<tr><td class="num">13</td><td><code>IMP-RESTORE-FLAG-BASES-CTX</code></td><td></td><td>put the context flag base back</td></tr>
+<tr><td class="num">14</td><td><code>IMP-EXIT</code></td><td></td><td>return to the front end</td></tr>
+</tbody>
+</table>
+
+<p>Step 8 carries the real work in its two arguments. The LOADB
+nanoinstruction holds the Sum table for &ldquo;A exclusive-OR B&rdquo;, which ignores the
+flag input F. With the table index 4A + 2B + F of
+<a data-chapter="one-bit-processor"></a>, the result is 1 at positions 5, 4,
+3 and 2, so the table is 00111100, or 3C in hexadecimal. The same nanoinstruction
+names the context flag as the flag that decides which processors take
+part. The LOADA names the flag that always reads 0 as its flag
+input, and the STORE sends the unneeded Carry result to the flag
+that ignores what is written to it <ref>CMIS pp. 8, 16</ref>. A processor
+whose context flag is 0 stores its C latch instead of the result, and the
+LOADA has just put the old bit of A there, so its A stays as it was
+<ref>CMIS p. 8</ref>.</p>
+
+<p>Now follow it with the numbers of <a data-fig="vp-layout"></a>: a VP
+ratio of 4, A at bit 1,024, B at 1,152, a length of 32, the four context
+flags at bits 1,280 to 1,283, and both gaps 0.</p>
+
+<ol>
+<li>The front end asks the library to run the IMP. The library loads it
+into scratch RAM if needed, and sends the command that starts the executor
+<ref>IMP pp. 6-7</ref>. It then sends the five words, 1,024, 1,152, 32, 0 and
+0, which steps 0 to 4 take from the input FIFO into <code>%P1</code>,
+<code>%P2</code>, <code>%C2</code>, <code>%A2</code> and <code>%A3</code>
+<ref>IMP p. 10</ref>.</li>
+<li>Step 5 saves the context flag base, which points at bit 1,280, in a
+spare register <ref>IMP p. 19</ref>. Step 6 copies <code>%V</code> into
+<code>%C1</code> <ref>IMP p. 17</ref>.
+<span class="certainty inference">We assume that Paris has set up stepping
+through the virtual processors of the current set: <code>%V</code> holds
+their number per processor, here 4, the context flag base points at the
+first one&rsquo;s context flag, here bit 1,280, and the flag&rsquo;s
+increment is 1. The manual says only that Paris uses these registers for
+this purpose <ref>IMP p. 8</ref>; the 1991 microcode has a command that
+sets both flag increments to 1 when it loads the flag bases
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp-uc.lisp</ref>.</span></li>
+<li>Step 7 copies the bit at address 1,280, the context flag of the first
+virtual processor, into the context flag of every processor chip
+<ref>CMIS p. 13</ref>.</li>
+<li>Step 8 runs LOADB, LOADA, STORE 32 times, on bits 1,152 and 1,024, then
+1,153 and 1,025, and so on, leaving <code>%P1</code> at 1,056 and
+<code>%P2</code> at 1,184 <ref>CMIS p. 17</ref>. These are the starts of
+the second copies, so steps 9 and 10 add nothing.</li>
+<li>Step 11 adds the context flag&rsquo;s increment, 1, to its base, which
+now points at 1,281 <ref>IMP p. 18</ref>. Step 12 counts
+<code>%C1</code> down from 4 to 3 and, since the count is not 0, adds its
+offset to the step counter, which already points at step 13; that sends the
+executor back to step 7 <ref>IMP pp. 13-14</ref>. We give the offset as a
+label, as the assembler lets a programmer do <ref>IMP p. 15</ref>.
+<span class="certainty unknown">The manual does not say whether the
+number stored counts steps, which would make it &minus;6, or words of
+scratch RAM, which would make it larger, since step 8&rsquo;s arguments
+take two words <ref>IMP p. 13</ref>.</span></li>
+<li>Steps 7 to 12 run three more times, for the other three virtual
+processors. After the fourth pass <code>%C1</code> is 0, and the executor
+goes on to step 13, which puts the context flag base back at 1,280. Step
+14 returns control to the front end <ref>IMP pp. 17, 19</ref>.</li>
+</ol>
+
+<p>The division of labour is the point of the exercise. The control
+macroinstructions do the bookkeeping: they take the arguments, loop over
+the virtual processors and keep the registers straight. One CMIS
+instruction runs the loop over the bits. And the nanoinstructions it
+sends, three for each bit of each virtual processor, do the work in all
+the processors at once. From the front end&rsquo;s side the whole operation
+is one command and five words. The program also obeys the rules for
+mixing with Paris: it changes no increment register and leaves
+<code>%V</code> alone, it uses neither <code>%A1</code> nor the stack, and
+it restores the one flag base it moves <ref>IMP pp. 8, 22-23</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>An IMP is a list of macroinstruction calls stored in the
+sequencer&rsquo;s scratch RAM. Running it inside the sequencer saves a trip
+through the FIFO for every step.</li>
+<li>The IMP executor, a microcode routine, runs the steps in turn, like a
+second dispatch loop fed from scratch RAM. Control macroinstructions jump,
+loop, call and exit.</li>
+<li>In scratch RAM each step&rsquo;s arguments are stored after the next
+step&rsquo;s entry address. The assembler arranges this, and the
+library files already hold the steps in that order.</li>
+<li>The IMP model names the sequencer&rsquo;s registers: general,
+pointer, increment, counter and flag registers, and a control stack
+pointer. Paris keeps its strides in the increment registers, so IMPs must
+not change them.</li>
+<li>Paris and the Fortran run-time system load libraries of IMPs. The
+libraries name macroinstructions symbolically, and the loader checks the
+machine type and microcode version. A step&rsquo;s address belongs to
+one microcode file and one layout of the control store.</li>
+<li>CMIS is the low-level instruction set for IMPs: processor-chip cycle
+sequences, SPRINT and floating-point pipelines and cube-wire transfers, on
+physical addresses with no virtual processors. Its names spell out the
+cycles or the data path.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>IMPs, the executor, the stored format, the registers and the control
+macroinstructions come from the IMP manual, and CMIS from its companion,
+the CMIS manual: both version 5.2 drafts of September and October 1989.
+The IMP libraries are described from the files that shipped with the 1992
+system software, and the loader from its header file in the same
+software; the diagnostic test from the 1992 release notes. The flag
+strides, the executor and the slice write of 1991 come from the
+microcode and IMP sources on the software tapes of release 6.1; the step
+addresses and the register assignment from the symbol file and the
+decoded microcode of the 1992 software; the scratch-RAM layout of 1992
+from a static reading of its cold-boot program; and the expansion of the
+name CMIS from a 1990 paper written at Los Alamos. The reference
+manual covers IMPs in <a data-manual="13"></a> and CMIS in
+<a data-manual="14"></a>.</p>
+</section>

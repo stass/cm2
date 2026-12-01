@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 390" width="780" height="390" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>Grouping the halfwords of the microcode image by their parity</title>
+  <text x="40" y="22" font-weight="bold">The halfwords of the image file, in order (each box: 16 bits)</text>
+  <rect x="40" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="62" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="84" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="106" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="128" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="150" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="172" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="194" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="216" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="238" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="260" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="282" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="304" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="326" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="348" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="370" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="392" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="414" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="436" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="458" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="480" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="502" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="524" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="546" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="568" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="590" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="612" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="634" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="656" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="678" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="700" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <rect x="722" y="32" width="20" height="22" rx="3" fill="#f1f4f8" stroke="#4a5568"/>
+  <text x="752" y="48" font-size="14" fill="#4a5260">&#8230;</text>
+  <text x="40" y="80" font-weight="bold">Grouped by 8 halfwords: 128 bits, one microword</text>
+  <path d="M40 90 v8 H214 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="108.2" y="104" width="37.6" height="22" rx="11" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="127.0" y="120" text-anchor="middle" font-size="12">odd</text>
+  <path d="M216 90 v8 H390 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="284.2" y="104" width="37.6" height="22" rx="11" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="303.0" y="120" text-anchor="middle" font-size="12">odd</text>
+  <path d="M392 90 v8 H566 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="460.2" y="104" width="37.6" height="22" rx="11" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="479.0" y="120" text-anchor="middle" font-size="12">odd</text>
+  <path d="M568 90 v8 H742 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="636.2" y="104" width="37.6" height="22" rx="11" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <text x="655.0" y="120" text-anchor="middle" font-size="12">odd</text>
+  <text x="40" y="148" font-size="12" fill="#4a5260">All 79,031 groups hold an odd number of 1s.</text>
+  <text x="40" y="178" font-weight="bold">Grouped by 4 halfwords: 64 bits</text>
+  <path d="M40 188 v8 H126 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="44.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="83.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <path d="M128 188 v8 H214 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="132.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="171.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <path d="M216 188 v8 H302 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="220.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="259.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <path d="M304 188 v8 H390 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="308.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="347.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <path d="M392 188 v8 H478 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="396.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="435.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <path d="M480 188 v8 H566 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="484.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="523.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <path d="M568 188 v8 H654 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="572.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="611.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <path d="M656 188 v8 H742 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="660.0" y="202" width="78" height="22" rx="11" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="699.0" y="218" text-anchor="middle" font-size="12">odd or even</text>
+  <text x="40" y="246" font-size="12" fill="#4a5260">Groups of 2, 4, 6, 10 or 12 halfwords, from any starting point: no consistent parity.</text>
+  <text x="40" y="276" font-weight="bold">Grouped by 16 halfwords: 256 bits</text>
+  <path d="M40 286 v8 H390 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="192.6" y="300" width="44.8" height="22" rx="11" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="215.0" y="316" text-anchor="middle" font-size="12">even</text>
+  <path d="M392 286 v8 H742 v-8" fill="none" stroke="#4a5568" stroke-width="1.5"/>
+  <rect x="544.6" y="300" width="44.8" height="22" rx="11" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="567.0" y="316" text-anchor="middle" font-size="12">even</text>
+  <text x="40" y="344" font-size="12" fill="#4a5260">Always even: two odd groups of 8 together hold an even number of 1s.</text>
+  <line x1="40" y1="362" x2="744" y2="362" stroke="#d9dce1"/>
+  <text x="40" y="380" font-size="12" fill="#4a5260">The parity bit of each microword makes it hold an odd number of 1s, so only the true grouping makes every group odd.</text>
+</svg>

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 560" width="780" height="560" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>How one line of a program reaches the processors</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f855a"/>
+    </marker>
+  </defs>
+
+  <!-- Where each row runs: brackets on the left -->
+  <g fill="none" stroke="#9aa3ae" stroke-width="1.5">
+    <path d="M128,22 L120,22 L120,178 L128,178"/>
+    <path d="M128,206 L120,206 L120,276 L128,276"/>
+    <path d="M128,304 L120,304 L120,384 L128,384"/>
+    <path d="M128,412 L120,412 L120,540 L128,540"/>
+  </g>
+  <g font-size="13" fill="#4a5260" text-anchor="end">
+    <text x="112" y="96" font-weight="bold">on the</text>
+    <text x="112" y="112" font-weight="bold">front end</text>
+    <text x="112" y="238" font-weight="bold">on the way</text>
+    <text x="112" y="254" font-weight="bold">in</text>
+    <text x="112" y="340" font-weight="bold">in the</text>
+    <text x="112" y="356" font-weight="bold">sequencer</text>
+    <text x="112" y="472" font-weight="bold">in the</text>
+    <text x="112" y="488" font-weight="bold">processors</text>
+  </g>
+
+  <!-- Row 1: the program -->
+  <rect x="140" y="22" width="440" height="58" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="156" y="44" font-size="12" fill="#4a5260">1. a line of the user&#8217;s program</text>
+  <text x="360" y="68" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="15">A = A + B</text>
+  <text x="470" y="68" font-size="12" fill="#4a5260">in every processor</text>
+
+  <line x1="360" y1="80" x2="360" y2="118" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="372" y="104" font-size="12" fill="#4a5260">calls</text>
+
+  <!-- Row 2: the Paris call -->
+  <rect x="140" y="120" width="440" height="58" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="156" y="142" font-size="12" fill="#4a5260">2. the Paris library</text>
+  <text x="360" y="166" text-anchor="middle" font-size="14">add B to A, 32 bits each</text>
+
+  <line x1="360" y1="178" x2="360" y2="216" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="372" y="202" font-size="12" fill="#4a5260">command words, one at a time</text>
+
+  <!-- Row 3: FEBI, Nexus, queue -->
+  <rect x="140" y="218" width="96" height="46" rx="6" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="188" y="246" text-anchor="middle" font-weight="bold">FEBI</text>
+  <line x1="236" y1="241" x2="272" y2="241" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="274" y="218" width="96" height="46" rx="6" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="2"/>
+  <text x="322" y="246" text-anchor="middle" font-weight="bold">Nexus</text>
+  <line x1="370" y1="241" x2="406" y2="241" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="408" y="218" width="172" height="46" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+  <g fill="#ffffff" stroke="#2b6cb0">
+    <rect x="418" y="228" width="26" height="26"/>
+    <rect x="448" y="228" width="26" height="26"/>
+    <rect x="478" y="228" width="26" height="26"/>
+    <rect x="508" y="228" width="26" height="26"/>
+  </g>
+  <text x="558" y="246" text-anchor="middle" font-size="11">queue</text>
+  <text x="494" y="282" text-anchor="middle" font-size="11" fill="#4a5260">waiting line inside the sequencer</text>
+
+  <line x1="494" y1="264" x2="494" y2="270" stroke="#2b6cb0" stroke-width="2"/>
+  <path d="M494,286 L494,296 L360,296 L360,314" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Row 4: microcode -->
+  <rect x="140" y="316" width="440" height="68" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="156" y="338" font-size="12" fill="#4a5260">3. a microcode routine (sketch)</text>
+  <text x="360" y="358" text-anchor="middle" font-size="14">for each of the 32 bits, lowest first:</text>
+  <text x="360" y="376" text-anchor="middle" font-size="14">read a bit of B, read a bit of A, add, write it back to A</text>
+
+  <line x1="360" y1="384" x2="360" y2="420" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="372" y="406" font-size="12" fill="#4a5260">4. one nanoinstruction per step</text>
+
+  <!-- Row 5: broadcast to the processors -->
+  <line x1="164" y1="420" x2="556" y2="420" stroke="#2b6cb0" stroke-width="2"/>
+  <g stroke="#2b6cb0" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="164" y1="420" x2="164" y2="440"/>
+    <line x1="208" y1="420" x2="208" y2="440"/>
+    <line x1="252" y1="420" x2="252" y2="440"/>
+    <line x1="296" y1="420" x2="296" y2="440"/>
+    <line x1="340" y1="420" x2="340" y2="440"/>
+    <line x1="424" y1="420" x2="424" y2="440"/>
+    <line x1="468" y1="420" x2="468" y2="440"/>
+    <line x1="512" y1="420" x2="512" y2="440"/>
+    <line x1="556" y1="420" x2="556" y2="440"/>
+  </g>
+  <g font-weight="bold" text-anchor="middle">
+    <rect x="148" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="164" y="465">P</text>
+    <rect x="192" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="208" y="465">P</text>
+    <rect x="236" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="252" y="465">P</text>
+    <rect x="280" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="296" y="465">P</text>
+    <rect x="324" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="340" y="465">P</text>
+    <text x="382" y="465" font-weight="normal">. . .</text>
+    <rect x="408" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="424" y="465">P</text>
+    <rect x="452" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="468" y="465">P</text>
+    <rect x="496" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="512" y="465">P</text>
+    <rect x="540" y="444" width="32" height="32" rx="5" fill="#fff4e5" stroke="#c05621" stroke-width="2"/><text x="556" y="465">P</text>
+  </g>
+  <g fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2">
+    <rect x="148" y="482" width="32" height="18"/><rect x="192" y="482" width="32" height="18"/>
+    <rect x="236" y="482" width="32" height="18"/><rect x="280" y="482" width="32" height="18"/>
+    <rect x="324" y="482" width="32" height="18"/><rect x="408" y="482" width="32" height="18"/>
+    <rect x="452" y="482" width="32" height="18"/><rect x="496" y="482" width="32" height="18"/>
+    <rect x="540" y="482" width="32" height="18"/>
+  </g>
+  <text x="360" y="526" text-anchor="middle" font-size="12" fill="#4a5260">every processor in the section does the same step, each on its own memory</text>
+
+  <!-- Answers going back up -->
+  <path d="M580,350 L640,350 L640,51 L582,51" fill="none" stroke="#2f855a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-green)"/>
+  <g font-size="12" fill="#2f855a" text-anchor="middle">
+    <text x="712" y="170">answers</text>
+    <text x="712" y="186">come back</text>
+    <text x="712" y="202">through an</text>
+    <text x="712" y="218">output queue</text>
+    <text x="712" y="234">and the FEBI</text>
+  </g>
+</svg>

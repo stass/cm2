@@ -1,0 +1,8 @@
+# DP-B names the register written but no longer a register read, so a
+# word could write a register its read set leaves out.
+# expect: field DP-B writes registers but does not read them
+@@ old
+field DP-B 17 6 reads=registers writes=registers
+@@ new
+field DP-B 17 6 writes=registers
+@@ end

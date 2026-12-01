@@ -1,0 +1,10 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta sprint version-2
+cite research survey 34; design-sprint-fpu 6.4, 6.13
+nop sprint-op=lbl data=0x5678
+nop sprint-op=lbh data=0x1234
+expect sprint node.bypass node=0 value=0x12345678
+nop sprint-op=sop mb-dev=bypass mb-rw=read addr=10 we-cntl=hi-lo
+expect memory chip=0 row=10 data=0x5678
+expect memory chip=1 row=10 data=0x1234
+expect sprint control.last-word section=0 value=3

@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 448" width="780" height="448" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">
+  <title>Multiplication as conditional additions in two processors</title>
+  <!-- Processor 1: 5 x 3 -->
+  <rect x="20" y="16" width="360" height="384" rx="10" fill="#fbfbf9" stroke="#d9dce1"/>
+  <text x="36" y="40" font-weight="bold">Processor 1: 5 &#215; 3</text>
+  <text x="36" y="58" font-size="12" fill="#4a5260">M = <tspan font-family="Menlo, monospace">0101</tspan>, Q = <tspan font-family="Menlo, monospace">0011</tspan>, product P cleared first</text>
+  <text x="122" y="80" text-anchor="middle" font-size="11" fill="#4a5260">flag</text>
+  <text x="182" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P7</text>
+  <text x="206" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P6</text>
+  <text x="230" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P5</text>
+  <text x="254" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P4</text>
+  <text x="278" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P3</text>
+  <text x="302" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P2</text>
+  <text x="326" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P1</text>
+  <text x="350" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P0</text>
+  <text x="36" y="102" font-size="12" fill="#4a5260">start</text>
+  <rect x="170" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="182" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="194" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="206" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="218" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="230" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="242" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="254" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="266" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="278" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="290" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="302" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="314" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="326" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="338" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="350" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="36" y="164" font-size="12">step 0</text>
+  <text x="36" y="178" font-size="10" fill="#4a5260">bit 0 of Q</text>
+  <rect x="110" y="148" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="122" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <text x="262" y="138" text-anchor="end" font-size="14" fill="#4a5568">+</text>
+  <rect x="268" y="124" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="278" y="138" text-anchor="middle" font-family="Menlo, monospace" font-size="12">0</text>
+  <rect x="292" y="124" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="302" y="138" text-anchor="middle" font-family="Menlo, monospace" font-size="12">1</text>
+  <rect x="316" y="124" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="326" y="138" text-anchor="middle" font-family="Menlo, monospace" font-size="12">0</text>
+  <rect x="340" y="124" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="350" y="138" text-anchor="middle" font-family="Menlo, monospace" font-size="12">1</text>
+  <rect x="170" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="182" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="194" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="206" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="218" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="230" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="242" y="148" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="254" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="266" y="148" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="278" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="290" y="148" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="302" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="314" y="148" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="326" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="338" y="148" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="350" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <text x="36" y="226" font-size="12">step 1</text>
+  <text x="36" y="240" font-size="10" fill="#4a5260">bit 1 of Q</text>
+  <rect x="110" y="210" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="122" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <text x="238" y="200" text-anchor="end" font-size="14" fill="#4a5568">+</text>
+  <rect x="244" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="254" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">0</text>
+  <rect x="268" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="278" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">1</text>
+  <rect x="292" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="302" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">0</text>
+  <rect x="316" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="326" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">1</text>
+  <rect x="170" y="210" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="182" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="194" y="210" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="206" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="218" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="230" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="242" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="254" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="266" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="278" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="290" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="302" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="314" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="326" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="338" y="210" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="350" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <text x="36" y="288" font-size="12">step 2</text>
+  <text x="36" y="302" font-size="10" fill="#4a5260">bit 2 of Q</text>
+  <rect x="110" y="272" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="122" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="266" y="262" text-anchor="middle" font-size="11" fill="#4a5260">flag is 0: sits out, P unchanged</text>
+  <rect x="170" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="182" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="194" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="206" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="218" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="230" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="242" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="254" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="266" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="278" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="290" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="302" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="314" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="326" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="338" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="350" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <text x="36" y="350" font-size="12">step 3</text>
+  <text x="36" y="364" font-size="10" fill="#4a5260">bit 3 of Q</text>
+  <rect x="110" y="334" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="122" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="266" y="324" text-anchor="middle" font-size="11" fill="#4a5260">flag is 0: sits out, P unchanged</text>
+  <rect x="170" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="182" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="194" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="206" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="218" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="230" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="242" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="254" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="266" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="278" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="290" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="302" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="314" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="326" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="338" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="350" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <text x="36" y="384" font-size="12">result: P = <tspan font-family="Menlo, monospace">00001111</tspan> = 15</text>
+  <!-- Processor 2: 6 x 2 -->
+  <rect x="400" y="16" width="360" height="384" rx="10" fill="#fbfbf9" stroke="#d9dce1"/>
+  <text x="416" y="40" font-weight="bold">Processor 2: 6 &#215; 2</text>
+  <text x="416" y="58" font-size="12" fill="#4a5260">M = <tspan font-family="Menlo, monospace">0110</tspan>, Q = <tspan font-family="Menlo, monospace">0010</tspan>, product P cleared first</text>
+  <text x="502" y="80" text-anchor="middle" font-size="11" fill="#4a5260">flag</text>
+  <text x="562" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P7</text>
+  <text x="586" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P6</text>
+  <text x="610" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P5</text>
+  <text x="634" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P4</text>
+  <text x="658" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P3</text>
+  <text x="682" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P2</text>
+  <text x="706" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P1</text>
+  <text x="730" y="80" text-anchor="middle" font-size="10" fill="#4a5260">P0</text>
+  <text x="416" y="102" font-size="12" fill="#4a5260">start</text>
+  <rect x="550" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="562" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="574" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="586" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="598" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="610" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="622" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="634" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="646" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="658" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="670" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="682" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="694" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="706" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="718" y="86" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="730" y="103" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="416" y="164" font-size="12">step 0</text>
+  <text x="416" y="178" font-size="10" fill="#4a5260">bit 0 of Q</text>
+  <rect x="490" y="148" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="502" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="646" y="138" text-anchor="middle" font-size="11" fill="#4a5260">flag is 0: sits out, P unchanged</text>
+  <rect x="550" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="562" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="574" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="586" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="598" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="610" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="622" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="634" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="646" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="658" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="670" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="682" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="694" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="706" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="718" y="148" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="730" y="165" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="416" y="226" font-size="12">step 1</text>
+  <text x="416" y="240" font-size="10" fill="#4a5260">bit 1 of Q</text>
+  <rect x="490" y="210" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="502" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <text x="618" y="200" text-anchor="end" font-size="14" fill="#4a5568">+</text>
+  <rect x="624" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="634" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">0</text>
+  <rect x="648" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="658" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">1</text>
+  <rect x="672" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="682" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">1</text>
+  <rect x="696" y="186" width="20" height="18" fill="#f1f4f8" stroke="#4a5568" stroke-width="1"/>
+  <text x="706" y="200" text-anchor="middle" font-family="Menlo, monospace" font-size="12">0</text>
+  <rect x="550" y="210" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="562" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="574" y="210" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="586" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="598" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="610" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="622" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="634" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="646" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="658" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="670" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="682" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="694" y="210" width="24" height="24" fill="#fff4e5" stroke="#c05621" stroke-width="1.6"/>
+  <text x="706" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="718" y="210" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="730" y="227" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="416" y="288" font-size="12">step 2</text>
+  <text x="416" y="302" font-size="10" fill="#4a5260">bit 2 of Q</text>
+  <rect x="490" y="272" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="502" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="646" y="262" text-anchor="middle" font-size="11" fill="#4a5260">flag is 0: sits out, P unchanged</text>
+  <rect x="550" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="562" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="574" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="586" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="598" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="610" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="622" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="634" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="646" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="658" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="670" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="682" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="694" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="706" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="718" y="272" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="730" y="289" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="416" y="350" font-size="12">step 3</text>
+  <text x="416" y="364" font-size="10" fill="#4a5260">bit 3 of Q</text>
+  <rect x="490" y="334" width="24" height="24" fill="#e9e3f5" stroke="#6b4fa0" stroke-width="1.5"/>
+  <text x="502" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="646" y="324" text-anchor="middle" font-size="11" fill="#4a5260">flag is 0: sits out, P unchanged</text>
+  <rect x="550" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="562" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="574" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="586" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="598" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="610" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="622" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="634" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="646" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="658" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="670" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="682" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">1</text>
+  <rect x="694" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="706" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <rect x="718" y="334" width="24" height="24" fill="#e6f4ea" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="730" y="351" text-anchor="middle" font-family="Menlo, monospace" font-size="14">0</text>
+  <text x="416" y="384" font-size="12">result: P = <tspan font-family="Menlo, monospace">00001100</tspan> = 12</text>
+  <text x="20" y="424" font-size="12" fill="#4a5260">Each step adds M into P starting k places up, in every processor whose context flag (bit k of Q) is 1.</text>
+  <text x="20" y="440" font-size="12" fill="#4a5260">Orange cells are the five bits of P a step writes: four sums and the carry. Both processors get the same nanoinstructions.</text>
+</svg>

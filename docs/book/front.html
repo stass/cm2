@@ -1,0 +1,83 @@
+<p>This book explains how the Connection Machine CM-2 worked. The CM-2 was
+built by Thinking Machines Corporation of Cambridge, Massachusetts. The book
+covers it from the smallest part of the machine up to the languages people
+programmed it in, using what can be learned today from the documents and
+software that survive.</p>
+
+<p data-forward>No knowledge of computer design is needed. The book starts
+from what a processor and a memory are, and builds up from there: the
+one-bit processors, the arithmetic they do, the floating-point chips, the
+networks that connect the processors, the sequencer and its microcode, and
+finally the software, from the Paris instruction set to the compilers.</p>
+
+<h2 id="how-to-read">How to read this book</h2>
+
+<p>Each chapter opens with the question it answers and why it matters, and
+ends with a short summary headed &ldquo;In short&rdquo; and a section
+headed &ldquo;Where this comes from&rdquo; that names its sources. The
+chapters build on each other; each one lists in the contents below what it
+answers.</p>
+
+<p><strong>Terms.</strong> Everyday computer vocabulary, such as byte and
+megabyte, is taken as known. Every other technical term is explained in plain
+language the first time it appears, at a place marked in the text like
+<span class="term-sample">this</span>. After that, each use of the term links back
+to its explanation, and hovering over it shows a one-line reminder. The
+<a href="glossary.html">glossary</a> collects all of them. The book is
+built so that no chapter uses one of its terms before explaining it; where
+a passage must point ahead, it says so and links to the chapter that
+explains.</p>
+
+<p><strong>How sure we are.</strong> Much of what is known about the CM-2
+comes from scattered documents, and some of it has to be worked out. The
+book marks the difference:</p>
+
+<p class="established">A passage marked like this states something a
+source says directly. Most of the book is of this kind, and is not marked
+at all; the label is used where a reader might otherwise wonder.</p>
+
+<p class="inference">A passage marked like this is a conclusion drawn from
+the sources, not something any of them says. It gives the reasoning.</p>
+
+<p class="unknown">A passage marked like this says what is not known,
+and, where possible, what evidence would settle it.</p>
+
+<p><strong>Sources.</strong> Small raised numbers lead to notes at the end
+of each chapter. A note names a document by a short key and gives the page.
+The <a href="references.html">references</a> page lists every document in
+full. The reference manual of the cm2 project, which describes the machine
+in more detail and more formally, uses the same keys.</p>
+
+<p><strong>Pictures.</strong> The diagrams are drawn for this book. Pictures
+taken from historical documents are marked &ldquo;From the original
+document&rdquo;. Those documents belong to their publishers and are not
+included with the book: the build renders each picture from your own copy of
+the document, and checks first that the copy is the same edition. Where no
+copy is available, a box in its place says which document and page it comes
+from and how to render it.</p>
+
+<p><strong>Examples.</strong> Worked examples are made up to show a
+mechanism, and are labelled <span class="synthetic">Synthetic
+example</span>. Nothing in this book is copied from Thinking Machines'
+software or documents; short quoted phrases are marked as quotations and
+cited.</p>
+
+<h2 id="reading-paths">Where to start</h2>
+
+<ul>
+<li><strong>Everyone</strong> should read <a data-chapter="big-idea"></a>.
+It gives the whole picture that the rest of the book fills in.</li>
+<li><strong>To see how the machine computes</strong>, continue with Parts II
+and III, from <a data-chapter="one-bit-processor"></a> onwards.</li>
+<li><strong>To see how the parts talk to each other</strong>, read Part IV,
+from <a data-chapter="hypercube"></a>.</li>
+<li><strong>To see how the machine is controlled</strong>, down to single
+steps of its clock, read Part V, from <a data-chapter="bit-slice"></a>.</li>
+<li><strong>To see how it was programmed</strong>, read Part VI, from
+<a data-chapter="paris"></a>.</li>
+<li><strong>To see how all this is known</strong>, and what is still
+missing, read Part VII, from <a data-chapter="archaeology"></a>.</li>
+</ul>
+
+<p>The appendices are for reference: tables to look things up in once the
+chapters have explained them.</p>

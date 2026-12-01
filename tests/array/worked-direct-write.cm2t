@@ -1,0 +1,39 @@
+cm2-array-test 1
+# Direct write to one chip (design-array 6.16): with chip-select 3, a
+# LOADI with data 0x8001 loads A = 0x8001 in every chip, C with each
+# chip's own word and COND with ones in chip 3 only; a STORE with FLAGW 7
+# writes 0x8001 through chip 3's flipper into chip 3 and every other
+# chip's word back from C. Then a write to all chips (LOADI, RUG-R-C) and
+# a copy with flip (LOADI, RUG-R-A): the LOADI loads C with the unflipped
+# source, and RUG-R-A writes C through the flipper. Chip 1's flipper
+# holds FORWARD (flip0 0x55FF, flip1 0x0111), under which memory pin p
+# takes processor (p + 15) mod 16's value [BETA pp. 19-20].
+machine processors 128 memory-bits 64 chip beta
+cite BETA pp. 8, 11-12, 19-20; design-array 6.16
+init memory chip=2 row=4 data=0x1111
+init memory chip=3 row=4 data=0x2222
+init memory chip=4 row=4 data=0x3333
+loadi addr=4 data=0x8001 chip-select=3
+expect plane a chip=2 value=0x8001
+expect plane c chip=2 value=0x1111
+expect plane cond chip=3 value=0xffff
+expect plane cond chip=2 value=0x0000
+store addr=4 flagw=zero we-cntl=hi-lo chip-select=3
+expect memory chip=3 row=4 data=0x8001
+expect memory chip=2 row=4 data=0x1111
+expect memory chip=4 row=4 data=0x3333
+expect memory chip=0 row=4 data=0x0000
+# A write to all chips: RUG-R-C drives flip(A).
+loadi addr=5 data=0x00f0
+rug-r-c reg=flip0 addr=5 we-cntl=hi-lo
+expect memory chip=0 row=5 data=0x00f0
+expect memory chip=7 row=5 data=0x00f0
+# A copy of row 4 to row 6, flipped by chip 1's FORWARD setting.
+init chip chip=1 flip0=0x55ff flip1=0x0111
+init memory chip=1 row=4 data=0x8001
+loadi addr=4
+rug-r-a reg=flip0 addr=6 we-cntl=hi-lo
+expect memory chip=1 row=6 data=0x0003
+expect memory chip=3 row=6 data=0x8001
+expect memory chip=4 row=6 data=0x3333
+expect plane a chip=1 value=0x55ff

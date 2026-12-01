@@ -1,0 +1,8 @@
+# A view read gated by a field the table does not define.
+# expect: member fp_instr names undefined field NOFIELD
+# research: member fp_instr names undefined field NOFIELD
+@@ old
+view=ybus@FPARG-INSTR
+@@ new
+view=ybus@NOFIELD
+@@ end

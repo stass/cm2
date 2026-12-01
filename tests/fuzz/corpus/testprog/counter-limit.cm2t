@@ -1,0 +1,6 @@
+cm2-array-test 1
+machine processors 32 memory-bits 64 chip beta
+init counter cycle=0x7ffffffffbffffff
+repeat 1048576 nop
+loadb
+expect counter cycle=0x7ffffffffc100000

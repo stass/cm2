@@ -1,0 +1,8 @@
+# A y= attribute whose value is not a, the only one.
+# expect: code DFA: y=b: the only value is a
+# research: code DFA: y=b: the only value is a
+@@ old
+  code 1  DFA    y=a register
+@@ new
+  code 1  DFA    y=b register
+@@ end

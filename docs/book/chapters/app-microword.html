@@ -1,0 +1,178 @@
+<p class="lede">This appendix lists every field of the sequencer&rsquo;s
+128-bit microword: where it sits, what it controls, how many codes it has
+and where its codes are explained. <a data-chapter="microword"></a> tells
+the story of the microword; the codes themselves are tabulated in the
+microcode companion (<a data-microcode="3"></a>), and this table points
+to the right section for each.</p>
+
+<h2 id="uw-numbering">Bit numbering</h2>
+
+<p>A microword is 128 bits, handled as four 32-bit words. Bit
+<var>b</var> of the microword is bit <var>b</var>&nbsp;mod&nbsp;32 of word
+<var>b</var>&nbsp;div&nbsp;32, so word 0 holds bits 0 to 31 and word 3 holds
+bits 96 to 127 <ref>rev-4-uwdefs</ref>. In the microcode image each
+microword is stored as eight 16-bit pieces, low half of word 0 first, each
+piece with its low byte first <ref>ARC61 tape 2, cm-optional
+uc-assembler/beta/minimal/f6101/minimum-assembler.lisp, write-microcode.lisp</ref>.</p>
+
+<p>The positions in the table come from the field definitions compiled
+into the 1991 microcode assembler <ref>rev-4-uwdefs</ref>. The sequencer
+board&rsquo;s drawings bear them out where they have been compared: on the
+sheet of the <a data-term="pipeline-register">pipeline register</a> each
+of the 128 bits comes in on a wire of its own and goes out on a wire named
+for its field, and the bits that have been checked, the processors&rsquo;
+operation code at bits 82 to 84 and the spares at bits 110 and 124, sit
+where the assembler puts them. Bit 89 is the exception: a spare on the
+drawing, a field to the 1991 assembler <ref>SEQSCH sheet 27</ref>. The
+project&rsquo;s research records hold no bit-by-bit comparison of the
+whole sheet with the table.
+<a data-chapter="archaeology"></a> describes
+the checks that tie this layout to the microcode image.</p>
+
+<p>The fields cover all 128 bits. They overlap only where one field is
+defined inside another, as the two opcodes are inside OP, and in the
+literal, whose bits are divided in several ways (below)
+<ref>rev-4-uwdefs</ref>.</p>
+
+<h2 id="uw-fields">The fields</h2>
+
+<p>In the column of codes, a number counts the codes the assembler
+defines; &ldquo;any&rdquo; means that every value is meaningful, such as a
+register number. The last column gives the section of the microcode
+companion that lists the codes and explains them
+(<a data-microcode="3"></a>); <a data-chapter="app-nano"></a> explains
+the two opcodes in OP. Names are the assembler&rsquo;s.</p>
+
+<table>
+<caption>The fields of the microword <ref>rev-4-uwdefs; SEQSCH sheet 27</ref></caption>
+<thead>
+<tr><th>Bits</th><th>Field</th><th>What it controls</th><th class="num">Codes</th><th class="num">Companion</th></tr>
+</thead>
+<tbody>
+<tr><td>0&ndash;2</td><td>DP-SOURCE</td><td>which pair of operands the sequencer&rsquo;s ALU takes</td><td class="num">8</td><td class="num">3.4</td></tr>
+<tr><td>3&ndash;5</td><td>DP-ALU</td><td>the ALU&rsquo;s function</td><td class="num">8</td><td class="num">3.4</td></tr>
+<tr><td>6&ndash;9</td><td>DP-DESTINATION</td><td>where the result goes, and whether it is shifted</td><td class="num">16</td><td class="num">3.4</td></tr>
+<tr><td>10</td><td>DP-CN</td><td>the ALU&rsquo;s carry in</td><td class="num">any</td><td class="num">3.4</td></tr>
+<tr><td>11&ndash;16</td><td>DP-A</td><td>the register read on the ALU&rsquo;s first port</td><td class="num">any</td><td class="num">3.4</td></tr>
+<tr><td>17&ndash;22</td><td>DP-B</td><td>the register read on the second port, and the one written</td><td class="num">any</td><td class="num">3.4</td></tr>
+<tr><td>23</td><td>YBUS-SRC-SEL</td><td>whether the <a data-term="y-bus">Y-bus</a> carries the ALU&rsquo;s result or bypasses the ALU</td><td class="num">2</td><td class="num">3.5</td></tr>
+<tr><td>24&ndash;27</td><td>DBUS-SRC-SEL</td><td>what drives the <a data-term="d-bus">D-bus</a>: the input FIFO, the memory address, the scratch RAM and others</td><td class="num">16</td><td class="num">3.5</td></tr>
+<tr><td>28&ndash;31</td><td>YBUS-DEST-SEL</td><td>which register loads from the Y-bus</td><td class="num">12</td><td class="num">3.5</td></tr>
+<tr><td>32&ndash;63</td><td>LIT</td><td>the 32-bit <a data-term="literal-field">literal</a>, divided as LIT-VERT says</td><td class="num">any</td><td class="num">3.6</td></tr>
+<tr><td>64&ndash;66</td><td>LIT-VERT</td><td>how the literal is divided (next table)</td><td class="num">7</td><td class="num">3.6</td></tr>
+<tr><td>67&ndash;69</td><td>LD-MADDR</td><td>whether to load the memory address register <a data-term="maddr">MADDR</a> or a bound register</td><td class="num">6</td><td class="num">3.10</td></tr>
+<tr><td>70</td><td>BREAKPOINT</td><td>stop until the front end says continue</td><td class="num">any</td><td class="num">3.12</td></tr>
+<tr><td>71</td><td>SRAM-W</td><td>read or write the <a data-term="scratch-ram">scratch RAM</a></td><td class="num">2</td><td class="num">3.10</td></tr>
+<tr><td>72&ndash;75</td><td>FLAG</td><td>bits 0 to 3 of the nanoinstruction, usually a flag number</td><td class="num">any</td><td class="num">3.11</td></tr>
+<tr><td>76&ndash;79</td><td>PMODE</td><td>bits 12 to 15 of the nanoinstruction</td><td class="num">any</td><td class="num">3.11</td></tr>
+<tr><td>80&ndash;81</td><td>WE-CNTL</td><td>which of the two memory write enables, WE HI and WE LO, a write uses</td><td class="num">3</td><td class="num">3.11</td></tr>
+<tr><td>82&ndash;87</td><td>OP</td><td>two opcodes: for the processor chips in bits 82 to 84, and for the SPRINT chips in bits 85 to 87</td><td class="num">8 + 6</td><td class="num">3.11</td></tr>
+<tr><td>88</td><td>ODD-PARITY</td><td>makes the number of 1s in the microword odd</td><td class="num">computed</td><td class="num">3.12</td></tr>
+<tr><td>89</td><td>STATIC-FPARG-INSTR</td><td>takes some bits of the floating-point instruction from the Y-bus; a later change to the sequencer</td><td class="num">any</td><td class="num">3.12</td></tr>
+<tr><td>90</td><td>FPARG-INSTR</td><td>combines the floating-point instruction in the literal with the Y-bus</td><td class="num">any</td><td class="num">3.11</td></tr>
+<tr><td>91</td><td>INVT-BR</td><td>inverts the branch condition</td><td class="num">any</td><td class="num">3.7</td></tr>
+<tr><td>92&ndash;95</td><td>BR-CNTL</td><td>which condition a branch tests</td><td class="num">15</td><td class="num">3.7</td></tr>
+<tr><td>96&ndash;99</td><td>SEQ-I</td><td>the instruction to the microprogram sequencer chip: continue, jump, call, return, loop and the rest</td><td class="num">16</td><td class="num">3.7</td></tr>
+<tr><td>100</td><td>BR-BUS-SRC-SEL</td><td>whether a branch address comes from the literal or the <a data-term="dispatch-register">dispatch register</a></td><td class="num">2</td><td class="num">3.7</td></tr>
+<tr><td>101&ndash;104</td><td>ENC-FLD-A</td><td>one action from a first group, among them saving the global bit and enabling, disabling or forcing traps</td><td class="num">16</td><td class="num">3.9</td></tr>
+<tr><td>105&ndash;107</td><td>ENC-FLD-B</td><td>one action from a second group, among them choosing what the sequencer sends as its global bit</td><td class="num">8</td><td class="num">3.9</td></tr>
+<tr><td>108</td><td>BOUND-CHK</td><td>whether to check the memory address against its bounds</td><td class="num">2</td><td class="num">3.10</td></tr>
+<tr><td>109</td><td>ARG-INSTR</td><td>combines the flag, truth-table and PMODE parts of the nanoinstruction with the Y-bus</td><td class="num">any</td><td class="num">3.11</td></tr>
+<tr><td>110, 111</td><td>WCS-SP-1, -2</td><td>spare</td><td class="num">&ndash;</td><td class="num">3.12</td></tr>
+<tr><td>112&ndash;115</td><td>CLK-CNTL</td><td>how many clock ticks the next cycle lasts</td><td class="num">10</td><td class="num">3.8</td></tr>
+<tr><td>116</td><td>REF-CNTL</td><td>whether a memory refresh may follow this cycle</td><td class="num">2</td><td class="num">3.8</td></tr>
+<tr><td>117</td><td>SYNC-CNTL</td><td>whether to fall into step with the CM clock that the Nexus supplies</td><td class="num">2</td><td class="num">3.8</td></tr>
+<tr><td>118, 119</td><td>WCS-SP-3, -4</td><td>spare</td><td class="num">&ndash;</td><td class="num">3.12</td></tr>
+<tr><td>120&ndash;122</td><td>PERF-MON</td><td>what the <a data-term="performance-monitor">performance monitor</a> counts</td><td class="num">8</td><td class="num">3.8</td></tr>
+<tr><td>123&ndash;127</td><td>WCS-SP-5 to -9</td><td>spare</td><td class="num">&ndash;</td><td class="num">3.12</td></tr>
+</tbody>
+</table>
+
+<h2 id="uw-literal">The literal&rsquo;s formats</h2>
+
+<p>Bits 32 to 63 hold the literal. LIT-VERT chooses how it is divided;
+literal bit <var>k</var> is microword bit 32&nbsp;+&nbsp;<var>k</var>
+<ref>rev-4-uwdefs, LIT VERT; TGF p. 4</ref>.</p>
+
+<table>
+<caption>The literal formats <ref>rev-4-uwdefs, LIT VERT</ref></caption>
+<thead>
+<tr><th class="num">LIT-VERT</th><th>Name</th><th>What the 32 literal bits hold</th></tr>
+</thead>
+<tbody>
+<tr><td class="num">0</td><td>LIT-32</td><td>one 32-bit constant</td></tr>
+<tr><td class="num">1</td><td>LIT-20</td><td>a truth table in bits 24&ndash;31, a cube-wire control in 21&ndash;23, a 20-bit constant in 0&ndash;19</td></tr>
+<tr><td class="num">2</td><td>LIT-16</td><td>truth table, cube-wire control, an I/O control in 18&ndash;20, a 16-bit constant in 0&ndash;15</td></tr>
+<tr><td class="num">3</td><td>NA</td><td>truth table, cube-wire control, I/O control, and an 18-bit next address or a 16-bit loop count</td></tr>
+<tr><td class="num">4</td><td>FP-STATIC</td><td>truth table, cube-wire control, and a 20-bit field for the static part of a floating-point instruction</td></tr>
+<tr><td class="num">5</td><td>FP-DYNAMIC</td><td>truth table and a 24-bit dynamic part of a floating-point instruction</td></tr>
+<tr><td class="num">6</td><td>FP-NULL</td><td>truth table only</td></tr>
+<tr><td class="num">7</td><td>&ndash;</td><td>not defined</td></tr>
+</tbody>
+</table>
+
+<p>A cycle whose format is not FP-DYNAMIC tells the processor boards that
+it carries no valid dynamic part of a floating-point instruction
+<ref>rev-4-uwdefs, LIT VERT</ref>.
+Because the next address and the dynamic part share the literal, one
+microword cannot both branch to an arbitrary address and start a
+floating-point operation <ref>TGF p. 4</ref>; <a data-chapter="weitek"></a>
+explains the two parts.</p>
+
+<h2 id="uw-spares">The spare bits in use</h2>
+
+<p>The assembler documents nine spare bits as unused
+<ref>rev-4-uwdefs</ref>, but the 1991 microcode sets some of them.</p>
+
+<ul>
+<li><strong>Bit 110</strong> marks a microword whose cycle length the
+assembler worked out itself; a later pass that shortens memory writes for
+the CM-200 changes only marked words <ref>ARC611
+cm-optional/uc-assembler/beta/f6101/cm-asm.sbin4</ref>.</li>
+<li><strong>Bits 118, 119 and 123</strong> mark three words of each
+dispatch cycle (<a data-chapter="dispatch"></a>)
+<ref>ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>.
+<span class="certainty inference">They are probably triggers for test
+equipment.</span> Thinking Machines&rsquo; design document for the
+sequencer of March 1987 asks for a &ldquo;mark&rdquo; bit of that kind
+<ref>DEF5 p. 21</ref>.</li>
+<li><strong>Bit 124</strong> is set by a macro on ALU constants from
+64,000 to 65,534 <ref>ARC611 cm-optional/min-mic/f6102/macros.sbin4</ref>;
+nothing found in the 1991 software reads it (research survey &sect;30;
+<a data-chapter="open-questions"></a>).</li>
+<li><strong>Bit 127</strong> is set in one word of the routine that
+blinks the front-panel lights <ref>ARC61 tape 2, cm-optional
+paris/hardware/common/f6101/blinking.lisp</ref>. It is the bit on which
+40 short clock-checking loops of Thinking Machines&rsquo; diagnostic
+microcode are documented to trigger test equipment <ref>ARC61 tape 2,
+cm-optional diagnostics/ucode/beta/f6101/uc-loopback-ucode.lisp</ref>.</li>
+</ul>
+
+<p>On the 1987 board, bits 110 and 124 reach only the parity check
+of the control store <ref>SEQSCH sheets 27, 28</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>The microword is four 32-bit words; bit <var>b</var> is in word
+<var>b</var>&nbsp;div&nbsp;32.</li>
+<li>Its fields cover all 128 bits: the sequencer&rsquo;s ALU and buses in
+word 0, the literal in word 1, the nanoinstruction, parity and branch
+condition, among others, in word 2, and sequencing, controls, timing and spares in word
+3.</li>
+<li>The field positions come from the assembler&rsquo;s definitions, and
+the board drawings bear them out wherever the two have been compared,
+except at bit 89.</li>
+<li>The microcode companion tabulates every code; the last column of the
+table says where.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The field positions, widths and code counts are those of the field
+definitions compiled into the 1991 microcode assembler, as decoded in this
+project&rsquo;s field table of the microword; the check against the board
+uses the pipeline-register sheet of the 1987 sequencer drawings. The uses
+of the spare bits come from the microcode sources and the assembler and
+are recorded in the microcode companion, <a data-microcode="3.12"></a>,
+and in the research survey.</p>
+</section>

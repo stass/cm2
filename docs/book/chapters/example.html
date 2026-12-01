@@ -1,0 +1,542 @@
+<p class="lede">The chapters so far have taken the CM-2 apart one level at a
+time. This chapter puts it back together. It follows one small program
+from the lines a programmer writes, through the library calls and the
+words written to the sequencer, down to the nanoinstructions that reach
+the processors, and then follows the answer back up. The program, the
+machine it runs on, the addresses and the codes are our own, made up to
+show the mechanism. Where the real mechanism at some level is not known,
+the chapter says so instead of inventing one.</p>
+
+<h2 id="the-program">The program and the machine</h2>
+
+<p>Here is the program, written for this book in C*
+(<a data-chapter="languages"></a>).
+<span class="synthetic">Synthetic example</span></p>
+
+<pre>shape [65536]points;      /* 65,536 positions                  */
+int:points x, y;          /* two integers in every position    */
+int total;                /* an ordinary C variable            */
+
+with (points) {
+    where (x &gt; 0)
+        y = y + x;        /* only where x is positive          */
+    total = (+= y);       /* the sum of y over every position  */
+}</pre>
+
+<p>Earlier lines, which we do not follow, have put values into
+<code>x</code> and <code>y</code>. The <code>with</code> statement makes
+the C* shape <code>points</code> current. The <code>where</code> statement
+narrows the active positions, for the statement it controls, to those
+where <code>x</code> is positive. The unary <code>+=</code> adds up
+<code>y</code> in the active positions and gives an ordinary number
+<ref>TS90 pp. 45-46, 48</ref>. The sum comes after the <code>where</code>
+statement, when every position is active again, so it covers all
+65,536.</p>
+
+<p>The machine is a partition of one sequencer section: 16,384 processors
+under one sequencer <ref>TS87 pp. 11-12; TS90 p. 23</ref>. We assume, as
+seems natural, that the program runs the C* shape as a Paris VP set of
+65,536 virtual processors, one per position. Its VP ratio is then
+65,536 / 16,384 = 4, so every physical processor plays four VPs. This is
+the case of set A on the smaller machine in the Paris manual&rsquo;s own
+example <ref>PARIS60 pp. 25-26</ref>.</p>
+
+<p>Each physical processor holds four copies of each field, one per VP.
+We place them the way <a data-fig="vp-layout"></a> does, with
+<code>y</code> where that figure has field A and <code>x</code> where it
+has field B. That is how the 1991 Paris library lays out fields: a field
+takes one block of its length times the VP ratio, and the step from one
+VP&rsquo;s copy to the next is the field&rsquo;s length
+<ref>ARC61 tape 2, cm-optional paris/vp/f6001/vp-mechanism.lisp</ref>.
+The addresses are made up.</p>
+
+<table>
+<caption>Where our fields lie in the memory of every processor
+(synthetic)</caption>
+<thead><tr><th>What</th><th>Bit addresses</th><th>The copy for VP <var>k</var> starts at</th></tr></thead>
+<tbody>
+<tr><td><code>y</code>, four copies of 32 bits</td><td>0x00400 to 0x0047F</td><td>0x00400 + 32<var>k</var></td></tr>
+<tr><td><code>x</code>, four copies of 32 bits</td><td>0x00480 to 0x004FF</td><td>0x00480 + 32<var>k</var></td></tr>
+<tr><td>the context flags</td><td>0x00500 to 0x00503</td><td>0x00500 + <var>k</var></td></tr>
+<tr><td>the test flags</td><td>0x00504 to 0x00507</td><td>0x00504 + <var>k</var></td></tr>
+<tr><td>the carry flags</td><td>0x00508 to 0x0050B</td><td>0x00508 + <var>k</var></td></tr>
+<tr><td>the overflow flags</td><td>0x0050C to 0x0050F</td><td>0x0050C + <var>k</var></td></tr>
+<tr><td>a saved copy of the context, made later</td><td>0x00510 to 0x00513</td><td>0x00510 + <var>k</var></td></tr>
+</tbody>
+</table>
+
+<p>In decimal, 0x00400 is 1,024, the first address of field A in
+<a data-fig="vp-layout"></a>. We will watch one physical processor, with
+these values in its four VPs. <span class="synthetic">Synthetic
+example</span></p>
+
+<table>
+<caption>The four virtual processors of one physical processor, before
+and after the <code>where</code> statement (synthetic)</caption>
+<thead><tr><th>VP</th><th class="num"><code>x</code></th><th class="num"><code>y</code> before</th><th>Is <code>x</code> &gt; 0?</th><th class="num"><code>y</code> after</th></tr></thead>
+<tbody>
+<tr><td>0</td><td class="num">5</td><td class="num">7</td><td>yes</td><td class="num">12</td></tr>
+<tr><td>1</td><td class="num">&minus;2</td><td class="num">4</td><td>no</td><td class="num">4</td></tr>
+<tr><td>2</td><td class="num">0</td><td class="num">1</td><td>no</td><td class="num">1</td></tr>
+<tr><td>3</td><td class="num">9</td><td class="num">&minus;3</td><td>yes</td><td class="num">6</td></tr>
+</tbody>
+</table>
+
+<h2 id="paris-calls">The calls a compiler might make</h2>
+
+<p>The first compilers for the CM-2 turned each parallel statement into
+calls to Paris, and the serial rest of the program into ordinary code for
+the front end <ref>UG61 p. 82; TS90 p. 25</ref>. Below are calls that
+would do the work of our program, written with the C names of Paris
+operations, which are the dictionary&rsquo;s names with the colon and
+hyphens turned into underscores <ref>PARIS60 p. 92</ref>. We chose them from the Paris
+dictionary; they are not the output of any real compiler.
+<span class="synthetic">Synthetic example</span></p>
+
+<pre>CM_set_vp_set(points_vp);             /* with (points)          */
+CM_set_context();                     /* every position active  */
+saved = CM_allocate_stack_field(1);   /* where (x &gt; 0) begins   */
+CM_store_context(saved);
+CM_s_gt_zero_1L(x, 32);
+CM_logand_context_with_test();
+CM_s_add_2_1L(y, x, 32);              /*   y = y + x            */
+CM_load_context(saved);               /* where ends             */
+CM_deallocate_stack_through(saved);
+total = CM_global_s_add_1L(y, 32);    /* total = (+= y)         */</pre>
+
+<p>Here <code>points_vp</code>, <code>x</code>, <code>y</code> and
+<code>saved</code> are ordinary C variables on the front end, holding a VP
+set&rsquo;s identifier and three field IDs. Each call does one thing:</p>
+
+<ul>
+<li><code>CM_set_vp_set</code> makes the VP set current
+<ref>PARIS60 p. 592</ref>, and <code>CM_set_context</code> sets the
+context flag of every VP in it <ref>PARIS60 p. 588</ref>.</li>
+<li><code>CM_allocate_stack_field</code> makes a one-bit stack field and
+returns its field ID <ref>PARIS60 p. 120</ref>, and
+<code>CM_deallocate_stack_through</code> frees it at the end
+<ref>PARIS60 p. 187</ref>.</li>
+<li><code>CM_store_context</code> copies each VP&rsquo;s context flag into
+that field, in every VP whatever its context <ref>PARIS60 p. 624</ref>;
+<code>CM_load_context</code> copies it back <ref>PARIS60 p. 315</ref>.</li>
+<li><code>CM_s_gt_zero_1L</code> compares a 32-bit signed field with zero.
+In each active VP it sets the test flag if the field is greater, and
+clears it otherwise <ref>PARIS60 p. 280</ref>.</li>
+<li><code>CM_logand_context_with_test</code> clears the context flag
+wherever the test flag is 0, in every VP <ref>PARIS60 p. 321</ref>. Only
+VPs where <code>x</code> is positive stay active.</li>
+<li><code>CM_s_add_2_1L</code> adds the second field into the first, in
+active VPs only, and sets the carry and overflow flags
+<ref>PARIS60 p. 105</ref>.</li>
+<li><code>CM_global_s_add_1L</code> adds up a signed field over every
+active VP and returns the sum to the front end; with no active VP it
+returns 0 <ref>PARIS60 p. 253</ref>.</li>
+</ul>
+
+<p>Saving the context in a one-bit stack field, changing it, and loading
+it back afterwards is a pattern the Paris manual uses in an example of
+its own <ref>PARIS60 p. 557</ref>.</p>
+
+<p class="unknown">Which calls the real C* compiler made for a statement
+like ours is not recorded in the sources this book uses. The User&rsquo;s
+Guide says only that a *Lisp programmer could compile code and look at the
+Paris calls that resulted <ref>UG61 p. 158</ref>. A real compiler might
+have kept the saved context elsewhere, or combined steps.</p>
+
+<p>Some of these calls never reach the sequencer. The field table that
+records where each field lies is kept on the front end, and fields are
+made and freed there by the library <ref>OS88 p. 8</ref>, so the two
+calls that manage the stack field are most likely bookkeeping on the
+front end alone. The rest become command words.</p>
+
+<h2 id="command-words">From calls to command words</h2>
+
+<p>A Paris call becomes one or more
+<a data-term="macroinstruction">macroinstructions</a>, written as 32-bit
+words into the sequencer&rsquo;s input <a data-term="fifo">FIFO</a>
+(<a data-chapter="dispatch"></a>). Each first word carries a
+<a data-term="dispatch-code">dispatch code</a> in bits 31 to 20 and a
+first argument in bits 19 to 0; later words carry further arguments in a
+few fixed shapes <ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional uc-assembler/beta/minimal/f6101/make-lisp-macrocode-function.lisp</ref>.
+The front end writes each word with a plain store to the FIFO register of
+its interface board <ref>OS88 pp. 5-6; ARC611 sys/cmreg.h</ref>.</p>
+
+<p>Where does an address come from? The program holds only field IDs.
+The library finds each field&rsquo;s place in the field table
+<ref>OS88 p. 8</ref>, and in our example it sends the address of the
+field&rsquo;s first copy, the copy for VP 0.</p>
+
+<p class="unknown">The real arguments are not known in this detail. The
+1988 paper on the operating system says that some information about the
+most recently used fields is also kept on the sequencer
+<ref>OS88 p. 8</ref>, so what the library actually sent for a field may
+have been less than, or different from, a plain address.</p>
+
+<p>The routine also needs the VP strides and the VP ratio, and these do
+not travel with each command. They wait in the sequencer&rsquo;s
+<a data-term="register">registers</a>: increment registers for the
+strides, a register for the repeat count, and base and increment
+registers for the flags (<a data-chapter="paris"></a>). The manual for
+programs inside the sequencer says that Paris loads the increment
+registers and the repeat count only when they do not already hold the
+values it needs <ref>IMP p. 22</ref>. The 1991 Paris library shows how:
+it keeps on the front end a copy of the four increments it last loaded,
+and sends a short command to load one only when the new value differs
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp.lisp</ref>.
+The microcode has similar small commands that load the VP ratio and the
+flags&rsquo; addresses and increments
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp-uc.lisp</ref>.
+In our example such commands go out when the VP set becomes current, and
+perhaps once more before the addition, to load a stride of 32 for its
+second operand.</p>
+
+<p>The table lists the words for the calls that reach the sequencer, in
+shapes of our own choosing. The codes C1 to C7 are made-up names, not
+numbers: the real codes, and the words each real routine expects, are in
+the symbol file that shipped with the microcode, which this book does not
+pair with Paris operations <ref>ARC611 microcode-cm2/paris-ucode.mis</ref>.
+<span class="synthetic">Synthetic example</span></p>
+
+<table>
+<caption>The command words for our program (synthetic; C1 to C7 are
+made-up names for dispatch codes)</caption>
+<thead><tr><th>Call</th><th>First word: bits 31&ndash;20 and 19&ndash;0</th><th>Later words</th></tr></thead>
+<tbody>
+<tr><td><code>CM_set_vp_set</code></td><td colspan="2">small commands that load the VP ratio, 4, and the flags&rsquo; addresses and increments</td></tr>
+<tr><td><code>CM_set_context</code></td><td>C1 and 0</td><td>none</td></tr>
+<tr><td><code>CM_store_context</code></td><td>C2 and 0x00510, the saved copy</td><td>none</td></tr>
+<tr><td><code>CM_s_gt_zero_1L</code></td><td>C3 and 0x00480, field <code>x</code></td><td>the length, 32</td></tr>
+<tr><td><code>CM_logand_context_with_test</code></td><td>C4 and 0</td><td>none</td></tr>
+<tr><td><code>CM_s_add_2_1L</code></td><td>C5 and 0x00400, field <code>y</code></td><td>32 in bits 31&ndash;20, and 0x00480, field <code>x</code>, in bits 19&ndash;0</td></tr>
+<tr><td><code>CM_load_context</code></td><td>C6 and 0x00510</td><td>none</td></tr>
+<tr><td><code>CM_global_s_add_1L</code></td><td>C7 and 0x00400</td><td>the length, 32; the answer comes back through the output FIFO</td></tr>
+</tbody>
+</table>
+
+<p>The second word of the addition uses the shape that packs a 12-bit
+argument beside a 20-bit one. Most Paris lengths reach the microcode as
+12 bits <ref>PARIS60 p. 705</ref>, and
+<a data-chapter="paris"></a> suggested, as an inference, that this shape
+is why.</p>
+
+<p>We also assume that each call is carried out by a single microcode
+routine. Not every Paris operation is: some are short programs stored
+inside the sequencer, among them libraries named for Paris communication
+and Paris floating-point arithmetic
+<ref>ARC611 microcode-cm2/cmss-imp-library-list</ref>, which
+<a data-chapter="imps-cmis"></a> describes. And we leave out a command
+the real C library adds: before an operation on fields it may send a
+small set-up command that loads the registers giving each field&rsquo;s
+step from one VP to the next, which it skips when they already hold the
+right values <ref>ARC611 lib.sun4/libparis2-6104.a</ref>
+(<a data-chapter="paris"></a>).</p>
+
+<p>The <code>where</code> statement thus sends seven words, 28 bytes. At
+the 2.5 to 3.5 million bytes a second the link carries
+<ref>OS88 p. 3</ref>, they cross in 8 to 11 microseconds. The two loops
+they start run for well over 100 microseconds, by the estimate later in
+this chapter. So the front end runs ahead of the machine: it writes its
+words and goes on, and the queue holds them until the sequencer is ready
+<ref>OS88 p. 9</ref>.</p>
+
+<h2 id="dispatch">The dispatch</h2>
+
+<p>We now follow the addition, the call with code C5. While the sequencer
+waits between commands it runs the
+<a data-term="dispatch-cycle">dispatch cycle</a>, which on every pass
+copies bits 31 to 20 of the word at the head of the input FIFO into the
+<a data-term="dispatch-register">dispatch register</a>
+(<a data-chapter="dispatch"></a>). When the first word of the addition
+reaches the head of the FIFO, the sequencer <ref>ARC611 microcode-cm2/paris-ucode.cs; ARC61 tape 2, cm-optional paris/hardware/common/f6101/common-ucode-uc.lisp</ref>:</p>
+
+<ol>
+<li>stops waiting, with C5 already in the dispatch register;</li>
+<li>calls the control-store address C5, removes the word from the FIFO,
+and keeps its low 20 bits, 0x00400, in register 1;</li>
+<li>at address C5 finds the routine&rsquo;s entry in the
+<a data-term="dispatch-table">dispatch table</a>, a jump to the
+routine&rsquo;s first address, which we call R5.</li>
+</ol>
+
+<p>The routine at R5 then takes its second word from the FIFO: the length,
+32, and the address of <code>x</code>, 0x00480. Where the routine keeps
+them, and in which registers, is the routine&rsquo;s own business; in our
+example it puts the two addresses in the registers its bit loop uses.
+<span class="synthetic">Synthetic example</span></p>
+
+<h2 id="vp-loop">Four virtual processors, one after another</h2>
+
+<p>The routine must do the addition four times, once for each VP. The
+1991 microcode source has one general loop for this, used in many of its
+routines <ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp-uc.lisp</ref>:</p>
+
+<ul>
+<li>it starts a count at the value of the register that holds the VP
+ratio, and counts down to zero;</li>
+<li>before each VP&rsquo;s turn it copies the flags the routine needs, that
+VP&rsquo;s own, from memory into the processors&rsquo; hardware flags; after
+the turn it copies back to memory the flags the routine asks it to
+save;</li>
+<li>between turns it adds each operand&rsquo;s stride to the
+operand&rsquo;s address, and each flag&rsquo;s increment to the flag&rsquo;s
+address;</li>
+<li>at the end it puts the addresses back as they were.</li>
+</ul>
+
+<p>The reference manual describes the same loop
+(<a data-manual="19.3"></a>). In the microcode source the context
+flag has an increment of its own and the other three flags share one
+<ref>ARC61 tape 2, cm-optional paris/hardware/mechanisms/f6101/new-vp-uc.lisp</ref>,
+while the 1989 manual lists an increment register for each of the four
+<ref>IMP p. 8</ref>. Our routine uses this loop. Whether the real routine
+for signed addition does, its source would tell; we have not followed
+it.</p>
+
+<p>With our layout, the addresses step like this.
+<span class="synthetic">Synthetic example</span></p>
+
+<table>
+<caption>The addresses the routine uses for each VP (synthetic)</caption>
+<thead><tr><th>Address of</th><th>VP 0</th><th>VP 1</th><th>VP 2</th><th>VP 3</th><th class="num">Step</th></tr></thead>
+<tbody>
+<tr><td><code>y</code>, the destination</td><td>0x00400</td><td>0x00420</td><td>0x00440</td><td>0x00460</td><td class="num">32</td></tr>
+<tr><td><code>x</code>, the source</td><td>0x00480</td><td>0x004A0</td><td>0x004C0</td><td>0x004E0</td><td class="num">32</td></tr>
+<tr><td>the context flag</td><td>0x00500</td><td>0x00501</td><td>0x00502</td><td>0x00503</td><td class="num">1</td></tr>
+<tr><td>the carry flag</td><td>0x00508</td><td>0x00509</td><td>0x0050A</td><td>0x0050B</td><td class="num">1</td></tr>
+<tr><td>the overflow flag</td><td>0x0050C</td><td>0x0050D</td><td>0x0050E</td><td>0x0050F</td><td class="num">1</td></tr>
+</tbody>
+</table>
+
+<h2 id="bit-loop">Thirty-two bits, three cycles each</h2>
+
+<p>For each VP, the routine does what the Technical Summary describes for
+a signed addition <ref>TS90 p. 91</ref>, here with our own choice of
+flags and addresses. <span class="synthetic">Synthetic example</span></p>
+
+<ol>
+<li>It copies the VP&rsquo;s context flag, the bit at 0x00500 for VP 0,
+into hardware flag 1, the flag every LOADB will name as the
+condition.</li>
+<li>It clears hardware flag 0, which will hold the carry.</li>
+<li>It runs the bit loop 32 times: LOADB reads a bit of <code>x</code>,
+LOADA a bit of <code>y</code>, and STORE writes the sum bit back over
+<code>y</code> and the carry into flag 0. This is the four-microword loop
+of <a data-chapter="microword"></a>, with <code>y</code> as its A and
+<code>x</code> as its B.</li>
+<li>On the last bit, bit 31, the STORE writes its carry into another flag,
+so that the two last carries can be compared to detect overflow
+<ref>TS90 p. 91</ref>, as <a data-chapter="one-bit-processor"></a>
+explained.</li>
+<li>The carry out of bit 31 and the overflow it found go to that
+VP&rsquo;s carry and overflow bits in memory, the flags this Paris
+operation sets <ref>PARIS60 p. 105</ref>.</li>
+</ol>
+
+<p>Here are the first and last nanoinstructions of VP 0&rsquo;s turn and
+the first of VP 1&rsquo;s. Every one goes to all 16,384 processors at once,
+with its bit address beside it in <a data-term="maddr">MADDR</a>.
+<span class="synthetic">Synthetic example</span></p>
+
+<table>
+<caption>Some of the nanoinstructions of the addition (synthetic)</caption>
+<thead><tr><th>VP</th><th class="num">Bit</th><th>Cycle</th><th>Bit address</th><th>Other fields</th><th class="num">Ticks</th></tr></thead>
+<tbody>
+<tr><td>0</td><td class="num">0</td><td>LOADB</td><td>0x00480 (<code>x</code>)</td><td>Sum table 0x96; condition flag 1</td><td class="num">4</td></tr>
+<tr><td>0</td><td class="num">0</td><td>LOADA</td><td>0x00400 (<code>y</code>)</td><td>Carry table 0xE8; F is flag 0</td><td class="num">4</td></tr>
+<tr><td>0</td><td class="num">0</td><td>STORE</td><td>0x00400 (<code>y</code>)</td><td>carry into flag 0</td><td class="num">7</td></tr>
+<tr><td>0</td><td class="num">1</td><td>LOADB</td><td>0x00481</td><td>as for bit 0</td><td class="num">4</td></tr>
+<tr><td colspan="6">&hellip; and so on, both addresses one higher for each bit &hellip;</td></tr>
+<tr><td>0</td><td class="num">31</td><td>STORE</td><td>0x0041F</td><td>carry into another flag</td><td class="num">7</td></tr>
+<tr><td>1</td><td class="num">0</td><td>LOADB</td><td>0x004A0</td><td>as for VP 0</td><td class="num">4</td></tr>
+</tbody>
+</table>
+
+<p>What do our four VPs make of this? On VP 0&rsquo;s turn the condition
+flag holds 1, and every STORE writes a sum bit: <code>y</code> becomes
+5 + 7 = 12, with no carry out of bit 31 and no overflow. On VP 1&rsquo;s
+turn the condition flag holds 0: <code>x</code> is &minus;2, so the
+comparison left the test flag at 0 and the next call cleared the
+context flag. The processor still takes part in every
+cycle, but each STORE writes back the bit its
+<a data-term="c-latch">C latch</a> kept from the LOADA, so <code>y</code>
+stays 4 and the flags stay as they were
+(<a data-chapter="one-bit-processor"></a>). VP 2, where <code>x</code> is
+0, sits out the same way. On VP 3&rsquo;s turn, &minus;3 + 9 gives 6. In
+two&rsquo;s complement this sum carries out of bit 31, so the carry flag
+is set; but the carries into and out of bit 31 are both 1, so there is no
+overflow, as in the 6 + &minus;3 example of
+<a data-chapter="one-bit-processor"></a>.</p>
+
+<h2 id="cost">How long it takes</h2>
+
+<p>The bit loop costs 4 + 4 + 7 = 15
+<a data-term="clock-tick">ticks</a> a bit, by the cycle lengths of the
+assembler that built the microcode
+<ref>ARC611 uc-assembler/beta/f6101/compute-length-of-cycle</ref>. Our
+count for the addition follows from that:</p>
+
+<ul>
+<li>32 bits &times; 3 nanoinstructions = 96 nanoinstructions, and
+32 &times; 15 = 480 ticks, for each VP;</li>
+<li>384 nanoinstructions and 1,920 ticks for all four VPs;</li>
+<li>a few dozen cycles more for copying flags, clearing the carry and
+stepping addresses, which we do not count exactly.</li>
+</ul>
+
+<p>Four ticks make one period of the CM clock, which runs at 7&nbsp;MHz on
+a CM-2 (<a data-chapter="timing"></a>), so a tick lasts about
+36 nanoseconds <ref>rev-4-uwdefs, PERF MON; ARC61 tape 2, cm-optional paris/hardware/random/f6102/bitblt.lisp; RN611 p. 12</ref>.
+The 1,920 ticks of the four bit loops therefore take about
+69 microseconds.</p>
+
+<p class="unknown">These counts are the assembler&rsquo;s. How many ticks
+the sequencer board really gives each cycle-length code is set by a part
+whose program is not on the drawings. If the code the assembler gives a
+STORE lasts 8 ticks, as the manual for programs in the sequencer counts a
+write <ref>IMP p. 19</ref>, a bit takes 16 ticks and the four loops about
+73 microseconds. <a data-chapter="timing"></a> and the reference manual
+(<a data-manual="9.2"></a>) discuss the question.</p>
+
+<p>Thinking Machines put a whole 32-bit addition, with the cost of starting
+it, at about 26 microseconds <ref>TS87 p. 17</ref>, repeated once for each
+VP <ref>TS90 p. 93</ref>. For four VPs that is about 104 microseconds,
+which leaves room for the setup our count leaves out. The 1990 Technical
+Summary gives 21 microseconds instead, the figure the 1987 summary gives
+for a move <ref>TS90 p. 93; TS87 p. 17</ref>;
+<span class="certainty inference">the reference manual infers that the
+later figure took the move&rsquo;s time for the addition</span>
+(<a data-manual="1.2"></a>).</p>
+
+<p class="inference">Page faults (<a data-chapter="memory"></a>) could add
+more. If <code>x</code> and <code>y</code> lay in different DRAM pages,
+every read would open a new page, at 8 ticks instead of 4
+<ref>IMP p. 19</ref>, and a bit would take 23 ticks instead of 15, by the reference manual&rsquo;s reading of the cycle-length rules
+(<a data-manual="9.1"></a>). Whether our two fields share a page depends
+on the memory chips, and we leave page faults out.</p>
+
+<p>The comparison costs about as much again, since a comparison runs the
+same three cycles a bit (<a data-chapter="bit-serial-arithmetic"></a>).
+The calls that save, change and restore the context work on one bit per VP
+and are short. So the <code>where</code> statement comes to some 800
+nanoinstructions, by our count, nearly all of them in two 32-bit loops.
+For those 800 broadcasts the machine compares 65,536 numbers and adds
+where it should.</p>
+
+<h2 id="answer">The answer comes back</h2>
+
+<p>The last call, <code>CM_global_s_add_1L</code>, must bring one number
+back from 65,536 VPs. A bit-by-bit test on the
+<a data-term="global-or">global OR</a> cannot add, so a sum travels over
+the wires between processors instead (<a data-chapter="scans"></a>). The
+1991 microcode for global sums works in four stages
+<ref>ARC61 tape 2, cm-optional paris/hardware/news-scan/f6100/global-count-enum-uc.lisp</ref>:</p>
+
+<ol>
+<li><strong>Within each processor.</strong> With the same kind of VP loop
+as before, each physical processor adds the <code>y</code> of each of its
+active VPs into a sum field in a scratch area of memory. The sum field is
+wider than 32 bits, so that no carry is lost: two bits wider for our four
+VPs, and wider again at each later stage.</li>
+<li><strong>Within each chip.</strong> In four rounds, the
+<a data-term="flipper">flipper</a> exchanges the sums between processors
+whose numbers differ in one bit, and each processor adds what it receives.
+After four rounds all sixteen processors of a chip hold the chip&rsquo;s
+total.</li>
+<li><strong>Between chips.</strong> The chip totals are added across the
+<a data-term="cube-wire">cube wires</a>, one bit at a time, by the same
+pipelined loop the scans use. Our 16,384 processors sit on 1,024 chips,
+so there are ten dimensions to cross (<a data-chapter="hypercube"></a>).</li>
+<li><strong>Out to the front end.</strong> The routine reads the grand
+total out of one processor&rsquo;s memory and sends it to the front end
+through the output FIFO.</li>
+</ol>
+
+<p>Our processor adds 12 + 4 + 1 + 6 = 23 to the grand total. At the other
+end, the front end&rsquo;s library reads the answer from the same FIFO
+register it writes commands to (<a data-chapter="febi"></a>), and the
+Paris function returns it as a signed integer <ref>PARIS60 p. 253</ref>.
+The compiled program stores it in <code>total</code>, an ordinary C
+variable in the front end&rsquo;s memory. The value comes back only
+because the program asked for it. The words before it needed no answer,
+so a mistake in one of them would show only later, when the program next
+reads a result <ref>OS88 p. 9</ref>.</p>
+
+<h2 id="all-the-way-down">All the way down</h2>
+
+<p><a data-fig="all-the-way-down"></a> puts the levels together for the
+addition. Read from the top, each level is carried out by the one below
+it, as <a data-chapter="big-idea"></a> promised. The return path on the
+right is the sum.</p>
+
+<figure data-fig="all-the-way-down" data-svg="all-the-way-down.svg"
+ data-alt="Seven bands stacked from top to bottom, joined by downward arrows, all with synthetic values. 1, the C* statement on the front end: where (x &gt; 0) y = y + x; and below it total = (+= y);. 2, the Paris calls made by the front-end library: CM_store_context(saved), CM_s_gt_zero_1L(x, 32), CM_logand_context_with_test(), CM_s_add_2_1L(y, x, 32), shown in bold, and CM_load_context(saved). 3, the two command words of the addition in the input FIFO: the first holds the made-up code C5 in bits 31 to 20 and 0x00400, the address of y, in bits 19 to 0; the second holds the length 32 in bits 31 to 20 and 0x00480, the address of x, in bits 19 to 0. 4, the dispatch in the sequencer: the dispatch register holds C5, the sequencer calls C5 and puts 0x00400 in register 1, and the table entry at C5 jumps to the routine R5. 5, the microcode routine R5: an outer loop repeated for each of 4 VPs, which loads the VP's context flag into flag 1, clears the carry flag 0, runs an inner loop, then stores the carry and overflow and adds 32 to both addresses; the inner loop, repeated 32 times, is LOADB x, LOADA y, STORE y. 6, three nanoinstructions for bit 0 of VP 0: LOADB at 0x00480 with Sum table 96 and condition flag 1; LOADA at 0x00400 with Carry table E8 and flag 0 as F; STORE at 0x00400 with the carry into flag 0; 4 + 4 + 7 = 15 ticks per bit. 7, the processors: 16,384 processors, each playing 4 VPs, add x into y wherever x is positive. A dashed arrow on the right runs from the processors back up to the second line of the C* statement, labelled: the sum returns through the output FIFO.">
+<figcaption>One statement all the way down, with our synthetic addresses
+and made-up codes. Each band is carried out by the one below it; the
+dashed path is the sum coming back.</figcaption>
+</figure>
+
+<p>Counting what each level produced shows how the work fans out.
+<span class="synthetic">Synthetic example</span></p>
+
+<table>
+<caption>How the <code>where</code> statement fans out (our counts, for
+the synthetic program)</caption>
+<thead><tr><th>Level</th><th>In our example</th></tr></thead>
+<tbody>
+<tr><td>C*</td><td>one statement</td></tr>
+<tr><td>Paris</td><td>seven calls, two of them only bookkeeping on the front end</td></tr>
+<tr><td>Command words</td><td>about seven words, plus perhaps one to load a stride</td></tr>
+<tr><td>Microcode</td><td>five routines, each reached through the dispatch table</td></tr>
+<tr><td>Nanoinstructions</td><td>some 800 broadcasts</td></tr>
+<tr><td>Processors</td><td>16,384 processors, each acting four times, for 65,536 VPs</td></tr>
+</tbody>
+</table>
+
+<p>This is the shape of the whole machine. The front end sends little and
+sends it slowly; the sequencer multiplies each word into hundreds of
+nanoinstructions; and each nanoinstruction is carried out by every
+processor at once.</p>
+
+<section class="in-short">
+<ul>
+<li>Our C* statement <code>where (x &gt; 0) y = y + x;</code> becomes a
+handful of Paris calls: save the context, compare, narrow the context, add,
+restore. The calls are our choice; the real compiler&rsquo;s are not
+recorded.</li>
+<li>Each call that reaches the machine becomes one or a few 32-bit words in
+the input FIFO: a dispatch code and an address, then more arguments. Field
+addresses come from the field table on the front end; strides and the VP
+ratio wait in sequencer registers and are reloaded only when they
+change.</li>
+<li>The dispatch cycle calls the routine through the dispatch table. The
+routine loops over the four VPs of each processor, copying each VP&rsquo;s
+flags in and out and stepping its addresses, as the 1991 microcode&rsquo;s
+general VP loop does.</li>
+<li>Inside, a 32-bit addition is 32 rounds of LOADB, LOADA and STORE:
+96 nanoinstructions and 480 ticks for each VP, broadcast to all
+processors. Processors whose context is 0 write their old bits back.</li>
+<li>A global sum is added within each processor, then within each chip,
+then across the cube wires, and the total is sent to the front end
+through the output FIFO.</li>
+<li>From one statement to some 800 nanoinstructions: the work multiplies
+at every level on the way down.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>This chapter draws on the chapters before it. The C* statements follow
+the 1990 Technical Summary, and the Paris operations the 1991 Paris
+Reference Manual&rsquo;s dictionary. The field table is from the 1988
+operating-system paper, and the layout of fields and the caching of
+strides from the manual for programs inside the sequencer and the
+front-end Paris library on the 1991 software tapes. The loop over virtual processors and the stages of a
+global sum come from the Lisp source of the 1991 microcode, read without
+running it; the signed addition follows the Technical Summary&rsquo;s
+description of the parallel processing array, and the cycle lengths come
+from the assembler of the 1992 system software; the time of a whole
+addition is from the 1987 Technical Summary. The program, the addresses,
+the codes and the values are ours. The reference manual covers these levels
+(<a data-manual="12"></a>, <a data-manual="19"></a>,
+<a data-manual="20"></a>), and the microcode companion follows a command
+from the FIFO to its routine (<a data-microcode="4.6"></a>).</p>
+</section>

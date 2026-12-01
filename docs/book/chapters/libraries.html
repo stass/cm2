@@ -1,0 +1,390 @@
+<p class="lede">A compiler was only part of what a CM-2 site received. This
+chapter covers the rest of the software a programmer used every day: a
+library of numerical routines, libraries for drawing and showing pictures,
+the commands for the machine&rsquo;s own files, and tools for debugging,
+timing and saving long runs. It ends with the question every site had to
+answer before trusting a result: does the hardware work? Thinking Machines
+supplied a set of diagnostics and a verifier that a site could run
+itself.</p>
+
+<h2 id="cmssl">The scientific library</h2>
+
+<p>Many programs need the same numerical building blocks: multiplying
+matrices, solving systems of equations, transforming signals. Thinking
+Machines supplied them in the
+<dfn data-term="cmssl" data-gloss="The Connection Machine Scientific Software Library: Thinking Machines' library of parallel numerical routines for linear algebra, fast Fourier transforms, random numbers and histograms, callable from the CM languages and Paris.">CMSSL</dfn>,
+the Connection Machine Scientific Software Library. Its first releases
+held routines for linear algebra, fast Fourier transforms, random numbers
+and histograms <ref>TS90 p. 59</ref>. A program written in CM Fortran,
+*Lisp, or Paris called from Lisp, C or Fortran, could call it
+<ref>TS90 p. 59</ref>, and the 1991 software also provides its
+declarations for C* <ref>UG61 p. 85</ref>. On the front end it is a
+library file linked into the program like any other <ref>UG61 p. 84</ref>.</p>
+
+<h3 id="many-at-once">One problem or many</h3>
+
+<p>The library&rsquo;s most unusual idea is that the same routine can solve
+one large problem or many small ones at the same time. The Technical
+Summary calls the second case multiple instances <ref>TS90 p. 59</ref>.
+Take a matrix multiplied by a vector. Given one matrix and one vector,
+spread one element per processor, the routine computes one product with
+all processors working on it. Given a parallel matrix and a parallel
+vector, with one small matrix and one vector in every processor, the same
+call computes thousands of products at once, each inside its own processor.
+The call is the same; only the number of dimensions of the arguments
+differs <ref>TS90 pp. 61-62</ref>.</p>
+
+<p>The solver for tridiagonal systems, equations whose matrix has
+nonzero entries only on and next to its diagonal, shows how far this goes.
+One routine solves a single system, a single system for several
+right-hand sides, many systems with one right-hand side each, or many
+systems each with several; the caller chooses by giving the arguments one,
+two or three dimensions <ref>TS90 pp. 62-64</ref>. For a program that
+must solve many systems, there is no loop over them: they are all solved
+together <ref>TS90 p. 64</ref>.</p>
+
+<h3 id="cmssl-contents">What the library held</h3>
+
+<ul>
+<li><strong>Linear algebra.</strong> Matrix multiplication by a systolic
+method, one in which data flow through the processors in a regular
+rhythm, and matrix-vector products <ref>TS90 pp. 59-60, 64-65</ref>. Dense systems are
+solved by a variant of Gauss-Jordan elimination that the summary calls
+&ldquo;rehabilitated&rdquo;, with a choice of partial or total pivoting
+(choosing, at each step, the row or the row and column to eliminate with,
+so that rounding errors stay small), the same method also inverting
+matrices; or by QR factorisation and a
+triangular solver <ref>TS90 p. 65</ref>. Tridiagonal systems are solved
+by odd-even cyclic reduction <ref>TS90 p. 62</ref>, which the summary
+calls stable for well-behaved systems and possibly unstable for poorly
+conditioned ones <ref>TS90 p. 66</ref>.</li>
+<li><strong>Fast Fourier transforms.</strong> The radix-2 Cooley-Tukey
+method combines pairs of elements whose positions differ by a power of
+two. On the CM-2 such pairs are reached over the cube wires
+(<a data-chapter="hypercube"></a>), which the summary calls very efficient
+<ref>TS90 pp. 66-67</ref>. Transforms can have many dimensions, up to the
+31 that Paris allows; on a CM-2 with 8 gigabytes of memory, up to 27 of
+them can be longer than one element <ref>TS90 p. 67</ref>.</li>
+<li><strong>Random numbers.</strong> Two generators of the lagged-Fibonacci
+kind. The fast one keeps one table of state per physical processor; the
+other keeps one per virtual processor, which costs more memory but gives
+the same numbers on machines of different sizes. Both passed a battery of
+statistical tests except one that the summary says they were expected to
+fail. Paris&rsquo;s own generator works differently, as a cellular
+automaton <ref>TS90 pp. 67-68</ref>.</li>
+<li><strong>Histograms.</strong> One routine counts how often each value
+occurs in a CM array, another how many values fall in given ranges; the
+counts land in an array on the front end <ref>TS90 p. 68</ref>.</li>
+</ul>
+
+<p>Some of the library runs inside the sequencer. When Paris starts, it
+opens a standard list of IMP libraries, and the last on the list is the
+CMSSL&rsquo;s <ref>ARC611 microcode-cm2/cmss-imp-library-list</ref>. That
+library holds 30 IMPs <ref>ARC611 microcode-cm2/cmssl.ilb</ref>.</p>
+
+<p class="inference">The CMSSL&rsquo;s IMPs very likely serve its fast
+Fourier transform. All but one of their 30 names refer to the transform:
+its stages, its setup, the loading of transposers and the constant
+factors it multiplies by. The remaining one names only an initialisation
+on the chip <ref>ARC611 microcode-cm2/cmssl.ilb</ref>. Only the names
+were read; what each IMP does has not been studied.</p>
+
+<h2 id="pictures">Pictures</h2>
+
+<p>The results of a large simulation are often understood best by looking
+at them. Thinking Machines supplied three libraries for this, callable from
+CM Fortran, C* and Paris <ref>TS90 pp. 69-70</ref>:</p>
+
+<ul>
+<li><strong>*Render</strong> draws into an image held in CM memory, an
+array with one element per pixel. It draws points, lines, image arrays and
+spheres, all in parallel when given parallel coordinates; it builds and
+applies the matrices that scale, rotate, move and project coordinates;
+it converts between colour systems; and it reduces colour pictures to grey
+or to black and white for simpler screens <ref>TS90 pp. 71-73</ref>.</li>
+<li><strong>The Generic Display Interface</strong> shows such an image.
+The program asks for a display of a given size and depth and is offered a
+menu at run time: the CM&rsquo;s framebuffers, or a window on any
+workstation running the X Window System. One call then copies the image
+to the chosen display, so a program can be developed on a workstation and
+shown on the framebuffer without change. The same interface follows the
+mouse and draws text <ref>TS90 pp. 73-75</ref>.</li>
+<li><strong>The Image File Interface</strong> saves images in TIFF files,
+a common format of the time, and reads them back into CM memory, into a
+front-end array or straight to a display <ref>TS90 p. 75</ref>.</li>
+</ul>
+
+<p>Images reached the eye in three ways: an X window anywhere on the
+network; the framebuffer of <a data-chapter="io"></a> with its own
+19-inch monitor, fast enough for real-time output; or, for the most
+demanding work, workstations from Stardent or Silicon Graphics, to which
+the CM sent descriptions of shapes over its I/O channel and a VME bus,
+leaving the drawing to their graphics hardware
+<ref>TS90 pp. 70-71</ref>.</p>
+
+<p>The usual monitor showed 1,280 by 1,024 pixels <ref>TS90 p. 74</ref>.
+For a television-standard monitor the summary gives 640 by 480 pixels in
+its chapter on visualization <ref>TS90 p. 74</ref> and 640 by 512 in its
+chapter on the framebuffer <ref>TS90 p. 118</ref>. Thinking Machines&rsquo;
+own 1991 library uses 640 by 512 <ref>ARC61 tape 2, cm-optional
+graphics/framebuffer/f6102/low-level.lisp</ref> (research survey
+&sect;58).</p>
+
+<h2 id="cmfs-commands">Files from the user&rsquo;s side</h2>
+
+<p><a data-chapter="io"></a> described the CM File System from the
+machine&rsquo;s side: commands go over Ethernet to a file server, and the
+data move over the CMIO bus. To a user it looks much like the UNIX file
+system of the front end, with directories, owners and permissions, but it
+is a separate file system <ref>UG61 pp. 145-146</ref>.</p>
+
+<ul>
+<li><strong>Several trees.</strong> Each device of the I/O system has its
+own directory tree, and a path begins with the device&rsquo;s name and a
+colon. Two DataVaults can therefore hold files with the same path,
+told apart only by that prefix <ref>UG61 p. 146</ref>.</li>
+<li><strong>Two formats.</strong> A parallel file holds one stream of data
+for each virtual processor and records the size and shape of the data; a
+serial file is a single stream, the kind a front end or any other
+computer can read <ref>UG61 p. 147; TS90 p. 27</ref>. Library calls turn
+one into the other, so data can be exchanged with other systems
+<ref>TS90 p. 28</ref>. A program that writes from the processors to a file
+makes a parallel file automatically <ref>UG61 p. 147</ref>.</li>
+<li><strong>Familiar commands.</strong> Most commands are the UNIX ones
+with &ldquo;cm&rdquo; in front: <code>cmls</code> lists a directory,
+<code>cmmkdir</code> makes one, <code>cmrm</code> removes a file. They act
+only on CMFS files, as the UNIX commands act only on UNIX ones
+<ref>UG61 pp. 147-148</ref>.</li>
+<li><strong>Moving data in and out.</strong> <code>copytodv</code> and
+<code>copyfromdv</code> copy between the front end&rsquo;s files and the
+CM File System over Ethernet: slow, but no attachment to the CM is needed
+<ref>UG61 p. 149</ref>. <code>dvcp</code> copies within the CM File
+System using the CM itself, and needs one <ref>UG61 p. 148</ref>.
+<code>cmdd</code> copies and converts, for example reading a tape of
+card images in EBCDIC, the character code of IBM computers, into an ASCII
+file on a DataVault <ref>UG61 p. 148; RN611 p. 27</ref>.</li>
+</ul>
+
+<h2 id="tools">Tools for the programmer</h2>
+
+<p>A few more facilities came with the system <ref>TS90 pp. 25-27</ref>:</p>
+
+<ul>
+<li><strong>Debuggers.</strong> A program could be debugged with the
+front end&rsquo;s own debugger or with <code>cmdbx</code>, a parallel
+version of the UNIX debugger dbx <ref>TS90 p. 26</ref>. By 1991 the
+User&rsquo;s Guide recommends Prism, a programming environment for
+debugging and performance analysis <ref>UG61 p. 86</ref>.</li>
+<li><strong>Timers.</strong> Up to 64 timers, which may be nested, measure
+both the time on the clock and the time the CM was actually busy, to the
+microsecond <ref>TS90 p. 27</ref>.</li>
+<li><strong>Profiling.</strong> A program compiled with profiling can be
+examined with the usual UNIX tool, gprof <ref>TS90 p. 25</ref>.</li>
+<li><strong>Checkpointing.</strong> A long run can be saved and restarted
+later: the program&rsquo;s state on the front end and on the CM, its open
+files and a copy of the program. A checkpoint can be taken at a chosen
+point in the program, at regular intervals, or when the program receives
+a signal, such as before a planned shutdown <ref>TS90 pp. 26-27</ref>.</li>
+<li><strong>Safety checking.</strong> Paris can check each operation for
+errors as it runs, at a cost in speed (<a data-chapter="paris"></a>)
+<ref>TS90 p. 27</ref>.</li>
+</ul>
+
+<h2 id="diagnostics">Does the hardware work?</h2>
+
+<p>Before trusting a result, a site needs to know that its machine works.
+The 1987 Technical Summary lists diagnosing
+hardware problems among the utilities on the front end
+<ref>TS87 p. 29</ref>, and the 1990 edition says that a complete set of
+diagnostics comes with the software, together with a way to mail reports
+of failures to Thinking Machines&rsquo; customer support over a network
+<ref>TS90 p. 28</ref>. The software has two levels: diagnostics that find
+the faulty part, and a verifier that checks whether the machine as a whole
+behaves.</p>
+
+<h3 id="cmverify">The verifier</h3>
+
+<p>The verifier is
+<dfn data-term="cmverify" data-gloss="The CM system verifier of the 1991 software: a program that a site runs to check the whole machine, testing scratch memory, traps, routing, indirect addressing and memory errors, without pinpointing the failing part.">cmverify</dfn>,
+documented among the administration commands of the 1992 release notes.
+It runs as an ordinary user program and adds a level of checking beyond
+what the diagnostics give. It is
+good at noticing that something is wrong but usually cannot say which
+part has failed, and the notes insist that the diagnostics be used to
+find the fault before any board is moved or replaced
+<ref>RN611 p. 30</ref>. It runs up to seven groups of tests
+<ref>RN611 pp. 30-31</ref>:</p>
+
+<ol>
+<li><strong>Hot boards</strong> lists every board that reports a thermal
+warning. It is off unless asked for, because large machines show warnings
+inside the cabinet even when all is well; the notes suggest keeping a log,
+since a change can point to a broken fan.</li>
+<li><strong>Scratch memory</strong> exercises the sequencer&rsquo;s scratch
+RAM, where IMPs live, by downloading and running IMPs the same way Paris
+and the Fortran run-time system do.</li>
+<li><strong>Timer trap</strong> checks for a way in which the
+sequencer&rsquo;s branch conditions can fail that the diagnostics often
+miss.</li>
+<li><strong>Basic routing</strong> sends messages, with and without
+message combining, at a range of VP ratios and geometries, and checks the
+results.</li>
+<li><strong>Indirect addressing</strong> runs a Paris operation that
+stores into a shared array, to check the address hardware of
+<a data-chapter="sprint"></a>.</li>
+<li><strong>Router verifiers</strong> test the router at one of four
+levels, from the quickest, level 1, to level 4, which takes several hours;
+level 2 is the default.</li>
+<li><strong>Memory</strong>, run last, scans CM memory for single-bit errors
+that the ECC corrected. A double-bit error stops any program and is
+reported by the error system anyway.</li>
+</ol>
+
+<p>The release notes print a sample run <ref>RN611 p. 31</ref>. Before the
+tests, <code>cmverify</code> reports what it found: 2,048 physical
+processors, the kinds of processor chip, the CM&rsquo;s physical memory
+limit, a WTL3164 floating-point unit, and a clock measured at 7.00&nbsp;MHz
+against the front end&rsquo;s own clock
+(<a data-chapter="timing#clock-rates"></a>).
+Each basic routing pass names its VP ratio and geometry, from ratio 1 with
+a grid of 4 by 512 to ratio 256 with a grid of 524,288 by 1; in every pass
+the grid holds 2,048 times the VP ratio positions, one per virtual
+processor. The whole run took four minutes and found no errors
+<ref>RN611 pp. 31-32</ref>. The machine of the sample, with 2,048
+processors on one sequencer, is smaller than any configuration the
+Technical Summaries list <ref>TS90 p. 12</ref>.</p>
+
+<p>The chip kinds in that report are worth a note. <code>cmverify</code>
+describes the processor chips as Alpha chips, the earlier version of the
+chip (<a data-chapter="big-idea"></a>), or as one or a mix of the three
+kinds of processor chip, the Beta, the Boxer and the Stud
+(<a data-chapter="router"></a>); the sample machine has &ldquo;Eunuch and
+Boxer chips&rdquo;, Betas and Boxers in this book&rsquo;s names
+(<a data-chapter="memory"></a>)
+<ref>ARC611 etc.sun4/cmverify; RN611 p. 31</ref>. The 1991 chip
+definitions label the Beta with the design&rsquo;s name and the other two
+with their makers&rsquo; names, VTI and LSI, and give the Beta a smaller
+router
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp</ref>.
+<span class="certainty inference">The kind called the Beta here is the
+first Beta chip made,
+and VTI and LSI are two chip makers of the day, VLSI Technology and LSI
+Logic</span>; the definitions do not say so (<a data-manual="21"></a>).
+Each chip reports its kind in a 4-bit read-only field of its RUG status
+register <ref>BETA p. 16</ref>, so a machine can mix kinds and the
+software can adapt to each chip. The 1991 router definitions give the
+values: 1 for a Beta, 2 for a Boxer and 4 for a Stud
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/router-memory.lisp</ref>,
+and the router&rsquo;s start-up code tests each chip for those three
+values <ref>ARC61 tape 2, cm-optional paris/hardware/router/f6102/router-uc.lisp</ref>.
+<span class="certainty inference">Each kind has a bit of its own in the
+field.</span> The 1991 chip definitions, though, number the kinds
+differently, 0 for the Alpha, then 1, 2 and 3, with 3 for the Stud
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/constant.lisp</ref>, which
+disagrees with the field&rsquo;s value for the Stud. The reference manual
+gives the details (<a data-manual="18"></a>).</p>
+
+<h3 id="diagnostic-set">The diagnostics</h3>
+
+<p>Thinking Machines&rsquo; diagnostics in Lisp survive on the second tape
+of the 1991 software, as sources and compiled files
+<ref>ARC61 tape 2, cm-optional diagnostics/</ref>. Their file names show
+how finely the machine was tested, part by part. The table summarises the
+names in our own words.</p>
+
+<table>
+<caption>The diagnostic files on the 1991 software tape, by the part they test</caption>
+<thead>
+<tr><th>Part</th><th>What the file names cover</th><th>Directory</th></tr>
+</thead>
+<tbody>
+<tr><td>Processor chip</td><td>the ALU, the condition and flags, the cube
+wires and flipper, the global signal, instruction parity, the RUG
+registers, memory, NEWS, parity and ECC</td><td>diagnostics/chip</td></tr>
+<tr><td>Sequencer</td><td>its ALU, branches and registers, the FIFOs, the
+literal field, the memory address register, the performance monitor,
+scratch memory, the shift register and traps, with microcode written
+for the tests</td><td>diagnostics/microcontroller, diagnostics/ucode</td></tr>
+<tr><td>SPRINT and FPU</td><td>transposers and their pointers, the bypass
+and condition registers, the status transposer, ECC, indirect addressing,
+and the WTL3132 and WTL3164</td><td>diagnostics/sprint</td></tr>
+<tr><td>Router</td><td>each part of the router (injector, heart, match and
+function boxes, ejector, message parity) and whole-router tests with
+random loads and message combining</td><td>diagnostics/router</td></tr>
+<tr><td>I/O controller</td><td>its registers, FIFOs and bus, data transfer,
+striping, and links to HIPPI and VME (<a data-chapter="io"></a>)</td><td>diagnostics/cmioc</td></tr>
+<tr><td>Framebuffer</td><td>video memory and the board&rsquo;s other
+functions</td><td>diagnostics/framebuffer</td></tr>
+<tr><td>Nexus</td><td>the Nexus, its third revision and a single-channel
+version</td><td>hardware/nexus/diagnostics</td></tr>
+<tr><td>Whole boards and systems</td><td>board tests and the tests run in
+manufacturing</td><td>diagnostics/system, diagnostics/manufacturing</td></tr>
+</tbody>
+</table>
+
+<p>The table follows the file names in each directory
+<ref>ARC61 tape 2, cm-optional diagnostics/, hardware/nexus/diagnostics/</ref>.
+The expected values written into these tests are evidence in their own
+right, of a particular kind: a test records what Thinking Machines
+expected working hardware to do, not a measurement of it. The reference
+manual uses the values of the sequencer and router tests to settle how
+traps and the router behave (<a data-manual="18"></a>). Other tests
+expect the sequencer&rsquo;s input FIFO to take 513 words before it is
+full
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-fifo.sbin4</ref>,
+and its <a data-term="bounds-checking">bounds checking</a> to let through
+an address that lies on a bound itself
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-maddr.sbin4</ref>.
+A clock test narrows, without settling, how long each kind of cycle
+lasts
+<ref>ARC61 tape 2, cm-optional diagnostics/microcontroller/f6100/uc-performance-monitor.sbin4</ref>.
+The reference manual gives the details (<a data-manual="5.6"></a>,
+<a data-manual="9.1"></a>, <a data-manual="12.1"></a>).</p>
+
+<p>The release notes name further diagnostic programs that a site could
+run, and describe one of them as a verifier for the I/O system comparable
+to <code>cmverify</code> <ref>RN611 p. 32</ref>. Another,
+<code>vbutil</code>, tests the VME interface board of a Sun front end
+<ref>ARC611 etc.sun4/vbutil</ref>; the notes switch off its test 19, a
+test of illegal operations on that board, on Sun 4/600 front ends,
+because the VMEbus time-outs it causes cannot be handled safely there
+<ref>RN611 p. 13</ref>.
+<a data-chapter="febi"></a> uses what <code>vbutil</code> expects of the
+board&rsquo;s registers.</p>
+
+<p class="inference">The names of the others suggest a sequencer test, a
+Nexus test and a complete hardware test; the notes do not describe them
+<ref>RN611 p. 32</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>The CMSSL offered linear algebra, fast Fourier transforms, random
+numbers and histograms; one call could solve one large problem or many
+small ones at once.</li>
+<li>*Render drew images in CM memory, the Generic Display Interface showed
+them on a framebuffer or an X window chosen at run time, and the Image
+File Interface stored them as TIFF files.</li>
+<li>The CM File System looks like UNIX to its users, with a directory tree
+per device, parallel and serial files, and commands named like the UNIX
+ones with &ldquo;cm&rdquo; in front.</li>
+<li>Debuggers, timers, profiling, checkpointing and safety checking helped
+with development and long runs.</li>
+<li>Diagnostics tested every part of the machine; the verifier
+<code>cmverify</code> checked the machine as a whole with seven groups of
+tests, from scratch memory and traps to routing and memory errors.</li>
+<li>The values the diagnostics expect record what Thinking Machines
+expected of working hardware. They are evidence for how the machine
+behaves, but not measurements of it.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The libraries and tools are described as the 1990 Technical Summary
+presents them in its chapters 2, 7 and 8, with the 1991 User&rsquo;s Guide
+for the file system commands and library files. The verifier comes from
+its manual page in the 1992 release notes for CMOST 6.1.1, which also
+name the other diagnostic programs; the chip kinds, the IMP libraries and
+the diagnostics from the recovered 1991 software.
+The reference manual covers the libraries (<a data-manual="20"></a>) and
+the diagnostics (<a data-manual="18"></a>).</p>
+</section>

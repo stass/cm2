@@ -1,0 +1,580 @@
+<p class="lede">A machine that computes on billions of bytes must also be able
+to fill its memories and empty them again, without making 65,536
+processors wait for one disk. This chapter answers two questions: how
+does data get into and out of all those memories at once, and what sat
+at the other end? The answer is a wide path that takes one bit from
+each of hundreds of chips at a time, a shared bus to the devices, and a
+disk store that spreads every word over dozens of drives.</p>
+
+<h2 id="io-lines">One wire per chip</h2>
+
+<p>The I/O system (<a data-chapter="big-idea"></a>) does not pass data
+through the front end or the sequencer. It connects the processors
+directly to the devices <ref>TS87 p. 12; TS90 p. 100</ref>. Each
+processor chip has one wire for this, its
+<dfn data-term="io-line" data-gloss="The single wire by which a processor chip sends data to, and receives data from, the I/O boards on its backplane. The 256 chips of a bank use 256 I/O lines at once.">I/O line</dfn>,
+which runs to the chip&rsquo;s backplane <ref>TS90 p. 101; TS87
+p. 32</ref>. A backplane holds 8K processors, and the I/O system treats
+them as two banks of 4K. A bank is spread over 256 chips, sixteen
+processors to a chip, so a bank has 256 I/O lines and can move 256 bits
+at once <ref>TS90 p. 101; TS87 p. 32</ref>. One parity bit is added for
+every byte (<a data-chapter="memory"></a>), 32 more bits, so the path is
+288 bits wide <ref>TS90 pp. 101-102</ref>.</p>
+
+<p>Only one bank of a backplane uses the path at a time. A switch under
+the sequencer&rsquo;s control connects one bank or the other, and during
+a transfer the sequencer moves it from one bank to the other on
+alternate bits <ref>TS90 p. 102</ref>. The drawings of the sequencer
+board show four wires that may carry the choice: a logic chip turns the
+I/O part of each instruction into wires named for reading and for
+loading, each in an A and a B form, and they run to the backplane
+beside the sixteen wires that select the processor boards. The wires
+whose names suggest they run to the I/O boards have no A or B form
+<ref>SEQSCH sheets 33, 40-42</ref>.
+<span class="certainty inference">A and B are very likely the two banks,
+so the switch is very likely on the processor boards: when a
+bank&rsquo;s wire is active, its boards connect their chips&rsquo; I/O
+lines to the backplane, and the I/O board sees only that bank.</span>
+Which instruction code drives which of the four wires is not on the
+drawings (research survey &sect;67).</p>
+
+<p>Each backplane has two slots for I/O boards. The board in a slot
+decides what its channel is for: an <span data-forward>I/O controller</span> connects it to disks
+and other devices, and a framebuffer to a colour monitor. A backplane
+could hold one of each, or two of the same kind
+<ref>TS90 p. 100</ref>. A photograph of a <a data-term="cm-2a">CM-2a</a>&rsquo;s board cage
+shows the two slots, labelled I/O0 and I/O1, in the middle of the row of
+processor boards <ref>CSPH photograph cm2a-5</ref>.
+<span class="certainty inference">The CM-2&rsquo;s backplanes were very
+likely laid out the same way, though the photograph shows only the
+smaller machine, and only its owner says it is a CM-2a.</span> So a
+machine has two I/O channels for every 8K
+processors: 2 on an 8K machine and 16 on a 64K machine. Only one channel
+of each pair can be busy at a time, so a 64K machine can use at most 8
+at once <ref>TS90 p. 99</ref>.</p>
+
+<p>What does the I/O line look like on the chip itself? The Beta chip
+specification lists one pin named I/O. It is an open
+drain pin, like the global result pin of <a data-chapter="scans"></a>,
+because it is that pin: on a STORE or a ROUTE it carries the
+chip&rsquo;s global signal, and on a LOADA the chip copies the level on
+the pin into a latch the specification calls the I/O latch
+<ref>BETA pp. 7-9, 28-29</ref>. One setting of a RUG register copies
+the I/O latch into the cube-wire latch of the processor that the last
+STORE chose, and from there a LOADA can take it into that
+processor&rsquo;s B latch, just as for a bit arriving on a cube wire
+(<a data-chapter="hypercube"></a>) <ref>BETA pp. 23-24</ref>.</p>
+
+<p>The 1991 I/O microcode uses the pin in both directions. To bring
+data in, it lets the I/O board drive the lines while a LOADA latches
+them; a STORE then moves each chip&rsquo;s bit into the latch of the
+processor it names, and a later pass writes the bit from the B latch to
+memory. To send data out, it enables one processor on every chip, makes
+that processor&rsquo;s carry the opposite of the bit to be sent, and
+issues a STORE. The pin goes low when an enabled processor&rsquo;s carry
+is 1, so its level is then the bit itself <ref>ARC61 tape 2,
+cm-optional paris/hardware/io/f6102/cmioc-ucode-very-new.lisp,
+old-ucmacros.lisp</ref>.</p>
+
+<p>These transfers have a side effect a visitor could see. In the STOREs
+that move the data, the 1991 microcode for I/O and for the framebuffer
+also latches the cabinet&rsquo;s red lights
+(<a data-chapter="big-idea"></a>) <ref>ARC61 tape 2, cm-optional
+paris/hardware/io/f6102/cmioc-ucode-very-new.lisp,
+fb-ucode-new.lisp</ref>.
+<span class="certainty inference">So the lights most likely flicker with
+the bits being moved</span> (<a data-manual="11.4"></a>).</p>
+
+<p class="inference">The I/O line of the Technical Summaries is very
+likely this pin, since each chip has one of each and the I/O microcode
+moves its data through it.</p>
+
+<p class="unknown">How a backplane gives its I/O boards 256 separate
+lines and also joins the same pins into the single global result is not
+known: no source available describes the boards.</p>
+
+<h2 id="controller-and-bus">The I/O controller and the CMIO bus</h2>
+
+<p>The board that connects a channel to disks and other devices is the
+<dfn data-term="io-controller" data-gloss="The board in a backplane's I/O slot that connects that backplane's processors to the bus shared by the devices. It buffers data, checks and regenerates parity, and converts between the 288-bit processor path and the 72-bit bus. Thinking Machines called it the CMIOC.">I/O controller</dfn>,
+which Thinking Machines called the CMIOC (CM I/O controller)
+<ref>TS90 p. 100</ref>. It does three jobs <ref>TS90 p. 102</ref>:</p>
+
+<ul>
+<li>It holds data in a buffer of 512 words of 288 bits, so that the
+processors and the devices need not keep exactly in step.</li>
+<li>It checks the parity of every byte that the processors send, and
+makes new parity for the data it sends on. Data coming in is checked
+twice, on the controller and again on the processor boards.</li>
+<li>It converts between the 288-bit path to the processors and the
+72-bit path to the devices: 64 data bits and 8 parity bits.</li>
+</ul>
+
+<p>On the device side of the controller is the
+<dfn data-term="cmio-bus" data-gloss="The bus that joins an I/O controller to disk stores and other devices: 64 data lines, 8 parity lines and 8 control lines, shared by up to 16 devices, with a peak rate of 50 megabytes a second.">CMIO bus</dfn>.
+Up to 16 devices, the controller included, can share one bus, each
+attached along its length. Besides its 64 data lines and 8 parity lines
+it has 8 control lines, which carry an asynchronous protocol: the two
+ends of a transfer signal each step to each other instead of following a
+common clock. One device on the bus acts as arbiter. A device that wants
+to send asks the arbiter for the bus, and the arbiter settles competing
+requests so that no device can keep the bus to itself. Each device has a
+small state machine for its end of the protocol, which also notices
+protocol errors so that software can retry a transfer
+<ref>TS90 pp. 102-103</ref>. A full 64K machine, with 16 controllers and
+16 buses, could in principle have 240 devices attached
+<ref>TS90 p. 102</ref>.</p>
+
+<p>Each controller and each bus can move data at up to 50 megabytes a
+second; several controllers with a bus each, and files spread over all
+the buses, give more than 100 megabytes a second
+<ref>TS90 p. 101</ref>. A 1988 paper gives 64 megabytes a second for the
+bus <ref>OS88 pp. 4, 11</ref>.</p>
+
+<p>A Thinking Machines patent from 1993 describes a bus that matches this
+one closely. It joins the I/O interface of a processor array to disk
+stores and framebuffers; it has 64 data lines and 8 error-detection
+lines, one parity bit per byte; any unit on it can be made arbiter; and a
+transfer goes through an arbitration phase, a phase in which the sender
+names the receiver, and a data phase, signalled on three control lines
+<ref>P105 cols. 3-6</ref>. In the patent, as in the 1990 Technical
+Summary, the computer in charge sends its commands to the devices over
+an Ethernet network, not over the bus <ref>P105 col. 4</ref>.</p>
+
+<p class="inference">The patent&rsquo;s bus is very likely the CMIO bus,
+although the patent never uses that name.</p>
+
+<p>The sequencer runs the processors&rsquo; side of every transfer. The
+front end sends it I/O instructions, which start routines in its
+microcode that set up the controller and move the data between the
+processors and the controller&rsquo;s buffer <ref>TS90 p. 100</ref>. The
+sequencer&rsquo;s instruction format has a field for this. It can read
+or write a register on an I/O board, or move a block of data in either
+direction, in two kinds called block A and block B; a branch condition
+tells it whether the I/O board is ready; and a select register picks the
+board <ref>rev-4-uwdefs</ref>. On the sequencer board&rsquo;s drawings
+that condition comes back from the <a data-term="nexus">Nexus</a>, and
+what the sequencer sends the Nexus is whether two ready wires of its
+own, named A and B, are both on <ref>SEQSCH sheets 2, 40, 42</ref>.
+<a data-fig="io-path"></a> puts the pieces together.</p>
+
+<figure data-fig="io-path" data-svg="io-path.svg"
+ data-alt="Block diagram. At the top left the front end, which runs the program, sends I/O instructions to the sequencer, which runs the I/O routines. On the left, one backplane of 8K processors drawn as two banks of 4K processors on 256 chips each; 256 I/O lines from each bank lead to a bank switch, which the sequencer sets, and on to the I/O controller, which the sequencer also controls. The controller holds a buffer of 512 words of 288 bits, checks and makes parity, and turns 288 bits into 72. From it the CMIO bus, with 64 data, 8 parity and 8 control lines and room for 16 devices, runs past four devices: a DataVault for disk storage, a CM-HIPPI to other supercomputers, a CM-IOP to SCSI tapes and disks, and a VME computer with a VMEIO board. A dashed Ethernet line from the front end reaches every device, labelled file commands and status.">
+<figcaption>The path of data between one backplane&rsquo;s processors and
+the devices. The data take the wide path through the I/O controller and
+the CMIO bus; the commands that say which file to read or write travel
+separately, over Ethernet.</figcaption>
+</figure>
+
+<h2 id="datavault">The DataVault</h2>
+
+<p>The main device on the CMIO bus was Thinking Machines&rsquo; own disk
+store, the DataVault (<a data-chapter="big-idea"></a>). It looks like
+one very fast disk, but inside it is 42 ordinary 5&#188;-inch disk
+drives working together. Of these, 32 hold data, 7 hold check bits
+(<a data-chapter="memory"></a>), and 3 are spares
+<ref>TS90 p. 105</ref>.</p>
+
+<p>Every word is spread over the drives one bit per drive. The DataVault
+splits each 64-bit unit that arrives over the CMIO bus into two 32-bit
+words, checks their parity, computes 7 check bits for each word, and
+writes the resulting 39 bits to 39 different drives
+<ref>TS90 p. 105</ref>. This is the idea of the error-correcting code
+of <a data-chapter="memory"></a>, applied with a code of its own to
+32-bit words spread over drives: it corrects any single
+wrong bit in a word and reports words with more than one
+<ref>TS90 p. 105</ref>. Since each drive holds only one bit of every
+word, a whole drive can fail and every word can still be read, with the
+failed drive&rsquo;s bit corrected each time <ref>TS90 p. 105</ref>.
+A program called sparing then rebuilds the failed drive&rsquo;s contents
+on one of the spares, at about two minutes per gigabyte, after which the
+data are protected again <ref>TS90 p. 109</ref>.</p>
+
+<figure data-fig="ts90-datavault" data-crop="TS90" data-page="106"
+ data-box="0.165 0.255 0.84 0.75" data-dpi="80"
+ data-alt="A drawing headed Inside the DataVault: a curved cabinet front showing six stacks of disk drives, three on each side of a central box labelled Controller (minicomputer), which contains a smaller box labelled File Server Process. Two connections at the top are labelled CM I/O Bus; one at the bottom is labelled Ethernet.">
+<figcaption>The 1990 Technical Summary&rsquo;s drawing of the inside of a
+DataVault: the drives on either side, the controlling computer and its
+file server in the middle, the CMIO bus above and Ethernet below
+<ref>TS90 p. 106</ref>.</figcaption>
+</figure>
+
+<p>The basic DataVault held 30 gigabytes and could be doubled to 60, and
+it moved data at more than 25 megabytes a second <ref>TS90 p. 105</ref>;
+the 1988 paper also gives 25 <ref>OS88 p. 4</ref>. The doubled unit has
+84 drives <ref>TS90 p. 106</ref>. The text that lists the larger
+unit&rsquo;s 84 drives (64 for data, 14 for check bits, 6 spares) calls
+it a 40-gigabyte DataVault, but the same page gives 60 gigabytes for the
+doubled size, and the next page calls the 84-drive unit double capacity
+<ref>TS90 pp. 105-106</ref>.</p>
+
+<p class="inference">The 40 is most likely a misprint for 60.</p>
+
+<p>A small computer inside the cabinet runs the DataVault. It accepts
+commands over Ethernet and moves the data over the CMIO bus
+<ref>TS90 p. 106</ref>. A 1988 paper says that it is a Digital MicroVAX
+running ULTRIX, Digital&rsquo;s version of UNIX <ref>OS88 pp. 4-5</ref>,
+and that its commands can come either over the network, by the usual
+UNIX means of passing messages between programs, or over a command
+channel on the CMIO bus itself <ref>OS88 pp. 5, 7</ref>.
+On it runs a file server, which keeps the directory of files, chooses
+where on the disks each file goes, and turns each request for part of a
+file into disk addresses. It keeps two copies of its maps of the disks
+on two separate disks of its own, so that one failure cannot lose them,
+and it records each file as a list of extents, stretches of contiguous
+disk, so that the drives&rsquo; heads move as little as possible
+<ref>TS90 pp. 107-108</ref>.</p>
+
+<p>A DataVault also served as a way station. Tape drives of the time
+delivered 5 to 10 megabytes a second, so loading data straight from tape
+would keep the Connection Machine waiting. Instead the data went from
+tape to the DataVault at the tape&rsquo;s speed, through one of the
+interfaces described below, and from there into the processors&rsquo;
+memories at the DataVault&rsquo;s speed. The Connection Machine was free
+to do other work while the tape was copied <ref>TS90 pp. 106-107</ref>.</p>
+
+<h2 id="striping">Spreading files over several buses</h2>
+
+<p>One bus and one DataVault were not the limit. The file system could
+spread a file over two, four or eight DataVaults, each on its own CMIO
+bus with its own I/O controller, in a single set that behaves as one
+device. Each DataVault receives 512-bit pieces of the file, and
+neighbouring DataVaults receive consecutive pieces, so a write sends
+data to all of them at once <ref>TS90 pp. 102-103, 105</ref>. This is
+called file striping. Eight DataVaults on a 64K machine hold up to 480
+gigabytes and move well over 100 megabytes a second
+<ref>TS90 p. 105</ref>.</p>
+
+<p>The opposite arrangement is also possible: one bus runs to the I/O
+controllers of several backplanes, so that any device on it can reach
+any part of the machine. Most installations mixed the two, and the router
+(<a data-chapter="router"></a>) moved data inside the machine to wherever
+it was needed <ref>TS90 p. 103</ref>.</p>
+
+<h2 id="cmfs">The CM File System</h2>
+
+<p>To a program, files on these devices belong to the
+<dfn data-term="cmfs" data-gloss="The Connection Machine's own file system for data on the DataVault and other devices on the CMIO bus: a library on the front end sends commands over Ethernet to a file server in the device, while the data move over the CMIO bus.">CM File System</dfn>,
+called CMFS. It has directories like UNIX, and its calls resemble the
+UNIX file calls, but it has its own names and its own calls, so that a
+large transfer can go in one operation straight over the CMIO bus. A read
+or write moves a given number of bits into or out of every virtual
+processor <ref>OS88 pp. 5, 10-11; TS90 p. 108</ref>. A library linked
+into the user&rsquo;s program on the front end talks to a file server in
+the device, which does the work that needs no data transfer, such as
+finding a file by name or allocating disk space
+<ref>OS88 p. 11; TS90 p. 107</ref>.</p>
+
+<p>The control and the data take different routes. Writing a file to a
+DataVault goes like this <ref>TS90 pp. 100, 108</ref>:</p>
+
+<ol>
+<li>The front end sends the request over Ethernet to the DataVault&rsquo;s
+file server, which turns the file name and position into disk addresses
+and reports back whether the request can be done.</li>
+<li>The front end sends I/O instructions to the sequencer, which moves the
+data from the processors&rsquo; memories into the I/O controller&rsquo;s
+buffer, checking parity on every byte.</li>
+<li>When its buffer is full enough, the controller sends the data over
+the CMIO bus in 72-bit units.</li>
+<li>The DataVault checks and removes the parity, adds 7 check bits to
+every 32 data bits, and writes the 39 bits to 39 drives.</li>
+<li>When everything is on the disks, the front end is told that the
+transfer is complete.</li>
+</ol>
+
+<p>Reading follows the same path backwards, with single-bit errors
+corrected and logged on the way <ref>TS90 p. 109</ref>. In the 1988
+operating system, when several programs share the machine in turn, an
+I/O operation is always allowed to finish before the machine passes to
+another program <ref>OS88 p. 10</ref>.</p>
+
+<h2 id="interfaces">Connections to other machines</h2>
+
+<p>Three more Thinking Machines products joined the CMIO bus to the
+standard buses of other equipment <ref>TS90 pp. 101, 111-113</ref>. Each
+works with a computer, its own or, for the VMEIO board, the one it is
+fitted to, which runs a file server that accepts CMFS commands from the
+front end over Ethernet.</p>
+
+<ul>
+<li><strong>CM-HIPPI</strong> connects to HIPPI, then a draft standard
+for very fast links between supercomputers: one link in each direction,
+each carrying 100 megabytes a second. Inside are a Sun-4/300 computer,
+two disks, an internal VME bus and up to eight modules that each join a
+CMIO bus to the HIPPI links, for up to 200 megabytes a second in all
+<ref>TS90 pp. 111-112</ref>.</li>
+<li><strong>VMEIO</strong> is a board that fits a computer built on the
+standard 32-bit VME bus and running UNIX, and joins it to a CMIO bus. An
+8-megabyte buffer on the board makes up for the different speeds of the
+two buses. Such a computer can bring its own tape drives or frame
+grabbers to the Connection Machine, and it can move data to and from a
+DataVault without the Connection Machine or the front end taking part
+<ref>TS90 p. 112; OS88 p. 11</ref>.</li>
+<li><strong>CM-IOP</strong> connects to SCSI, the industry-standard bus
+for tapes and disks. It is built from a Sun-4/300, two disks, an internal
+VME bus, a VMEIO board and up to eight SCSI controllers with two ports
+each <ref>TS90 p. 113</ref>.</li>
+</ul>
+
+<h2 id="framebuffer">The framebuffer</h2>
+
+<p>The other kind of I/O board is the framebuffer
+(<a data-chapter="big-idea"></a>), which turns data in the processors
+into a picture on a colour monitor (<a data-fig="ts90-graphics"></a>). It
+sits in an I/O slot of one backplane and receives data directly from
+that backplane&rsquo;s 8K processors over their 256 I/O lines. Processors
+elsewhere in the machine first send their data through the router to
+those processors <ref>TS90 p. 115</ref>.</p>
+
+<figure data-fig="ts90-graphics" data-crop="TS90" data-page="116"
+ data-box="0.17 0.135 0.84 0.605" data-dpi="80"
+ data-alt="Block diagram. A front end at the top connects to a sequencer inside a box labelled Connection Machine. From the sequencer, lines labelled I/O control lines run to a box of 8K processors and to a framebuffer; the processors and the framebuffer are joined by a bundle labelled 256 I/O lines. Three 75-ohm coaxial cables run from the framebuffer to a colour monitor outside the box.">
+<figcaption>The graphics hardware as drawn in the 1990 Technical Summary:
+the framebuffer receives data from 8K processors over 256 I/O lines and
+drives a colour monitor over three coaxial cables <ref>TS90 p. 116</ref>.</figcaption>
+</figure>
+
+<p>Its display memory holds 7 megabytes: a picture of 2,048 by 1,024
+dots, or pixels, with three 8-bit colour values (red, green and blue)
+and 4 bits of overlay for each pixel <ref>TS90 p. 115</ref>. Each colour
+value does not drive the screen directly but picks one of 256 entries
+in a lookup table for its colour, and the table gives the brightness.
+The display can use 24 bits per pixel, one value per colour, or 8 bits
+per pixel, in which one stored value picks entries in all three tables.
+The 8-bit mode allows only 256 colours at a time, but needs a third of
+the memory and a third of the data, and it leaves room for two pictures:
+one on the screen while the program draws the next
+<ref>TS90 pp. 116-117</ref>.</p>
+
+<p>The overlay draws text and cursors over the picture without disturbing
+it. Its two low bits either leave the pixel alone or choose one of three
+overlay colours, and its two high bits force the pixel to slightly
+brighter than white or slightly darker than black
+<ref>TS90 p. 117</ref>. The usual monitor was a Sony showing 1,280 by
+1,024 pixels, so the display memory is larger than the screen; an
+ordinary television-standard monitor could be used instead, at 640 by
+512 <ref>TS90 pp. 117-118</ref>. An earlier chapter of the same summary
+gives such a monitor 640 by 480 pixels <ref>TS90 p. 74</ref>, and does
+not explain the difference. Thinking Machines&rsquo; own 1991 library
+uses 640 by 512 <ref>ARC61 tape 2, cm-optional
+graphics/framebuffer/f6102/low-level.lisp</ref> (research survey
+&sect;58).</p>
+
+<p>The 1987 summary adds a few details. The memory is 28 planes of one
+bit per pixel. Pan and zoom logic can show any rectangle of the memory,
+magnified a whole number of times. What appears on the screen is set by
+a table that gives, for every line of the picture, where in the memory
+that line starts; the board can hold several such tables and switches
+from one to another only between frames, while the beam returns to the
+top of the screen, so a change never tears the picture. Software sets
+the picture format; the usual one is 1,280 by 1,024 pixels at 60 frames
+a second for the high-resolution monitor, and the board can take data
+from the processors at up to a billion bits a second
+<ref>TS87 pp. 36-37, 63</ref>. The two summaries disagree in two
+places: the 1987 one lets the 8-bit mode show any of the three colour
+memories, the 1990 one only green or blue, and the 1987 one puts the
+three overlay colours in three extra entries of each lookup table where
+the 1990 one has three overlay colour registers <ref>TS87 p. 36; TS90
+pp. 116-117</ref>.</p>
+
+<p>A photograph of the CM-2a&rsquo;s back panel shows three coaxial
+connectors, marked R, G and B under the label Frame Buffer 0, beside
+the connectors for the front ends and the CMIO bus
+<ref>CSPH photograph cm2a-4</ref>, which fits the three cables of the
+1990 summary <ref>TS90 pp. 115, 117</ref>. In 1989 a Berkeley
+mathematician and an author from Thinking Machines timed how long their
+program took to show
+a picture 1,280 pixels wide and 128 high, with one
+<a data-term="virtual-processor">virtual processor</a> for each pixel:
+55 milliseconds on an 8K machine and about 38 on a 16K one, where each
+real processor plays fewer pixels <ref>SS89 p. 17</ref>.</p>
+
+<h3>How programs drove it</h3>
+
+<p>No drawing of the board has been found, but the 1991 software that
+drove it survives: a library called CMFB, its microcode and its test
+programs. What follows is what that software sends and expects
+<ref>ARC61 tape 2, cm-optional graphics/framebuffer/f6102/,
+paris/hardware/io/f6102/fb-ucode-new.lisp,
+diagnostics/framebuffer/f6102/</ref> (research survey &sect;58).</p>
+
+<p>The front end never touches the board directly. Every access is a
+routine of the sequencer&rsquo;s microcode
+(<a data-chapter="sequencer-board"></a>). To pick the board, the routine loads
+a sequencer register, the I/O select register, with one bit for the
+board&rsquo;s backplane and a two-bit number for the board itself. To
+write one of the board&rsquo;s sixteen-bit registers it puts the register
+number on the memory address lines and the value on the instruction
+lines that normally carry nanoinstructions to the chips. To read one it
+asks twice, the second time for a register that echoes back, and
+collects the answer from the instruction lines.
+<span class="certainty inference">The first request very likely copies
+the register into the echo register, which the second then sends
+back.</span> A program decides that a framebuffer is really there
+only if that echo register gives back every value written to it
+<ref>ARC61 tape 2, cm-optional paris/hardware/io/f6102/fb-ucode-new.lisp,
+old-ucmacros.lisp, io-microcode.lisp, graphics/framebuffer/f6102/constants.lisp,
+low-level.lisp</ref>. Before each check it writes all ones with no
+board selected, and the I/O controller&rsquo;s microcode does the same
+when it looks for its own boards <ref>ARC61 tape 2, cm-optional
+paris/hardware/io/f6102/cmioc-ucode-very-new.lisp</ref>.
+<span class="certainty inference">A read from an empty slot, which no
+board answers, very likely returns all ones, so a missing board can
+never pass the test.</span> That does not hold for a whole backplane
+that is missing: the I/O microcode&rsquo;s own comment warns that such
+a read returns garbage (research survey &sect;67).</p>
+
+<p>Pictures travel over the I/O lines described above. The board&rsquo;s
+memory is organized in blocks of 8 by 4 pixels. Each transfer takes one
+bit from each of the 256 chips of one half of the backplane, which the
+microcode calls a wedge, one processor of each chip at a time, so
+sixteen transfers cover the sixteen processors of every chip.
+<span class="certainty inference">A wedge is very likely one of the two
+banks described above.</span> When the machine writes to the board,
+every chip, in both halves, puts a bit on its pin, and only the choice
+between two transfer commands says which half the board should take.
+When it reads, the microcode first marks the processors of the chosen
+half, and only they keep what they read
+<ref>ARC61 tape 2, cm-optional
+paris/hardware/io/f6102/fb-ucode-new.lisp</ref>. The test programs map chip <em>k</em> of
+board <em>b</em> in the wedge to one pixel of an 8 by 4 block and to bit <em>b</em> of that
+pixel&rsquo;s colour, so one transfer fills one block with all eight bits
+of its 32 pixels. A picture laid out with one pixel per processor
+(<a data-chapter="news"></a>) is therefore first rearranged inside the
+machine, with ordinary sends and moves, so that each pixel&rsquo;s eight
+bits sit on eight different boards
+<ref>ARC61 tape 2, cm-optional paris/hardware/io/f6102/fb-ucode-new.lisp,
+graphics/framebuffer/f6102/superword-io.lisp, shuffle.lisp,
+diagnostics/framebuffer/f6102/verifiers.lisp</ref>.</p>
+
+<p>The board keeps a small memory of its own. The library stores there
+two of the line tables of the 1987 summary, a copy of the colour tables,
+and its own record of the display&rsquo;s settings, so that another
+program can take the display over. Swapping the two pictures of the
+8-bit mode, or panning, means writing the other table and pointing the
+board at it; the microcode waits for the board&rsquo;s vertical-sync
+signal so that the switch happens between frames. One more register
+command copies the colour tables from that memory into the lookup
+tables <ref>ARC61 tape 2, cm-optional graphics/framebuffer/f6102/slag.lisp,
+luts.lisp, low-level.lisp, paris/hardware/io/f6102/fb-ucode-new.lisp</ref>.</p>
+
+<p>For each rectangle of a picture, the library tells the board the
+block where the rectangle starts and how many blocks wide it is, and
+starts the transfer once. The blocks then arrive one after another,
+without the board being told anything more. Only the processors of the
+board&rsquo;s own backplane can reach it, so on a larger machine the
+library sends that backplane&rsquo;s data, then moves another
+backplane&rsquo;s data into the same processors inside the machine and
+sends again, once for every backplane. The test programs state where
+every block must land: row by row across the rectangle, in the order
+the machine sends them <ref>ARC61 tape 2, cm-optional
+graphics/framebuffer/f6102/superword-io.lisp,
+diagnostics/framebuffer/f6102/verifiers.lisp</ref>.</p>
+
+<p>Besides whole blocks over the I/O lines, a program can reach the
+board&rsquo;s memory through one of its registers, sixteen pixels of
+one colour bit at a time: half a block, 8 pixels wide and 2 high. The
+library sets the board&rsquo;s width and step registers for both kinds
+of transfer with formulas whose factors of 4 and 2 its own author
+marked &ldquo;not sure why this is here&rdquo;, and for a single pixel
+it sets them to 1 and 0, which by its comment keep the board from
+moving on <ref>ARC61 tape 2, cm-optional
+graphics/framebuffer/f6102/constants.lisp, instr-io.lisp</ref>.</p>
+
+<p class="inference">The formulas make sense if the board counts its
+memory in rows of 8 pixels, a quarter of a block. It moves on four rows
+for each block it receives and two for each half block, but at the end
+of each row of blocks it adds the step register instead, which brings
+it to the start of the rectangle&rsquo;s next row; with width 1 and step
+0 it never moves. Every value the library writes fits this rule, and
+the other readings tried do not (research survey &sect;67).</p>
+
+<p>When the machine reads from the board, the microcode first issues one
+extra read command, which its comment calls a &ldquo;bogus&rdquo; read
+to fill the pipe <ref>ARC61 tape 2, cm-optional
+paris/hardware/io/f6102/fb-ucode-new.lisp</ref>.
+<span class="certainty inference">The board very likely answers each
+read command with the block it fetched at the command before, so it
+always works one block ahead.</span> A patch that came with version
+6.1.04 of the system software rewrote the routine that waits for the
+vertical-sync signal with one number changed: how long it waits before
+it gives up, from about 68 thousandths of a second to about 340
+<ref>ARC61 tape 1, cm-required
+patch/paris/f6104/fb-ucode-patch.sbin4</ref> (research survey
+&sect;67).</p>
+
+<p class="unknown">Which instruction code picks which bank, what the
+sequencer&rsquo;s two ready wires A and B stand for, when the board was ready
+for the next block, whether the first of the two read requests really
+copies the register, what some of the line-table bits mean, which chip
+generated the video timing, and how the system software&rsquo;s C code
+sets up and allocates a framebuffer: the software shows how the board
+was used, not how it was built (<a data-chapter="open-questions"></a>,
+question 10).</p>
+
+<h2 id="plans-1987">What the 1987 plan said</h2>
+
+<p>The 1987 Technical Summary, dated April 1987, describes an I/O system with the same structure but different numbers
+<ref>TS87 pp. 32-33</ref>:</p>
+
+<ul>
+<li>A 64K machine has at most eight I/O channels, one for each 8K
+processors, rather than sixteen in pairs. Two controllers can be active
+at the same time on each sequencer <ref>TS87 p. 32</ref>.</li>
+<li>The I/O controller itself is the bus arbiter; in 1990 any device on
+the bus can be.</li>
+<li>A DataVault holds 5 gigabytes, expandable to 10, and moves 40
+megabytes a second; eight together hold 80 gigabytes and move 320
+megabytes a second. The 1990 figures are 30 or 60 gigabytes and more
+than 25 megabytes a second for each unit.</li>
+<li>The file server receives its commands over the CMIO bus itself; in
+1990 they come over Ethernet.</li>
+</ul>
+
+<p>The 1987 Summary also gives a sense of the speeds intended: a full
+512-megabyte memory image loaded from one DataVault in under 15 seconds,
+or from eight in under 2 <ref>TS87 p. 33</ref>.</p>
+
+<section class="in-short">
+<ul>
+<li>Each processor chip has one I/O line. A backplane&rsquo;s 8K
+processors form two banks of 256 chips, and a bank moves 256 bits at a
+time, 288 with parity.</li>
+<li>The I/O controller buffers the data, checks and makes parity, and
+converts between the 288-bit path and the 72-bit CMIO bus; up to 16
+devices share a bus, one of them acting as arbiter.</li>
+<li>The DataVault spreads every 32-bit word, with 7 check bits, over 39
+of its 42 drives, so a whole drive can fail without losing data; files
+can be striped over two, four or eight DataVaults.</li>
+<li>The CM File System sends commands over Ethernet to a file server in
+the device, while the data move over the CMIO bus, a given number of bits
+into or out of every virtual processor.</li>
+<li>Interface units joined the CMIO bus to HIPPI, VME and SCSI, and the
+framebuffer turned data from one backplane&rsquo;s processors into a
+picture of 2,048 by 1,024 pixels.</li>
+<li>The 1991 software reached the framebuffer only through sequencer
+microcode: register values travel on the instruction lines, and pictures
+travel over the I/O lines one block of 8 by 4 pixels, all eight bits of
+each, at a time.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>Most of this chapter comes from the 1990 Technical Summary&rsquo;s
+chapters on I/O, the DataVault, the bus interfaces and the graphics
+system, compared with the 1987 Technical Summary. The CM File System is
+described in a 1988 paper on the Connection Machine&rsquo;s operating
+system. The chip&rsquo;s I/O pin comes from the Beta chip specification
+and its use from the 1991 I/O microcode,
+the sequencer&rsquo;s I/O field from the documentation of its
+instruction format and the bank wires from the sequencer board&rsquo;s
+drawings, the
+framebuffer&rsquo;s programming from the 1991 graphics library,
+microcode and test programs on the second base tape, the
+framebuffer&rsquo;s connectors from a photograph of a CM-2a, its speed
+from the 1987 summary and its display times from a 1989 paper, and the
+bus protocol from a Thinking Machines patent. The reference manual covers
+the I/O system in <a data-manual="11.1"></a> to
+<a data-manual="11.3"></a>.</p>
+</section>

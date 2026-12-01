@@ -1,0 +1,30 @@
+cm2-array-test 1
+# RUG pipelines (design-array 6.16): two registers written in three
+# cycles, RUG-W-A to the sink loading C with r1's word, RUG-W-C writing
+# flip0 from C while A loads r2's word, RUG-W-A writing flip1 from A; and
+# two registers read into memory in three cycles, RUG-R-A loading A with
+# a register while RUG-R-C writes it out and loads C with the next, which
+# a final RUG-R-A writes out. Each cycle reads the latches as they stood
+# before it.
+machine processors 32 memory-bits 64 chip beta
+cite BETA pp. 9, 11-12; design-array 6.16
+init memory chip=0 row=1 data=0x0f0f
+init memory chip=0 row=2 data=0x00ff
+init memory chip=1 row=1 data=0x1234
+init memory chip=1 row=2 data=0x8000
+rug-w-a reg=sink addr=1
+rug-w-c reg=flip0 addr=2
+rug-w-a reg=flip1 addr=3
+expect chip chip=0 flip0=0x0f0f flip1=0x00ff
+expect chip chip=1 flip0=0x1234 flip1=0x8000
+# Read the error and cube-control registers into rows 10 and 11, with
+# the flippers at the identity.
+init chip chip=0 flip0=0 flip1=0 led-enable=1 wdr=0x1f wds=0x1f
+init chip chip=1 flip0=0 flip1=0 error-enable=1
+rug-r-a reg=error addr=9 we-cntl=hi-lo
+rug-r-c reg=cube-control addr=10 we-cntl=hi-lo
+rug-r-a reg=error addr=11 we-cntl=hi-lo
+expect memory chip=0 row=10 data=0x0008
+expect memory chip=0 row=11 data=0x03ff
+expect memory chip=1 row=10 data=0x0002
+expect memory chip=1 row=11 data=0x0000

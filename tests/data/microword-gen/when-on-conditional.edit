@@ -1,0 +1,7 @@
+# IO-CNTL-SF conditional on CUBE-CNTL-SF, itself conditional.
+# expect: condition on CUBE-CNTL-SF, which has a condition itself
+@@ old
+field IO-CNTL-SF 50 3 when=LIT-VERT:2,3
+@@ new
+field IO-CNTL-SF 50 3 when=CUBE-CNTL-SF:1
+@@ end

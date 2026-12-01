@@ -1,0 +1,29 @@
+# Build output
+/build/
+
+# A state-gen run's temporary directory, under its output root; one left
+# behind is a crashed run's, or a run with STATE_GEN_KEEP set.
+.state-gen.*
+
+# The historical material lives in its own repository outside cm2's tree;
+# .research is a local symlink to its checkout, through which the
+# .research/ paths in dated research records and in files inside
+# historical/ resolve.
+/.research
+
+# Local document index (chipdocs/LanceDB) built from the manuals in
+# historical/.
+/.chipdocs/
+
+# Local tool state
+/.claude/
+.DS_Store
+__pycache__/
+
+# Local, private configuration: the maintainer's setup notes and the
+# MCP servers they use.
+/CLAUDE.local.md
+/.mcp.json
+
+# The private historical repository is checked out beside cm2, never in it.
+/historical/

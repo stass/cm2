@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 744" width="780" height="744" font-family="Helvetica, Arial, sans-serif">
+  <title>One statement all the way down, from C* to the processors</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5568"/>
+    </marker>
+  </defs>
+
+  <!-- level names, left column -->
+  <g font-size="14" fill="#1f2933" font-weight="bold">
+    <text x="12" y="54">C* statement</text>
+    <text x="12" y="150">Paris calls</text>
+    <text x="12" y="258">Command words</text>
+    <text x="12" y="360">Dispatch</text>
+    <text x="12" y="474">Microcode</text>
+    <text x="12" y="598">Nanoinstructions</text>
+    <text x="12" y="698">Processors</text>
+  </g>
+  <g font-size="12" fill="#4a5260">
+    <text x="12" y="70">on the front end</text>
+    <text x="12" y="166">front-end library</text>
+    <text x="12" y="274">in the input FIFO</text>
+    <text x="12" y="376">in the sequencer</text>
+    <text x="12" y="490">routine R5,</text>
+    <text x="12" y="505">in the sequencer</text>
+    <text x="12" y="614">broadcast by</text>
+    <text x="12" y="629">the sequencer</text>
+    <text x="12" y="714">the array</text>
+  </g>
+
+  <!-- 1. C* statement -->
+  <rect x="190" y="30" width="510" height="56" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <text x="445" y="54" font-size="14" font-family="Menlo, Courier, monospace" fill="#1f2933" text-anchor="middle">where (x &gt; 0) y = y + x;</text>
+  <text x="445" y="75" font-size="12" font-family="Menlo, Courier, monospace" fill="#4a5260" text-anchor="middle">total = (+= y);</text>
+
+  <line x1="445" y1="86" x2="445" y2="116" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="455" y="106" font-size="12" fill="#4a5260">our guess at a compiler&#8217;s calls</text>
+
+  <!-- 2. Paris calls -->
+  <rect x="190" y="118" width="510" height="74" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <g font-size="12" font-family="Menlo, Courier, monospace" fill="#1f2933">
+    <text x="206" y="140">CM_store_context(saved);</text>
+    <text x="450" y="140">CM_s_gt_zero_1L(x, 32);</text>
+    <text x="206" y="160">CM_logand_context_with_test();</text>
+    <text x="206" y="180" font-weight="bold">CM_s_add_2_1L(y, x, 32);</text>
+    <text x="450" y="180">CM_load_context(saved);</text>
+  </g>
+
+  <line x1="445" y1="192" x2="445" y2="224" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="455" y="213" font-size="12" fill="#4a5260">field addresses, written to the FEBI</text>
+
+  <!-- 3. Command words of the addition -->
+  <rect x="190" y="226" width="510" height="76" rx="6" fill="#f1f4f8" stroke="#4a5568" stroke-width="1.5"/>
+  <g font-size="12" fill="#1f2933" text-anchor="middle">
+    <rect x="250" y="236" width="160" height="26" fill="#ffffff" stroke="#4a5568" stroke-width="1"/>
+    <text x="330" y="253">bits 31&#8211;20: C5</text>
+    <rect x="410" y="236" width="280" height="26" fill="#ffffff" stroke="#4a5568" stroke-width="1"/>
+    <text x="550" y="253">bits 19&#8211;0: 0x00400, the address of y</text>
+    <rect x="250" y="268" width="160" height="26" fill="#ffffff" stroke="#4a5568" stroke-width="1"/>
+    <text x="330" y="285">bits 31&#8211;20: 32, the length</text>
+    <rect x="410" y="268" width="280" height="26" fill="#ffffff" stroke="#4a5568" stroke-width="1"/>
+    <text x="550" y="285">bits 19&#8211;0: 0x00480, the address of x</text>
+  </g>
+  <g font-size="11" fill="#4a5260" text-anchor="end">
+    <text x="242" y="253">word 1</text>
+    <text x="242" y="285">word 2</text>
+  </g>
+
+  <line x1="445" y1="302" x2="445" y2="334" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="455" y="323" font-size="12" fill="#4a5260">the dispatch cycle; C5 is a made-up code</text>
+
+  <!-- 4. Dispatch -->
+  <rect x="190" y="336" width="510" height="56" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+  <g font-size="13" fill="#1f2933" text-anchor="middle">
+    <text x="445" y="359">dispatch register = C5; call C5; register 1 = 0x00400</text>
+    <text x="445" y="379">the table entry at C5 jumps to the routine at R5</text>
+  </g>
+
+  <line x1="445" y1="392" x2="445" y2="424" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="455" y="413" font-size="12" fill="#4a5260">the routine reads word 2 and runs</text>
+
+  <!-- 5. Microcode routine -->
+  <rect x="190" y="426" width="510" height="104" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+  <g font-size="13" fill="#1f2933">
+    <text x="206" y="446" font-weight="bold">repeat for each of the 4 VPs:</text>
+    <text x="222" y="464">load this VP&#8217;s context flag into flag 1; clear the carry, flag 0</text>
+    <text x="222" y="522">store this VP&#8217;s carry and overflow; add 32 to both addresses</text>
+  </g>
+  <rect x="222" y="472" width="440" height="32" rx="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="1"/>
+  <text x="442" y="493" font-size="13" fill="#1f2933" text-anchor="middle"><tspan font-weight="bold">repeat 32 times:</tspan> LOADB x, LOADA y, STORE y</text>
+
+  <line x1="445" y1="530" x2="445" y2="562" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="455" y="551" font-size="12" fill="#4a5260">one nanoinstruction per cycle</text>
+
+  <!-- 6. Nanoinstructions -->
+  <rect x="190" y="564" width="510" height="76" rx="6" fill="#dbe7f7" stroke="#2b6cb0" stroke-width="1.5"/>
+  <g font-size="12" fill="#1f2933" text-anchor="middle">
+    <rect x="205" y="572" width="155" height="40" fill="#ffffff" stroke="#2b6cb0" stroke-width="1"/>
+    <text x="282" y="588" font-weight="bold">LOADB 0x00480</text>
+    <text x="282" y="604">Sum 96, condition flag 1</text>
+    <rect x="368" y="572" width="155" height="40" fill="#ffffff" stroke="#2b6cb0" stroke-width="1"/>
+    <text x="445" y="588" font-weight="bold">LOADA 0x00400</text>
+    <text x="445" y="604">Carry E8, F is flag 0</text>
+    <rect x="531" y="572" width="155" height="40" fill="#ffffff" stroke="#2b6cb0" stroke-width="1"/>
+    <text x="608" y="588" font-weight="bold">STORE 0x00400</text>
+    <text x="608" y="604">carry into flag 0</text>
+  </g>
+  <text x="445" y="631" font-size="12" fill="#4a5260" text-anchor="middle">bit 0 of VP 0; 4 + 4 + 7 = 15 ticks per bit</text>
+
+  <line x1="445" y1="640" x2="445" y2="672" stroke="#4a5568" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="455" y="661" font-size="12" fill="#4a5260">to every processor at once</text>
+
+  <!-- 7. Processors -->
+  <rect x="190" y="674" width="510" height="56" rx="6" fill="#fff4e5" stroke="#c05621" stroke-width="1.5"/>
+  <g font-size="13" fill="#1f2933" text-anchor="middle">
+    <text x="445" y="697">16,384 processors, each playing 4 VPs</text>
+    <text x="445" y="717">add x into y wherever x is positive</text>
+  </g>
+
+  <!-- the answer coming back -->
+  <path d="M 700 702 L 742 702 L 742 76 L 706 76" fill="none" stroke="#4a5568" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="760" y="390" font-size="12" fill="#4a5260" text-anchor="middle" transform="rotate(-90 760 390)">the sum returns through the output FIFO</text>
+</svg>

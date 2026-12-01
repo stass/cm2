@@ -1,0 +1,8 @@
+# A view read with "@" and no gate field.
+# expect: bad view read ybus@
+# research: bad view read ybus@
+@@ old
+view=ybus@FPARG-INSTR
+@@ new
+view=ybus@
+@@ end

@@ -1,0 +1,632 @@
+<p class="lede">Chapter 5 ended with a mismatch. A floating-point unit wants
+whole 32-bit numbers, one after another, but the CM-2 keeps each number
+down a column of memory, one bit per row. This chapter describes the chip
+that sits between the two in every node: how it turns 32 numbers sideways
+at once, how it keeps the memory and the floating-point unit busy at the
+same time, how it respects the context flag, and how it lets each node
+read memory at an address of its own.</p>
+
+<h2 id="two-layouts">Two ways to store a number</h2>
+
+<p>Chapter 2 pictured a node&rsquo;s memory as a table with 32 columns, one
+for each processor, and one row for each bit address. When the processors
+read or write memory, all 32 of them use the same row, each taking its own
+bit <ref>CMIS p. 8</ref>. A whole row of a node&rsquo;s memory, 32 bits at
+one bit address, one bit for each processor, is a
+<dfn data-term="slice" data-gloss="The 32 bits at one bit address in a node's memory, one for each of its 32 processors. The memory is read or written a slice at a time.">slice</dfn>.
+The node&rsquo;s memory is read and written a slice at a time, whether by
+the processors or by the chip this chapter describes <ref>CMIS p. 7</ref>.
+Each of the node&rsquo;s two processor chips holds 16 bits of a slice: bits
+15 to 0 are the memory bits of the node&rsquo;s even chip, and bits 31 to
+16 those of its odd chip, as a 1991 routine that writes a value as a slice
+and reads it back chip by chip shows
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-read-write.lisp</ref>
+(<a data-chapter="memory"></a>).</p>
+
+<p>The layout of Chapter 2 puts each number in one processor&rsquo;s
+column, one bit per row. A 32-bit field then fills 32 slices, and each
+slice holds the same bit of 32 different numbers. The low-level
+programmers&rsquo; manual of 1989 calls data stored this way
+<dfn data-term="fieldwise" data-gloss="Stored with each number in one processor's column, one bit per bit address, as Paris fields are. Each slice then holds one bit of 32 different numbers.">fieldwise</dfn>
+<ref>CMIS p. 20</ref>; a paper by the authors of a later compiler calls it
+the processorwise format <ref>TGF p. 3</ref>. It is the natural layout for
+one-bit processors: each processor works on its own number, one bit per
+cycle, and 32 processors work on 32 numbers side by side
+<ref>TGF p. 3</ref>.</p>
+
+<p>The other way is to turn the number on its side and put all 32 of its
+bits in one slice, one bit in each processor&rsquo;s column. A whole number
+then comes out of memory in a single read. Data stored this way is
+<dfn data-term="slicewise" data-gloss="Stored with all 32 bits of a number in one slice, one bit in each processor's column, so that the whole number is read in one memory access.">slicewise</dfn>
+<ref>CMIS p. 8; TGF p. 3</ref>.</p>
+
+<table>
+<caption>The two layouts of 32-bit numbers in one node</caption>
+<thead>
+<tr><th></th><th>Fieldwise</th><th>Slicewise</th></tr>
+</thead>
+<tbody>
+<tr><td>One number occupies</td><td>32 rows of one processor&rsquo;s column</td><td>one slice, across all 32 columns</td></tr>
+<tr><td>One slice holds</td><td>the same bit of 32 numbers</td><td>all 32 bits of one number</td></tr>
+<tr><td>Reading 32 numbers takes</td><td>32 slices</td><td>32 slices</td></tr>
+<tr><td>Suits</td><td>the one-bit processors</td><td>a unit that takes a whole number at once</td></tr>
+</tbody>
+</table>
+
+<p>A floating-point unit is a conventional chip bought from a chip maker.
+It expects each 32-bit number all at once, one number per clock cycle
+<ref>TGF p. 3</ref>. Slicewise data suits it exactly: each slice read from
+memory is one whole number. Fieldwise data does not: each slice holds one
+bit of 32 numbers, and no single number is complete until all 32 slices
+have been read. Paris keeps its numbers fieldwise, so that the one-bit
+processors can work on them <ref>TGF p. 3; CMIS p. 8</ref>. Something must
+turn them on their side.</p>
+
+<h2 id="transposer">Turning 32 numbers sideways</h2>
+
+<p>Write the 32 slices of a fieldwise field as the 32 rows of a square of
+bits, 32 by 32. Column <var>p</var> of the square is then processor
+<var>p</var>&rsquo;s whole number, from bit 0 at the top to bit 31 at the
+bottom. Turning rows into columns is what mathematicians call transposing
+a matrix, and the CM-2&rsquo;s designers named the conversion after it
+<ref>HA88 p. 10</ref>.</p>
+
+<p>The device that does it is a
+<dfn data-term="transposer" data-gloss="A 32-by-32 array of one-bit cells that is written by rows and read by columns, turning 32 slices of fieldwise data into 32 whole words, or back.">transposer</dfn>:
+a 32-by-32 array of one-bit cells that is written by rows and read by
+columns <ref>HA88 p. 10; CMIS p. 8</ref>. Feed it the 32 slices of a field,
+one row at a time, and read it out a column at a time: each column comes
+out as one processor&rsquo;s number, a whole 32-bit word
+(<a data-fig="transpose"></a>). <span class="synthetic">Synthetic example</span>
+The figure scales the transposer down to 8 processors with 8-bit numbers;
+the bits in it are made up.</p>
+
+<figure data-fig="transpose" data-svg="transpose.svg"
+ data-alt="Three panels, scaled down to eight processors with eight-bit numbers. Left, the memory of a node: eight columns, one per processor, and eight rows, bit addresses a+0 to a+7. Processor 2's column is shaded, and row a+5 is outlined as one slice. Middle, the transposer, an eight-by-eight grid holding the same bits: an arrow carries row a+5 of the memory into row 5. Its column 2 is shaded. Right, eight words, one per row, each eight bits long: an arrow carries column 2 of the transposer to word 2, which holds processor 2's number, 0, 0, 1, 1, 1, 0, 1, 0 from bit 0 to bit 7.">
+<figcaption>A transposer, scaled down to 8 by 8. Slices go in as rows; each
+column comes out as one processor&rsquo;s whole number.</figcaption>
+</figure>
+
+<p>The 1988 report on the CM-2&rsquo;s design drew a transposer as two
+views of the same array: one with a register choosing which row is
+written, the other with a register choosing which column is read
+(<a data-fig="ha88-transposer"></a>).</p>
+
+<figure data-fig="ha88-transposer" data-crop="HA88" data-page="11"
+ data-box="0.19 0.12 0.93 0.455"
+ data-alt="Two squares drawn as schematic grids, side by side. On the left, 32 bits of data enter from the top and a dark band marks the row being written, chosen by an address register. On the right, a dark band marks the column being read, chosen by a second address register, and 32 bits of data leave to the right.">
+<figcaption>A transposer as the 1988 report drew it: written by rows (left),
+read by columns (right) <ref>HA88 p. 11</ref>.</figcaption>
+</figure>
+
+<p>The report points out three properties <ref>HA88 p. 10</ref>:</p>
+
+<ul>
+<li><strong>It works both ways.</strong> Transposing twice gives back what
+you started with. Write 32 words in as rows and read the columns, and you
+have 32 slices of fieldwise data again. The same device carries results
+back to memory.</li>
+<li><strong>It must be full before it can be emptied.</strong> Every column
+takes one bit from every row, so no word can be read until all 32 slices
+have been written. A transposer therefore holds data for 32 cycles, and
+data cannot stream through it a word at a time.</li>
+<li><strong>Longer numbers are no problem.</strong> A 64-bit number fills
+64 slices; a transposer turns it into words 32 bits at a time.</li>
+</ul>
+
+<p>Which row or column comes next is kept in a transposer pointer. It
+usually counts up by one after each access, but it can also be loaded with
+any value, to reach the entries out of order <ref>CMIS p. 8</ref>.</p>
+
+<h2 id="sprint-chip">The SPRINT chip</h2>
+
+<p>Each node has one chip that holds its transposers. The documents give it
+four names: the floating-point interface chip <ref>TS87 p. 24; TS90
+p. 92</ref>, the memory interface unit <ref>TS90 p. 93</ref>, the
+transposer chip <ref>HA88 p. 11</ref>, and
+<dfn data-term="sprint-chip" data-gloss="The floating-point interface chip of each node: it sits between the node's memory and its floating-point unit, holds the transposers, and can also address memory node by node.">SPRINT</dfn>,
+the name used by the low-level programmers&rsquo; manual and by the
+system software <ref>CMIS p. 7; ARC611 etc.sun4/coldboot-paris</ref>. That manual calls a node a SPRINT section after it
+<ref>CMIS p. 7</ref>. A full machine has 2,048 of them, one for every 32
+processors <ref>TS87 p. 24</ref>.</p>
+
+<p class="unknown">None of the sources consulted spells out the name
+SPRINT. Whether it is an abbreviation, and of what, is not known.</p>
+
+<p>The low-level programmers&rsquo; manual refers to a SPRINT chip
+specification <ref>CMIS p. 23</ref>, and the definitions of the
+sequencer&rsquo;s instruction fields to a SPRINT user&rsquo;s manual
+<ref>rev-4-uwdefs, FP DYNAMIC</ref>. The specification itself has not
+been found. A file of definitions in the microcode sources of 1991,
+named after it, lists the chip&rsquo;s pins and registers
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>,
+and a user&rsquo;s manual for the SPRINT chip and the Weitek chips,
+written at Thinking Machines and dated July 1987, survives
+<ref>VAS87 p. 1</ref>.</p>
+
+<p class="inference">The 1987 user&rsquo;s manual is probably the one the
+field definitions cite, or a draft of it: its title names the same chip,
+and its outline covers SPRINT&rsquo;s connections, its transposers, its
+way of addressing memory node by node, and its instructions
+<ref>VAS87 p. 1</ref>.</p>
+
+<p>SPRINT sits between two 32-bit paths <ref>HA88 p. 11; CMIS p. 8</ref>.
+The
+<dfn data-term="memory-bus" data-gloss="The 32-bit path between a node's memory and its SPRINT chip, one bit for each processor; it carries one slice per cycle. Also called the Mbus.">memory bus</dfn>
+(Mbus) carries one slice per cycle between SPRINT and the node&rsquo;s
+memory, one wire for each processor&rsquo;s column. The
+<dfn data-term="float-bus" data-gloss="The 32-bit path between a node's SPRINT chip and the data port of its floating-point unit; it carries one word per cycle. Also called the Fbus.">float bus</dfn>
+(Fbus) carries one 32-bit word per cycle between SPRINT and the
+floating-point unit, the FPU, through the one port by which the FPU takes
+in and gives out data. A 64-bit number crosses the float bus
+as two 32-bit halves, in two cycles <ref>CMIS p. 9</ref>. One FPU for every
+32 processors is no accident: the FPU&rsquo;s 32-bit path matches the
+32-bit width of the memory, so the two can run at the same rate
+<ref>TGF p. 3</ref>.</p>
+
+<p>Inside SPRINT are these parts <ref>CMIS pp. 7-9, 11</ref>:</p>
+
+<ul>
+<li><strong>Three transposers, A, B and C</strong>, each reachable from
+either bus <ref>HA88 p. 11</ref>. Later chips have a fourth, D
+<ref>CMIS p. 8</ref>; the last section of this chapter returns to the two
+kinds of chip.</li>
+<li><strong>A
+<dfn data-term="bypass-register" data-gloss="A 32-bit latch in the SPRINT chip that passes a word between the memory bus and the float bus without transposing it, and through which values are loaded into SPRINT's other registers.">bypass register</dfn></strong>:
+a single 32-bit latch that passes a word between the two buses without
+transposing it. Through it, slicewise data goes straight from memory to the
+FPU and back <ref>CMIS p. 8</ref>. It also carries values into
+SPRINT&rsquo;s other registers: a value is placed in the bypass register
+and then copied to its destination <ref>CMIS pp. 23, 38</ref>.</li>
+<li><strong>A
+<dfn data-term="conditionalization-register" data-gloss="A 32-bit register in the SPRINT chip, usually loaded with the slice of context flags, whose bit N decides whether the transfer at transposer entry N goes ahead.">conditionalization register</dfn></strong>:
+32 bits that decide, entry by entry, whether a transfer through a
+transposer goes ahead. It is how floating-point arithmetic respects the
+context flag, as a later section shows <ref>CMIS pp. 8-9</ref>.</li>
+<li><strong>A
+<dfn data-term="status-transposer" data-gloss="A 32-by-13 transposer in the SPRINT chip that collects the floating-point unit's status bits for each of 32 operations, so they can be stored as 13 slices: a flag for every processor.">status transposer</dfn></strong>:
+a smaller transposer, 32 by 13, that collects the FPU&rsquo;s status bits
+after each operation <ref>CMIS pp. 8-9</ref>.</li>
+<li><strong>Pointers and address registers</strong>: one pointer for each
+transposer and one for the status transposer, and three registers that
+SPRINT uses when it addresses memory itself, described near the end of the
+chapter <ref>CMIS p. 11</ref>.</li>
+<li><strong>A configuration register</strong>, with switches for reporting
+memory errors and floating-point exceptions (events such as overflow that
+the floating-point standard wants reported, as <a data-chapter="floating-point"></a>
+explained), the memory size, test modes,
+the chip&rsquo;s serial number, and three switches that turn conditional
+transfers on and off <ref>CMIS p. 23</ref>.</li>
+</ul>
+
+<p>The microcode reaches SPRINT&rsquo;s registers by number, all through
+one register operation. The definitions of 1991 number ten of them: the
+configuration register is register 4, and the others include, by their
+names, the three registers for addressing memory and a pointer register
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>.</p>
+
+<p>The low-level programmers&rsquo; manual drew the whole node, with SPRINT
+in the middle (<a data-fig="cmis-section"></a>).</p>
+
+<figure data-fig="cmis-section" data-crop="CMIS" data-page="11"
+ data-box="0.08 0.04 0.97 0.94"
+ data-alt="Block diagram of one node. On the left, the processors sit on top of a tall memory 32 bits wide, with one 32-by-32 field and one slice marked. In the middle, a box labelled SPRINT holds a status transposer of 32 by 13, three stacked transposers of 32 by 32 labelled A, B and C, a conditionalization register, a bypass register, and a block of pointers and registers for addressing memory. A 32-bit bus marked MBUS joins the memory to SPRINT, and a 32-bit bus marked FBUS joins SPRINT to the FPU on the right. Above the FPU, two inputs carry its instructions.">
+<figcaption>One node, with SPRINT between the memory and the FPU, as the
+low-level programmers&rsquo; manual drew it <ref>CMIS p. 11</ref>.</figcaption>
+</figure>
+
+<p>SPRINT is useful even without an FPU. A machine may have no
+floating-point units at all, and the transfers that use only SPRINT, such
+as moving slices between memory and a transposer, then work just the same
+<ref>CMIS p. 9</ref>.</p>
+
+<h2 id="own-node">A chip for one node</h2>
+
+<p>The definitions of 1991 list SPRINT&rsquo;s pins, and so what the
+chip is wired to <ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>:</p>
+
+<ul>
+<li>the memory bus, in two halves of 16 bits, each with six pins for
+the <a data-term="check-bit">check bits</a> of
+<a data-chapter="memory"></a>;</li>
+<li>ten address outputs, which the section on addressing returns
+to;</li>
+<li>the float bus;</li>
+<li>five inputs for the FPU&rsquo;s status: its exception signal and four
+status signals;</li>
+<li>pins for the instructions the sequencer sends it, two clock inputs,
+an output that reports errors, and one named global, of a kind that lets
+many chips drive the same wire.</li>
+</ul>
+
+<p>There are no pins for the wires that join one node to another, which
+Part IV describes. SPRINT moves words only between its own node&rsquo;s
+memory, its own FPU and its own registers and transposers. A number that
+has to reach another node travels over the processor chips&rsquo; wires
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>.</p>
+
+<p>The microcode has routines that send the words of a transposer
+over the processor chips&rsquo; wires to neighbouring nodes. In them,
+SPRINT puts the words of one transposer on the memory bus, the processor
+chips send them across and store what arrives, and SPRINT takes that
+from the memory bus into another transposer
+<ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-news.lisp</ref>.
+The microcode of the 1992 system software agrees. In the version of it
+built for the single-precision floating-point chip, every step whose
+operation is fixed in the microcode and in which the processor
+chips&rsquo; LOADA or LOADB takes in a word that SPRINT puts on the
+memory bus in the same cycle belongs to one of seven such routines
+<ref>ARC611 microcode-cm2/paris-ucode.cs; ARC611 microcode-cm2/paris-ucode.mis</ref>.
+<a data-chapter="hypercube"></a> describes these transfers from the side
+of the wires.</p>
+
+<h2 id="five-stages">An operation in five stages</h2>
+
+<p>Follow one floating-point addition or multiplication of <var>A</var> and
+<var>B</var> through a node. Both operands and the result are fieldwise
+fields, one number for each of the 32 processors. The 1990 Technical
+Summary divides the work into five stages, each lasting 32 cycles, one
+cycle for each of the 32 processors <ref>TS90 pp. 93-94</ref>:</p>
+
+<ol>
+<li>The first operands, <var>A</var>, go from memory into a transposer, one
+slice per cycle.</li>
+<li>They go from the transposer to the FPU, one word per cycle, and the FPU
+keeps all 32 in its registers. Meanwhile the second operands, <var>B</var>,
+go from memory into another transposer.</li>
+<li>The second operands go to the FPU, one word per cycle. As each arrives,
+the FPU combines it with the matching first operand. At the end of the
+stage the FPU holds 32 results.</li>
+<li>The results go from the FPU into a transposer, one word per cycle.</li>
+<li>The results go from the transposer to memory, one slice per cycle.</li>
+</ol>
+
+<p>The 1988 report counts the cost <ref>HA88 pp. 12-14</ref>. With a single
+transposer, stage 2 cannot overlap the loading of <var>B</var>, so the
+multiplication takes six steps of 32 cycles. At the report&rsquo;s clock of
+6.5&nbsp;MHz that is 30 microseconds, during which all 65,536 processors
+of a full machine get one product each: about 2,100 million floating-point
+operations per second. With a second transposer, <var>B</var> can load
+while <var>A</var> moves to the FPU, which gives the five stages above, 24
+microseconds and about 2,600 million operations per second. (Chapter 2
+gives the CM-2&rsquo;s clock as 7&nbsp;MHz <ref>RN611 p. 12</ref>; the
+report&rsquo;s figures assume 6.5 <ref>HA88 p. 12</ref>.)</p>
+
+<p>Even with five stages the paths are idle much of the time. The memory
+bus has nothing to do in stages 3 and 4, and the float bus nothing in
+stages 1 and 5 <ref>TS90 pp. 93-94; HA88 p. 17</ref>. Virtual processors fill the gaps.
+Each real processor plays several virtual processors, and the same
+operation has to be done for each of them in turn. So while the FPU works
+on one virtual processor&rsquo;s numbers, the memory bus can already load
+the next one&rsquo;s operands, and store the previous one&rsquo;s results
+<ref>HA88 p. 17; TS90 p. 94</ref>.</p>
+
+<p>Overlapping the steps of successive pieces of work, so that each part
+of the hardware is busy with a different piece at the same moment, is a
+<dfn data-term="pipeline" data-gloss="An arrangement in which successive pieces of work overlap, each part of the hardware busy with a different piece at the same moment, like stations on an assembly line.">pipeline</dfn>,
+like an assembly line where each station works on a different car. With a
+VP ratio of <var>n</var>, the pipelined operation takes 3<var>n</var>&nbsp;+&nbsp;2
+stages instead of 5<var>n</var> (<a data-fig="five-stages"></a>). Once it
+is running, every three stages move one operand in, the other operand in,
+and one result out: one floating-point operation for every three memory
+accesses, the same rate the Technical Summary gives for integer arithmetic
+on the one-bit processors <ref>TS90 p. 94</ref>.</p>
+
+<figure data-fig="five-stages" data-svg="five-stages.svg"
+ data-alt="Two timelines with three lanes each: memory bus, float bus and FPU. The top timeline runs three virtual processors one after another over 15 stages. For each, the memory bus carries A in stage 1, B in stage 2 and the result C in stage 5; the float bus carries A in stage 2, B in stage 3 and C in stage 4; the FPU operates in stage 3. Many slots are idle. The bottom timeline does the same work overlapped in 11 stages: from stage 2 to stage 8 both buses are busy in every stage, and the FPU operates in stages 3, 6 and 9.">
+<figcaption>Three virtual processors done one after another take 15 stages;
+overlapped, they take 3 &times; 3 + 2 = 11. The overlapped pattern follows
+the 1988 report <ref>HA88 p. 17</ref>.</figcaption>
+</figure>
+
+<p>The overlap needs a third transposer, because one virtual
+processor&rsquo;s operands are being loaded while the previous one&rsquo;s
+results are still on their way out. With it, the 1988 report gives 4,300
+million single-precision operations per second for high VP ratios, against
+2,600 without the overlap <ref>HA88 p. 17</ref>, and 2,150 million in
+double precision <ref>HA88 p. 18</ref>. Double precision takes twice as
+long in simple cases because the numbers are twice as long and the memory
+is the bottleneck <ref>TS90 p. 94</ref>.</p>
+
+<h2 id="context-transfers">Keeping the context flag</h2>
+
+<p>A processor whose context flag is 0 must leave its memory unchanged
+(Chapter 2). A one-bit processor manages this itself: it does the
+arithmetic anyway, but where its context flag is off it stores the old
+value instead of the new one <ref>HA88 p. 15</ref>. The FPU knows nothing
+of context flags. It computes 32 results, one for every processor, so the
+old values of deselected processors have to come from somewhere else. The
+SPRINT chip must keep the original data and write it back in place of the
+result wherever a processor is not selected <ref>HA88 p. 15</ref>.</p>
+
+<p>The conditionalization register does the choosing. Before a conditional
+operation it is loaded with a slice from memory, normally the slice that
+holds the processors&rsquo; context flags <ref>CMIS p. 27</ref>.
+On each transfer between a transposer and the float bus, SPRINT looks at
+the register bit whose number equals the transposer pointer
+<ref>CMIS p. 9</ref>. Since
+entry <var>N</var> of a transposer is processor <var>N</var>&rsquo;s
+number, bit <var>N</var> is processor <var>N</var>&rsquo;s context flag.
+When the bit is 0, two things change <ref>CMIS p. 9</ref>:</p>
+
+<ul>
+<li><strong>Going to the FPU</strong>, the word comes from the bypass
+register instead of the transposer. The instructions that switch on
+conditional transfers fill the bypass register with zeros
+<ref>CMIS p. 27</ref>, so a deselected processor sends the FPU a zero.</li>
+<li><strong>Coming back from the FPU</strong>, the word written into the
+transposer comes not from the FPU but from a second transposer paired
+with it. A and C are paired, and so are B and D.</li>
+</ul>
+
+<p>The paired transposer is the
+<dfn data-term="companion-transposer" data-gloss="The transposer paired with another in the SPRINT chip (A with C, B with D). When a deselected processor's result is written into one, the word comes from its companion instead of the floating-point unit.">companion transposer</dfn>.
+Its pointer moves on together with that of the transposer being written,
+so the two always look at the same entry <ref>CMIS p. 9</ref>. The trick
+is to keep the original operands in one transposer and write the results
+into its companion. Selected processors receive the FPU&rsquo;s result;
+deselected ones receive their original value, copied across from the
+companion. Storing the companion back over the original field then changes
+only the selected processors (<a data-fig="companion-transposer"></a>;
+<span class="synthetic">Synthetic example</span> its eight condition bits
+are made up). It works because most CM-2 operations put their result in place of one of
+their operands <ref>HA88 p. 14</ref>.</p>
+
+<figure data-fig="companion-transposer" data-svg="companion-transposer.svg"
+ data-alt="A table of eight rows, numbered 0 to 7 by transposer pointer. Columns, left to right: the bit of the conditionalization register; transposer A, holding original values a0 to a7; transposer C, what is written; and the float bus, carrying results r0 to r7 from the FPU. The bits are 1, 1, 0, 1, 1, 1, 0, 1. Where the bit is 1, an arrow carries the result from the float bus into transposer C. Where it is 0, in rows 2 and 6, an arrow carries the original value from transposer A instead, so C ends up holding r0, r1, a2, r3, r4, r5, a6, r7.">
+<figcaption>A conditional write, scaled down to eight entries. Where the
+condition bit is 0, transposer C receives the original value from its
+companion, A, instead of the FPU&rsquo;s result.</figcaption>
+</figure>
+
+<p>A design note of July 1987 shows the trick at work. It plans the
+microcode for single-precision addition, subtraction and multiplication
+of the form <var>A</var> op <var>B</var> &rarr; <var>A</var>, one row per
+32 cycles, with what the memory bus and the float bus do on each row
+(<a data-fig="fpalg-schedule"></a>). Results go into transposer C, which
+takes the original value from its companion, A, wherever a processor is
+deselected; then C is stored over <var>A</var>; the next virtual processor uses B and D the same
+way. Once running, the plan takes 100 cycles for each virtual processor,
+plus 65 cycles of overhead <ref>FPALG p. 5</ref>.</p>
+
+<figure data-fig="fpalg-schedule" data-crop="FPALG" data-page="5"
+ data-box="0.07 0.05 0.925 0.394"
+ data-alt="A page of typewritten text, dated 27 July 1987. It lists the instructions (add, subtract, multiply), single precision, two operands, conditional or always. Below is a schedule with three columns: cycles (32 on every line), the memory bus, and the float bus. Lines such as B0 to Td, A0 to Ta, then Ta op Reg to Reg, then Reg to Tc or Ta to Tc, then Tc to A0, use four transposers named Ta, Tb, Tc and Td, and an arrow marks the lines that repeat. Below it the microcode space, and the performance: 165 cycles without virtual processors, or 100 cycles per virtual processor plus 65 cycles of overhead.">
+<figcaption>A planned schedule for single-precision addition, subtraction
+and multiplication, from a design note of July 1987. On the fourth line,
+results go to transposer C, or the originals come from transposer A
+<ref>FPALG p. 5</ref>.</figcaption>
+</figure>
+
+<p>Without enough transposers this still works, but more slowly: the
+original data has to be read from memory a second time
+<ref>HA88 p. 15</ref>.</p>
+
+<h2 id="status">Collecting the FPU&rsquo;s status</h2>
+
+<p>An FPU reports on each operation through five status signals: one that
+signals an exception, one of the events the standard wants reported, and
+four whose meaning depends on the kind of FPU.
+The single-precision FPU uses only two of the four, one for the result of
+a comparison and one that says the result was zero <ref>CMIS p. 37</ref>.
+The status transposer gathers them. A set number of cycles after each
+operation is started, SPRINT writes the five signals into the status
+transposer as they come, together with an 8-bit partly decoded form, 13
+bits in all <ref>CMIS pp. 8-9, 23</ref>. The instruction that does this
+names the delay; three cycles is one choice <ref>CMIS p. 23</ref>.</p>
+
+<p>After 32 operations, one for each processor, the status transposer holds
+13 bits for each of the 32. Read out sideways, it gives 13 slices, and each
+slice is one status bit for every processor in the node: exactly the shape
+of a flag in memory. The microcode can store a slice, or combine it with an
+OR into a slice already in memory, so that a flag once set stays set
+<ref>CMIS p. 37</ref>. The 1987 design note plans to report floating-point
+overflow this way: the overflow bit gathered in the status transposer is
+combined into each virtual processor&rsquo;s overflow flag at the end of
+its turn, at a cost of 4 cycles <ref>FPALG p. 75</ref>. A patent on the
+interface chip describes the same array, 13 by 32, with a decoder in front
+of it for the coded status <ref>P547 col. 7</ref>.</p>
+
+<p class="inference">SPRINT probably forms the eight decoded bits itself,
+from the five signals. The patent puts its decoder there because the
+status arrives coded <ref>P547 col. 7</ref>, and SPRINT&rsquo;s pins
+bring it no status but the five
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>.</p>
+
+<p class="unknown">How SPRINT decodes them is not known. No microcode
+routine that tests the collected bits reads the eight decoded ones;
+the routines that save SPRINT&rsquo;s state when the machine switches
+from one user to another, and a diagnostic, only copy them to memory and
+back
+(<a data-manual="6.2"></a>, <a data-manual="6.3"></a>).</p>
+
+<h2 id="indirect">Every node its own address</h2>
+
+<p>Chapter 2 said that the sequencer sends the same bit address to every
+node, so every processor looks at the same row. SPRINT is the exception.
+Each node&rsquo;s SPRINT can supply the node&rsquo;s memory address
+itself, computed from data the node holds, so that different nodes read
+or write different rows in the same cycle
+<ref>CMIS p. 7; TS90 p. 92</ref>. This is
+<dfn data-term="indirect-addressing" data-gloss="The SPRINT chip's way of reading or writing memory at addresses that differ from node to node: offsets taken from a transposer are checked against a bound and added to a base address.">indirect addressing</dfn>.</p>
+
+<p>Over a run of transfers SPRINT works like this. For each transfer it
+takes an offset from a transposer and compares it with a bounds register;
+an offset past the bound counts as an error. It adds the offset to a base
+register, and the sum is the bit address of the slice to be read or
+written. The slice itself travels to or from another transposer or the
+bypass register. A deselected processor&rsquo;s store is sent to a
+scratch address, where it does no harm <ref>CMIS p. 38</ref>. The offsets can also be read
+from slices in memory <ref>CMIS p. 39</ref>. In the implementation the
+manual describes, offsets taken from a transposer must come from
+transposer C <ref>CMIS p. 38</ref>.</p>
+
+<p>As <a data-chapter="memory"></a> described, SPRINT splits such an
+address itself into the row and the column the memory chips want. It
+uses its own setting for the size of the memory, kept in its
+configuration register, and a test of 1991 sets each size in turn and
+checks the split <ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4; ARC61 tape 2, cm-optional diagnostics/sprint/f6100/indirect-address-tests.sbin4</ref>.</p>
+
+<p class="inference">SPRINT then drives the memory chips&rsquo; address
+pins with that row and column, in place of the address the sequencer
+sends. The reasoning: its ten address outputs are what a row or a column
+of the largest memory needs, and the microcode of 1991 follows each run
+of SPRINT&rsquo;s indirect transfers with a full memory cycle, which its
+comment says brings the sequencer&rsquo;s own row and column back into
+step <ref>ARC61 tape 2, cm-optional cmis/uc/f6101/mi-ia.lisp</ref>.
+No drawing of the processor boards, which would show the wiring, has
+been found (<a data-manual="5.3"></a>).</p>
+
+<p>Paris uses this for arrays in which every processor picks its own
+element. With <code>CM:aref32</code> a processor reads, and with
+<code>CM:aset32</code> it writes, element <var>i</var> of an array, and
+<var>i</var> may be different in every processor. Paris too calls this
+indirect addressing <ref>PARIS60 p. 128</ref>. The arrays are kept in a
+special slicewise layout, each element spread one bit per processor over
+the memories of a group of 32, and indexing them is much faster than
+indexing an ordinary array <ref>PARIS60 pp. 58, 128</ref>. In a shared
+form, all the virtual processors of such a group index one common array,
+which is handy for tables <ref>PARIS60 p. 58</ref>.</p>
+
+<p>The microcode of 1991 for these operations sets SPRINT up for indirect
+addressing and loads SPRINT&rsquo;s bounds register, so that no index can
+reach past the end of the memory the user owns, a limit added when the
+machine came to be shared by several users at once
+<ref>ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/aref-aset-uc.lisp</ref>.
+A diagnostic test described in the 1992 release notes checks the
+indirect-addressing hardware with the shared-array store operation
+<ref>RN611 p. 31</ref>.</p>
+
+<p>The three registers for addressing memory are SPRINT&rsquo;s
+registers 0, 1 and 2, which the definitions of 1991 name VP base, VP
+size and VP scratch address
+<ref>ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>.
+The array microcode uses the first two as the base and the bound: its
+change log calls VP size SPRINT&rsquo;s bounds register, and each
+routine loads VP base with the position of the array and VP size with
+the user&rsquo;s memory limit less that position, then sets VP base back
+to 0 and VP size to the limit less one when it is done
+<ref>ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/aref-aset-uc.lisp</ref>.
+The program that starts the machine also sets VP size to the size of
+the memory less one, as the last section of this chapter shows.</p>
+
+<p class="inference">VP scratch address is the register that holds the
+address where a deselected processor&rsquo;s store goes. Only the names say so: the array
+microcode never loads it <ref>ARC61 tape 2, cm-optional paris/hardware/sprint/f6100/aref-aset-uc.lisp; CMIS p. 38</ref>.</p>
+
+<p class="unknown">How Paris indexes ordinary arrays, which are not kept
+in this layout, is not known (<a data-manual="6.4"></a>).</p>
+
+<h2 id="revisions">Three transposers or four</h2>
+
+<p>The sources do not agree on the number of transposers. The design note
+of July 1987 already plans for four, A to D <ref>FPALG p. 5</ref>. The
+1988 report, from April of that year <ref>OS88 p. 3</ref>, describes three
+<ref>HA88 p. 11</ref>. The low-level programmers&rsquo; manual names A, B
+and C and calls D a feature of later chips <ref>CMIS pp. 7-8</ref>; its
+picture of a node shows only three <ref>CMIS p. 11</ref>. A patent on the
+interface chip describes four 32 by 32 arrays besides the status array
+<ref>P547 col. 6</ref>, and it continues an application filed on 8 April
+1988 <ref>P547 col. 1</ref>.</p>
+
+<p class="inference">A continuation repeats the description of the
+application it continues, so a design with four arrays was on paper by
+April 1988, the same month as the report with its three. The likeliest
+reading is the reference manual&rsquo;s: SPRINT was built first with
+three transposers and later with four, the two versions that the start-up
+program tells apart (<a data-manual="6.2"></a>).</p>
+
+<p>The system software does not assume either version. The program that starts the
+machine (<a data-chapter="cold-boot"></a>) keeps a record of the SPRINT
+chip&rsquo;s version and of its number of transposers
+<ref>ARC611 etc.sun4/coldboot-paris</ref>. The reference manual reads the
+program&rsquo;s machine code as recording version 1 for a chip with three
+transposers and version 2 for one with four (<a data-manual="6.2"></a>).
+The next section shows how it tells them apart.</p>
+
+<h2 id="start-up">Setting SPRINT up</h2>
+
+<p>The program that starts the machine sets SPRINT up in its sixth step,
+after it has cleared the processors&rsquo; memory and measured it
+(<a data-chapter="cold-boot"></a>). The reference manual reads what
+follows from the program&rsquo;s machine code, without running it
+(<a data-manual="16.4"></a>); the names of the registers come from the
+definitions of 1991
+<ref>ARC611 etc.sun4/coldboot-paris; ARC61 tape 2, cm-optional defs/beta/f6101/sprint-chip-specification.sbin4</ref>.</p>
+
+<ol>
+<li>It writes 0 into nine of SPRINT&rsquo;s ten registers, and a fixed
+starting value into the configuration register.</li>
+<li>It puts the size of the memory into the configuration register and
+turns its error reports off.</li>
+<li>It clears 32 words of memory and writes that block, over the memory
+bus, into each of SPRINT&rsquo;s parts in turn: the bypass register, the
+status transposer, transposers A, B and C, and the conditionalization
+register.</li>
+<li>It writes 20 ones into the pointer register, reads the register back
+and compares what it holds with another fixed pattern. The answer marks
+the chip as version 1, with three transposers, or version 2, with four.
+The program has no answer for a machine without SPRINT chips.</li>
+<li>It finds out which floating-point chip the nodes have, with two tests
+that <a data-chapter="weitek"></a> describes.</li>
+<li>It repeats the first three steps, this time clearing transposer D as
+well on a chip that has it, and sets VP size, the bound, to the size of
+the memory less one.</li>
+</ol>
+
+<p>Two later steps of the program touch SPRINT again. The seventh turns
+its error reports on. The eighth sets it up for the router: VP base 0,
+VP size the size of the memory less one, the pointer register 0, and
+as the scratch address a bit of memory the program keeps for passing
+values; then it clears transposers A and B <ref>ARC611 etc.sun4/coldboot-paris</ref>.</p>
+
+<p>SPRINT delivers 32 words to the FPU and takes 32 words back. What the FPU
+does with them, and how the two kinds of FPU differ, is the subject of
+<a data-chapter="weitek"></a>.</p>
+
+<section class="in-short">
+<ul>
+<li>A slice is the 32 bits at one bit address of a node, one for each
+processor. Paris keeps numbers fieldwise, each down one processor&rsquo;s
+column; an FPU wants them slicewise, a whole number at a time.</li>
+<li>A transposer, a 32-by-32 array written by rows and read by columns,
+turns 32 fieldwise numbers into 32 words, and back. It must be filled
+completely before it can be read.</li>
+<li>Each node&rsquo;s SPRINT chip holds three or four transposers, a bypass
+register, a conditionalization register and a status transposer, between
+the 32-bit memory bus and the 32-bit float bus to the FPU. The program
+that starts the machine finds out whether it has three transposers or
+four.</li>
+<li>An operation runs in five stages of 32 cycles. Pipelined across virtual
+processors, it takes 3<var>n</var>&nbsp;+&nbsp;2 stages for a VP ratio of
+<var>n</var>, one floating-point operation per three memory
+accesses.</li>
+<li>Where a processor&rsquo;s context flag is 0, its result is replaced by
+its original value, copied from the companion transposer.</li>
+<li>SPRINT moves data only between its own node&rsquo;s memory, its FPU
+and its own registers. Data that moves between nodes crosses the
+processor chips&rsquo; wires, even when it comes from a transposer.</li>
+<li>With indirect addressing, SPRINT reads or writes memory at an address
+that differs from node to node.</li>
+</ul>
+</section>
+
+<section class="sources">
+<p>The transposer and the five stages come from the 1988 technical report
+by Douglas, Kahle and Vasilevsky and from the 1990 Technical Summary; the
+parts of the SPRINT chip, conditional transfers, status collection and
+indirect addressing from the low-level programmers&rsquo; manual of
+1989; the pins and registers from the chip definitions of 1991; the
+microcode for Paris&rsquo;s arrays and for exchanging transposers from the
+microcode sources of 1991; the set-up from the program that starts the
+machine, in the system software of 1992; and the planned schedules from
+Thinking Machines&rsquo; floating-point design note of July 1987, which is
+also the date of its user&rsquo;s manual for the SPRINT and Weitek chips.
+The layouts are
+compared in the 1991 compiler paper by Bromley, Heller, McNerney and
+Steele, and Paris&rsquo;s arrays in the Paris Reference
+Manual. The patent on interfacing bit-serial processors to a coprocessor
+confirms the structure of the chip. The reference manual covers the same
+ground in <a data-manual="6.2"></a>, <a data-manual="6.4"></a> and
+<a data-manual="6.5"></a>, and the set-up in <a data-manual="16.4"></a>.</p>
+</section>

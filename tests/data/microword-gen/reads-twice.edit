@@ -1,0 +1,8 @@
+# The reads option given twice.
+# expect: field option reads given twice
+# research: field option reads given twice
+@@ old
+field DP-A 11 6 reads=registers
+@@ new
+field DP-A 11 6 reads=registers reads=registers
+@@ end

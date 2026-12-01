@@ -1,0 +1,26 @@
+cm2-array-test 1
+# In a machine of four sections each sequencer keeps its own chip offset,
+# so in one READ each section reads its own chip, its value the offset
+# plus the chip's index, and in one LOADI and STORE pair each section
+# writes its own chip. Section s holds chips 64s to 64s + 63.
+machine processors 4096 memory-bits 64 sections 4 chip beta
+cite ARC61 tape 2 cm-optional cmis/uc/f6101/mi-read-write.lisp, paris/hardware/common/f6101/time-sharing-uc.lisp, defs/beta/f6101/scratch-ram-defs.lisp; design-array 6.8
+init memory chip=9 row=1 data=0x0009
+init memory chip=73 row=1 data=0x0073
+init memory chip=137 row=1 data=0x0137
+init memory chip=201 row=1 data=0x0201
+read addr=1 chip-select.0=9 chip-select.1=73 chip-select.2=137 chip-select.3=201
+nop
+nop
+expect sense section=0 read=0x0009
+expect sense section=1 read=0x0073
+expect sense section=2 read=0x0137
+expect sense section=3 read=0x0201
+loadi addr=2 data=0xabcd chip-select.0=10 chip-select.1=74 chip-select.2=138 chip-select.3=202
+store addr=2 flagw=zero we-cntl=hi-lo chip-select.0=10 chip-select.1=74 chip-select.2=138 chip-select.3=202
+expect memory chip=10 row=2 data=0xabcd
+expect memory chip=74 row=2 data=0xabcd
+expect memory chip=138 row=2 data=0xabcd
+expect memory chip=202 row=2 data=0xabcd
+expect memory chip=9 row=2 data=0x0000
+expect memory chip=11 row=2 data=0x0000

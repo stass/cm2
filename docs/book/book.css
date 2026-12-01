@@ -1,0 +1,383 @@
+/*
+ * Stylesheet for the CM-2 book: screen first, with a print section at the
+ * end. System fonts only; no remote resources. ASCII only.
+ */
+
+:root {
+  --ink: #1d2126;
+  --ink-soft: #4a5260;
+  --paper: #fcfcfa;
+  --rule: #d9dce1;
+  --link: #1f5ea8;
+  --link-visited: #5b3f8f;
+  --tint: #f1f4f8;
+  --accent: #2b6cb0;
+  --established: #2f7d4f;
+  --established-tint: #eef7f1;
+  --inference: #9a6a00;
+  --inference-tint: #fdf6e3;
+  --unknown: #6b4fa0;
+  --unknown-tint: #f4f0fa;
+  --measure: 40rem;
+  --wide: 52rem;
+  --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 112.5%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: 0.3rem; }
+
+a { color: var(--link); }
+a:visited { color: var(--link-visited); }
+
+/* Site header and footer */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.7rem 1.2rem;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+}
+.book-title { font-weight: 600; color: var(--ink); text-decoration: none; }
+.site-nav a { margin-left: 1rem; color: var(--ink-soft); text-decoration: none; }
+.site-nav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.site-nav a:hover, .book-title:hover { text-decoration: underline; }
+
+.site-footer {
+  max-width: var(--measure);
+  margin: 3rem auto 2rem;
+  padding: 1rem 1.2rem 0;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 0.72rem;
+}
+
+main {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 0 1.2rem;
+}
+
+/* Text column: prose keeps a comfortable measure; figures may be wider. */
+
+main > *, .chapter > *, .front > *, .chapter section > * {
+  max-width: var(--measure);
+  margin-left: auto;
+  margin-right: auto;
+}
+.chapter > figure, .chapter section > figure, .chapter > .wide { max-width: var(--wide); }
+
+h1, h2, h3, h4 {
+  font-family: var(--sans);
+  line-height: 1.25;
+  color: var(--ink);
+}
+h1 { font-size: 2rem; margin: 0.4rem 0 1rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; margin: 2.6rem auto 0.8rem; }
+h3 { font-size: 1.05rem; margin: 1.8rem auto 0.5rem; }
+
+p, ul, ol, dl, table { margin-top: 0; margin-bottom: 1rem; }
+li { margin-bottom: 0.3rem; }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  background: var(--tint);
+  padding: 0.05em 0.25em;
+  border-radius: 3px;
+}
+code.hash { word-break: break-all; font-size: 0.75em; }
+
+/* Chapter head, opening line and table of contents */
+
+.chapter-head { margin-top: 2.5rem; }
+.chapter-label {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.lede {
+  font-size: 1.15rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  border-left: 3px solid var(--accent);
+  padding-left: 1rem;
+}
+.mini-toc {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 0.8rem 1.2rem 0.4rem;
+  margin-bottom: 2rem;
+}
+.mini-toc p { margin: 0 0 0.4rem; font-weight: 600; }
+.mini-toc ol { margin: 0 0 0.4rem; padding-left: 1.3rem; columns: 2; column-gap: 2rem; }
+
+/* Terms */
+
+dfn.term-def, .term-sample {
+  font-style: normal;
+  font-weight: 700;
+  background: linear-gradient(transparent 60%, #e3ecf8 60%);
+}
+a.term {
+  color: inherit;
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 0.2em;
+}
+a.term:hover { color: var(--link); }
+.term.planned { border-bottom: 1px dashed var(--ink-soft); }
+
+/* Certainty markers: a label in words, so colour is never the only cue. */
+
+.cert-label {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.05rem 0.4rem;
+  margin-right: 0.3rem;
+  border-radius: 3px;
+  vertical-align: 0.12em;
+  color: #fff;
+}
+.certainty.established .cert-label { background: var(--established); }
+.certainty.inference .cert-label { background: var(--inference); }
+.certainty.unknown .cert-label { background: var(--unknown); }
+
+p.certainty, div.certainty, li.certainty {
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid;
+  border-radius: 0 4px 4px 0;
+}
+p.certainty.established, div.certainty.established { border-color: var(--established); background: var(--established-tint); }
+p.certainty.inference, div.certainty.inference { border-color: var(--inference); background: var(--inference-tint); }
+p.certainty.unknown, div.certainty.unknown { border-color: var(--unknown); background: var(--unknown-tint); }
+span.certainty.inference { background: var(--inference-tint); }
+span.certainty.unknown { background: var(--unknown-tint); }
+span.certainty.established { background: var(--established-tint); }
+
+/* Asides: plain-words boxes, analogies, refreshers */
+
+.aside {
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 0.9rem 1.2rem 0.3rem;
+  margin-bottom: 1.4rem;
+  font-size: 0.95rem;
+}
+.aside > h3:first-child, .aside > p.aside-title:first-child {
+  margin-top: 0;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.synthetic {
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+}
+
+/* Tables */
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+caption {
+  caption-side: top;
+  text-align: left;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  padding-bottom: 0.4rem;
+}
+th, td {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { font-family: var(--sans); font-size: 0.8rem; background: var(--tint); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.bits td, table.bits th { text-align: center; font-size: 0.85rem; }
+table.bits td { font-family: var(--mono); }
+table.bits th { font-family: var(--sans); font-weight: 600; }
+table.bits td.label, table.bits th.label { text-align: left; font-family: var(--serif); }
+tr.highlight td { background: var(--inference-tint); }
+
+/* Figures */
+
+figure {
+  margin: 2rem auto;
+  padding: 0;
+}
+figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  background: #fff;
+}
+figure.diagram img { padding: 0.5rem; border-radius: 6px; }
+figure.document img { border: 1px solid var(--rule); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+figcaption {
+  max-width: var(--measure);
+  margin: 0.7rem auto 0;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.fig-num { font-weight: 700; color: var(--ink); }
+.fig-kind { font-style: italic; }
+
+.crop-missing {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 1rem 1.2rem;
+  border: 2px dashed var(--rule);
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  background: repeating-linear-gradient(-45deg, transparent, transparent 12px, var(--tint) 12px, var(--tint) 24px);
+}
+.crop-missing p { margin-bottom: 0.5rem; }
+.crop-what { font-weight: 700; color: var(--ink); }
+
+/* Citations and the end-of-chapter sections */
+
+sup.cite { line-height: 0; font-family: var(--sans); font-size: 0.65rem; }
+sup.cite a { text-decoration: none; padding: 0 0.1em; }
+
+section.in-short {
+  border-top: 2px solid var(--ink);
+  margin-top: 3rem;
+}
+section.in-short > ul { padding-left: 1.2rem; }
+
+section.sources {
+  margin-top: 2rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+section.sources h3 { font-size: 0.9rem; }
+ol.notes { font-family: var(--sans); font-size: 0.78rem; padding-left: 2rem; }
+ol.notes li:target { background: var(--inference-tint); }
+a.back { text-decoration: none; }
+
+/* Pager */
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: var(--measure);
+  margin: 3rem auto 0;
+  padding: 0 1.2rem;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+}
+.pager a { text-decoration: none; }
+.pager .up { color: var(--ink-soft); }
+
+/* Contents page */
+
+.book-head { text-align: center; margin: 3rem auto 2rem; }
+.book-head h1 { font-size: 2.3rem; margin-bottom: 0.3rem; }
+.subtitle { font-size: 1.15rem; color: var(--ink-soft); margin: 0 auto; }
+.toc ol { list-style: none; padding-left: 0; }
+.toc-part h3 { margin-top: 1.6rem; font-size: 1rem; }
+.toc-entries li { margin-bottom: 0.7rem; }
+.toc-label { font-family: var(--sans); font-size: 0.85rem; font-weight: 600; }
+.toc-question { display: block; font-size: 0.88rem; color: var(--ink-soft); }
+.toc li.planned { color: var(--ink-soft); }
+.toc-planned { font-family: var(--sans); font-size: 0.72rem; }
+.toc-status, .toc-extra { font-family: var(--sans); font-size: 0.82rem; color: var(--ink-soft); }
+
+/* Glossary, references and figure index */
+
+.glossary dt, .references dt { font-weight: 700; margin-top: 0.8rem; }
+.glossary dd, .references dd { margin-left: 1.5rem; }
+.where, .cited { font-family: var(--sans); font-size: 0.75rem; color: var(--ink-soft); }
+.references dt { font-family: var(--sans); font-size: 0.9rem; }
+.fig-list li { margin-bottom: 0.5rem; }
+
+@media (max-width: 40rem) {
+  html { font-size: 106%; }
+  .mini-toc ol { columns: 1; }
+  .site-nav a { margin-left: 0; margin-right: 0.8rem; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e4e6ea;
+    --ink-soft: #a9b0bb;
+    --paper: #16181c;
+    --rule: #343a43;
+    --link: #7fb2ee;
+    --link-visited: #b9a0e6;
+    --tint: #22262d;
+    --accent: #6aa3e3;
+    --established-tint: #1c2b22;
+    --inference-tint: #2d2614;
+    --unknown-tint: #261f33;
+  }
+  dfn.term-def, .term-sample { background: linear-gradient(transparent 60%, #2a3a52 60%); }
+  figure img { border-radius: 6px; }
+}
+
+/* Print: the text alone, in black on white, figures kept whole. */
+
+@media print {
+  @page { margin: 2cm 2.2cm; }
+  html { font-size: 10.5pt; }
+  body { background: #fff; color: #000; }
+  .site-header, .site-footer, .pager, .mini-toc, .skip, a.back { display: none; }
+  main { max-width: none; padding: 0; }
+  main > *, .chapter > *, .front > *, .chapter section > * { max-width: none; }
+  a { color: #000; text-decoration: none; }
+  a.term { text-decoration: none; }
+  .chapter { break-before: page; }
+  h2, h3 { break-after: avoid; }
+  figure, table, .aside, p.certainty, div.certainty { break-inside: avoid; }
+  figure.document img { box-shadow: none; }
+  .lede { color: #000; }
+  .cert-label { color: #000; background: none !important; border: 1px solid #000; }
+  p.certainty, div.certainty { background: none !important; }
+  .toc li.planned, .toc-question { color: #333; }
+  .glossary, .references { break-before: page; }
+}

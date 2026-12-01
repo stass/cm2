@@ -1,0 +1,8 @@
+# A gate on a field the hook does not read: LIT-VERT is not in instr's
+# formed= list, so the hook cannot test it.
+# expect: member instr gates view member odd on LIT-VERT, which its formed= list does not name
+@@ old
+odd@CM-OP-SF cite=
+@@ new
+odd@LIT-VERT cite=
+@@ end

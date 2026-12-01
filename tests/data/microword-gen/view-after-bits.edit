@@ -1,0 +1,8 @@
+# bits= before view=, against the member line's order.
+# expect: member needs PART NAME WIDTH SOURCE [view=...] [bits=...] cite=ID TEXT
+# research: member needs PART NAME WIDTH SOURCE [view=...] [bits=...] cite=ID TEXT
+@@ old
+view=loads bits=MADDR,CHIP-SELECT,ODD,ALU-BYTE
+@@ new
+bits=MADDR,CHIP-SELECT,ODD,ALU-BYTE view=loads
+@@ end

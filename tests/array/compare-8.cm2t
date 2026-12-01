@@ -1,0 +1,91 @@
+cm2-array-test 1
+# An 8-bit unsigned comparison a > b in every processor, as the 1991
+# integer microcode runs it: the subtract's loop with SUM = A (0xf0),
+# so each bit of a is written back unchanged, and the carry of
+# a + NOT b into the test flag (flag 2): CARRY = A AND NOT B (0x30) on
+# the first bit, where the carry-in is 0, then majority(A, NOT B, F)
+# (0xb2). The flag starts as garbage and ends 1 exactly where a > b.
+# a is in rows 0-7, b in rows 8-15; the expected values come from
+# integer arithmetic, not from the tables.
+# The tables are those of the unsigned comparison, ocm:u>; the signed
+# comparisons are not pinned here. The 1991 routine runs under the
+# context flag; this program runs every bit unconditionally (COND forced
+# to 1).
+machine processors 32 memory-bits 64 chip beta
+cite ARC61 tape 2 cm-optional paris/hardware/integer/f6101/integer-comparison-uc.lisp, ocm:u>; cm2-manual 4.4; BETA pp. 4-5, 11
+init memory chip=0 row=0 data=0x8722
+init memory chip=1 row=0 data=0xe713
+init memory chip=0 row=1 data=0x4c62
+init memory chip=1 row=1 data=0xcb92
+init memory chip=0 row=2 data=0x1912
+init memory chip=1 row=2 data=0xc5ba
+init memory chip=0 row=3 data=0xe332
+init memory chip=1 row=3 data=0x0256
+init memory chip=0 row=4 data=0x3f72
+init memory chip=1 row=4 data=0xafaa
+init memory chip=0 row=5 data=0x87f2
+init memory chip=1 row=5 data=0x16de
+init memory chip=0 row=6 data=0x16d2
+init memory chip=1 row=6 data=0x2682
+init memory chip=0 row=7 data=0xd93a
+init memory chip=1 row=7 data=0xb820
+init memory chip=0 row=8 data=0x7abe
+init memory chip=1 row=8 data=0x68f0
+init memory chip=0 row=9 data=0x58ea
+init memory chip=1 row=9 data=0x2c80
+init memory chip=0 row=10 data=0x5faa
+init memory chip=1 row=10 data=0x4e1c
+init memory chip=0 row=11 data=0x15ba
+init memory chip=1 row=11 data=0xa314
+init memory chip=0 row=12 data=0x13da
+init memory chip=1 row=12 data=0x2b98
+init memory chip=0 row=13 data=0x17ea
+init memory chip=1 row=13 data=0xfb98
+init memory chip=0 row=14 data=0x2dba
+init memory chip=1 row=14 data=0x7978
+init memory chip=0 row=15 data=0x7b32
+init memory chip=1 row=15 data=0x2786
+init plane flag2 chip=0 value=0xa5a5
+init plane flag2 chip=1 value=0x5a5a
+loadb addr=8 cond=zero inv=1 alus=0xf0
+loada addr=0 flagr=test aluc=0x30
+store addr=0 flagw=test we-cntl=hi-lo
+loadb addr=9 cond=zero inv=1 alus=0xf0
+loada addr=1 flagr=test aluc=0xb2
+store addr=1 flagw=test we-cntl=hi-lo
+loadb addr=10 cond=zero inv=1 alus=0xf0
+loada addr=2 flagr=test aluc=0xb2
+store addr=2 flagw=test we-cntl=hi-lo
+loadb addr=11 cond=zero inv=1 alus=0xf0
+loada addr=3 flagr=test aluc=0xb2
+store addr=3 flagw=test we-cntl=hi-lo
+loadb addr=12 cond=zero inv=1 alus=0xf0
+loada addr=4 flagr=test aluc=0xb2
+store addr=4 flagw=test we-cntl=hi-lo
+loadb addr=13 cond=zero inv=1 alus=0xf0
+loada addr=5 flagr=test aluc=0xb2
+store addr=5 flagw=test we-cntl=hi-lo
+loadb addr=14 cond=zero inv=1 alus=0xf0
+loada addr=6 flagr=test aluc=0xb2
+store addr=6 flagw=test we-cntl=hi-lo
+loadb addr=15 cond=zero inv=1 alus=0xf0
+loada addr=7 flagr=test aluc=0xb2
+store addr=7 flagw=test we-cntl=hi-lo
+expect memory chip=0 row=0 data=0x8722
+expect memory chip=1 row=0 data=0xe713
+expect memory chip=0 row=1 data=0x4c62
+expect memory chip=1 row=1 data=0xcb92
+expect memory chip=0 row=2 data=0x1912
+expect memory chip=1 row=2 data=0xc5ba
+expect memory chip=0 row=3 data=0xe332
+expect memory chip=1 row=3 data=0x0256
+expect memory chip=0 row=4 data=0x3f72
+expect memory chip=1 row=4 data=0xafaa
+expect memory chip=0 row=5 data=0x87f2
+expect memory chip=1 row=5 data=0x16de
+expect memory chip=0 row=6 data=0x16d2
+expect memory chip=1 row=6 data=0x2682
+expect memory chip=0 row=7 data=0xd93a
+expect memory chip=1 row=7 data=0xb820
+expect plane flag2 chip=0 value=0xd458
+expect plane flag2 chip=1 value=0x9821

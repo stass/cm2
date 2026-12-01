@@ -1,0 +1,15 @@
+# A field CM with a code OP-SF-NOP makes the constant
+# MICROWORD_CM_OP_SF_NOP, which CM-OP-SF's code NOP makes too.
+# expect: the generated name MICROWORD_CM_OP_SF_NOP is not unique
+@@ old
+field WCS-SP-8 126 1
+  kind spare
+  means spare bit
+  cite S-UWDEFS:0xbed0
+@@ new
+field CM 126 1
+  kind enum
+  means a field whose code constant collides with another field's
+  cite S-UWDEFS:0xbed0
+  code 0 OP-SF-NOP  none
+@@ end
