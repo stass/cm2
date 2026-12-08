@@ -216,10 +216,12 @@ check("-x attaches a raw read-write disk at target 1, its commas doubled",
       options.include?("driver=file,node-name=xchg-file,filename=/x,,y.raw") &&
       options.include?("driver=raw,node-name=xchg,file=xchg-file") &&
       options.include?("scsi-hd,bus=scsi.0,scsi-id=1,drive=xchg"))
-check("-C attaches a raw read-only CD at target 6",
+check("-C attaches a raw read-only CD at target 6, with the 512-byte " \
+      "blocks SunOS reads",
       options.include?("driver=file,node-name=cd-file,filename=/cd.iso," \
                        "read-only=on") &&
-      options.include?("scsi-cd,bus=scsi.0,scsi-id=6,drive=cd"))
+      options.include?("scsi-cd,bus=scsi.0,scsi-id=6,drive=cd," \
+                       "physical_block_size=512"))
 check("-i puts the console and the monitor on the terminal",
       options.include?("stdio,id=con0,mux=on,signal=off") &&
       !options.include?("chardev:mon0") &&

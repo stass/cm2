@@ -38,6 +38,7 @@ sets that factor.
 | `cm2-assets` | identifies and checks recovered input files |
 | `cm2-bench` | measures the engines on fixed workloads |
 | `tools/frontend/cm2-xchg` | writes and reads exchange disks, which move files to and from the SunOS guest of the full-system front end |
+| `tools/frontend/cm2-mkimage` | builds the SunOS guest disk of the full-system front end: installs SunOS 4.1.4 from its CD on a new disk, answering the installer on the guest console |
 
 Each prints its usage when given an unknown option.
 
@@ -84,6 +85,12 @@ time, and are skipped with a message when the variable is unset:
   the host whose display number `CM2_TEST_X11_DISPLAY` names, set up as
   [The guest network and X](#the-guest-network-and-x) says, runs
   OpenWindows's `xdpyinfo` against it.
+- `CM2_SUNOS_CD`: the SunOS 4.1.4 installation CD image, the Internet
+  Archive dump that `docs/research-survey.md` §10 names. The image
+  builder's end-to-end test, which also needs `CM2_QEMU`, installs
+  SunOS from it with `cm2-mkimage` on a disk in a temporary directory,
+  boots the installed disk single-user, and removes it; the CD image
+  itself is only read. The installation takes several minutes.
 - `CM2_STARLISP_BAND`: TMC's *Lisp band `starlisp` for the sun4. The
   Lisp cold-boot scenario, which also needs `CM2_QEMU` and
   `CM2_COLDBOOT_DISK`, packs a copy of it onto an exchange disk, boots a

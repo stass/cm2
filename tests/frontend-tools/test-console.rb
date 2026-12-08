@@ -387,6 +387,43 @@ with_console(guest_options: {echo: false}) do |console, guest, _t|
         guest.received == "x", guest.received.inspect)
 end
 
+# settle: the guest draws a screen in pieces, with pauses shorter than the
+# quiet time between them; settle returns only once it has stopped, and
+# what it drew is logged but no longer matched.
+with_console do |console, guest, transcript|
+  pieces = ["Prompt => ", "[?] = Help", " footer\n"]
+  drawing = Thread.new do
+    pieces.each do |piece|
+      guest.print(piece)
+      sleep 0.1
+    end
+  end
+  started = monotonic_now
+  console.settle(0.4, timeout: time_bound(5))
+  elapsed = monotonic_now - started
+  drawing.join
+  check("settle returns only after the guest has stopped printing",
+        elapsed >= 0.2 + 0.4 && transcript.string == pieces.join,
+        [elapsed, transcript.string].inspect)
+  guest.print("next screen\n")
+  found = console.expect(/Help|next screen/, timeout: time_bound(1))
+  check("after settle, expect sees only what the guest prints next",
+        found.match_data[0] == "next screen", found.inspect)
+end
+
+with_console do |console, guest, _transcript|
+  printing = Thread.new do
+    20.times do
+      guest.print(".")
+      sleep 0.05
+    end
+  end
+  error = raised(Console::Timeout) { console.settle(0.3, timeout: 0.6) }
+  printing.join
+  check("settle times out on a guest that never stops printing",
+        error&.message&.include?("not quiet for 0.3 s"), error.inspect)
+end
+
 # ---- Shell commands -----------------------------------------------------
 
 # A Bourne shell stand-in: it answers a line "COMMAND; echo @@cm2:""N:$?"

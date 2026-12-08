@@ -6475,8 +6475,8 @@ The *run list* holds what varies from run to run:
 -blockdev driver=qcow2,node-name=sys,file=sys-file,backing=base
 -device scsi-hd,bus=scsi.0,scsi-id=3,drive=sys
 -blockdev ... -device scsi-hd,bus=scsi.0,scsi-id=1,drive=xchg   (with -x, raw)
--blockdev ... -device scsi-cd,bus=scsi.0,scsi-id=6,drive=cd
-    (with -C; raw, read-only)
+-blockdev ... -device scsi-cd,bus=scsi.0,scsi-id=6,drive=cd,physical_block_size=512
+    (with -C; raw, read-only; SunOS 4.1.4 reads a CD in 512-byte blocks)
 -nic user,model=lance,net=10.0.2.0/24,host=10.0.2.2,ipv6=off
     (with -N; section 6.14)
 -chardev socket,id=con0,path=RUN/console.sock,server=on,wait=on

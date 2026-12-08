@@ -402,8 +402,14 @@ module Cm2fe
       if run.exchange
         add_raw_disk(list, "xchg", run.exchange, "scsi-hd", 1, read_only: false)
       end
+      # The CD has 512-byte blocks, which SunOS 4.1.4 reads it in: at
+      # QEMU's default of 2,048 its first read of the CD overruns and the
+      # installer cannot load the miniroot (measured with cm2-mkimage on
+      # the SunOS 4.1.4 CD), and research/qemu/run-sun4m.sh, under which
+      # it installed, sets 512.
       if run.cdrom
-        add_raw_disk(list, "cd", run.cdrom, "scsi-cd", 6, read_only: true)
+        add_raw_disk(list, "cd", run.cdrom, "scsi-cd", 6, read_only: true,
+                     properties: ",physical_block_size=512")
       end
       list.option("-nic", GUEST_NETWORK) if run.guest_network
       add_console(list, run)
@@ -433,15 +439,17 @@ module Cm2fe
     private_class_method :add_system_disk
 
     # A raw disk at a SCSI target: a file node NODE-file under a raw node
-    # NODE, and the device on the on-board bus.
-    def self.add_raw_disk(list, node, path, device, scsi_id, read_only:)
+    # NODE, and the device on the on-board bus, followed by its
+    # properties, if any (",name=value...").
+    def self.add_raw_disk(list, node, path, device, scsi_id, read_only:,
+                          properties: "")
       access = read_only ? ",read-only=on" : ""
       list.option("-blockdev", "driver=file,node-name=#{node}-file,filename=",
                   LocalPath.new(path), access)
       list.option("-blockdev",
                   "driver=raw,node-name=#{node},file=#{node}-file#{access}")
       list.option("-device", "#{device},bus=scsi.0,scsi-id=", scsi_id,
-                  ",drive=#{node}")
+                  ",drive=#{node}#{properties}")
     end
     private_class_method :add_raw_disk
 

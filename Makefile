@@ -38,7 +38,10 @@
 # CM2_COLDBOOT_DISK names, one with the CMSS 6.1.1 runtime installed
 # (research survey 11), and also needs CM2_RUNTIME_DIR; its Lisp cold
 # boot, scenario coldboot-lisp, needs CM2_STARLISP_BAND in its place, the
-# user's copy of TMC's *Lisp band "starlisp" for the sun4. Each group is
+# user's copy of TMC's *Lisp band "starlisp" for the sun4. The image
+# builder's end-to-end test installs SunOS from the CD image
+# CM2_SUNOS_CD names, the Internet Archive dump of SunOS 4.1.4 (research
+# survey 10), which it never writes. Each group is
 # skipped with a message when its variable is unset. They reach
 # the tests through the environment, never through a recipe's command
 # line.
@@ -55,6 +58,7 @@ export CM2_COLDBOOT_FIXTURE_DIR
 export CM2_AUTOTEST_DISK
 export CM2_COLDBOOT_DISK
 export CM2_STARLISP_BAND
+export CM2_SUNOS_CD
 export CM2_OPENBIOS_SPARC32
 export CM2_HISTORICAL_DIR
 export CM2_REQUIRE_HISTORICAL
@@ -780,6 +784,10 @@ check-research:
 # listener on the host with cm2 run -N, and fails to without it;
 # test-launcher-x11.rb, with CM2_TEST_X11_DISPLAY naming an X server on
 # the host as well, runs OpenWindows's xdpyinfo against it.
+# test-mkimage.rb checks cm2-mkimage's command line and input checks
+# with crafted files; test-mkimage-install.rb, with CM2_QEMU and
+# CM2_SUNOS_CD, runs cm2-mkimage, which installs SunOS 4.1.4 from the CD
+# on a new disk and boots it.
 FRONTEND_TOOL_TESTS := $(sort $(wildcard tests/frontend-tools/test-*.rb))
 RUN_FRONTEND_TOOL_TEST = sh tests/ruby-test.sh check-frontend-tools
 

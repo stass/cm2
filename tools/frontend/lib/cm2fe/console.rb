@@ -34,7 +34,10 @@
 # cuts lines at about 80 characters and SunOS's tty takes 256 (research
 # survey section 10), and the terminator is a carriage return except in
 # SunOS after suninstall has exited, when the tty no longer maps it to a
-# line feed (research-methods section 6.1).
+# line feed (research-methods section 6.1). send_keys sends keys alone,
+# with no wait for an echo, for a form that takes single keys; settle
+# waits until the guest has stopped printing and discards its output, so
+# that keys sent next reach a form that has finished drawing.
 #
 # Shell commands. run_command sends a command followed by
 # `; echo @@cm2:""N:$?`, where N counts the console's commands. The shell
@@ -216,6 +219,33 @@ module Cm2fe
     def send_keys(keys, timeout:)
       check_typable(keys)
       send_bytes(keys.b, now + timeout)
+    end
+
+    # Wait until the guest has printed nothing for quiet_s seconds, then
+    # discard all output, logged, as type_line does. A prompt is often
+    # matched before the rest of its screen is drawn, and a form drawn
+    # with curses may drop keys typed while it draws; after settle, keys
+    # reach a guest that waits for them, and the next expect sees only
+    # what the guest prints after them. A guest that is not quiet for
+    # quiet_s before timeout seconds have passed is a Timeout.
+    def settle(quiet_s, timeout:)
+      deadline = now + timeout
+      loop do
+        if deadline - now < quiet_s
+          raise Timeout, "the console was not quiet for #{quiet_s} s " \
+                         "within #{format('%.1f', timeout)} s"
+        end
+        break unless @io.wait_readable(quiet_s)
+
+        bytes = @io.read_nonblock(READ_BYTES, exception: false)
+        next if bytes == :wait_readable
+        raise Closed, "the console closed" if bytes.nil?
+
+        log(bytes)
+      end
+      discard_output(now + quiet_s)
+    rescue Errno::ECONNRESET
+      raise Closed, "the console closed"
     end
 
     # Run command in the guest's Bourne shell and return its output and

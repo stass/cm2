@@ -1,0 +1,672 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# cm2-mkimage, the guest disk builder: installs SunOS 4.1.4 from its CD on
+# a blank disk by answering the installer on the guest console, through
+# the launcher beside this script (cm2 run).
+#
+# usage: cm2-mkimage [-q qemudir] -c config -o imagedir -s sunos-cd.iso
+#                    [-b cmss61.zip] [-t cmss611.zip] [-d cmss612.zip]
+#
+#   -c config     the launcher configuration (tools/frontend/conf/), whose
+#                 frontend.hostname is the guest's host name
+#   -o imagedir   the directory to make, which must not exist
+#   -q qemudir    the cm2-qemu installation (default: $CM2_QEMU)
+#   -s cd         the SunOS 4.1.4 CD image: the Internet Archive dump
+#                 (research survey section 10)
+#   -b, -t, -d    Bitsavers' cmss61.zip, cmss611.zip and cmss612.zip, the
+#                 CM system software; the steps below do not read them
+#
+# Every input file must have the size and SHA-256 that PINNED gives;
+# anything else is refused before any work starts. The launcher runs the
+# cm2-emu that CM2_EMU names, or else the first on PATH.
+#
+# The build works in OUTPUT.work.XXXXXX, a new directory beside the
+# output, and runs the steps of STEPS in order, each as one cm2 run on
+# the session WORK/session:
+#
+#   install   cm2 run -f -B 2048 -C cd: a blank disk of 2 GiB with the CD
+#             at SCSI target 6, stopped at the firmware prompt; the
+#             installer's questions are answered as research-methods
+#             section 6.1 gives them, with the differences of the 600MP
+#             under OpenBIOS (research survey section 12); the guest
+#             halts and powers the machine off
+#   check     cm2 run -1: the installed disk boots single-user to a root
+#             shell, uname -a names SunOS 4.1.4 on the configured host,
+#             and the guest halts
+#
+# Each step keeps in the work directory STEP.console.log, the guest
+# console's transcript, STEP.launcher.log, the launcher's output, and
+# run-STEP, the run directory with its result file. Each wait on the
+# console has a timeout, and each step a bound in host time (STEPS).
+#
+# When every step has succeeded, the work directory is renamed to the
+# output. When one fails, the build stops (it does not resume), renames
+# the work directory to OUTPUT.failed.XXXXXX with everything in it,
+# prints the step that failed and why, and exits 1. Exit status: 0 on
+# success, 1 on failure.
+
+# Fail clearly under an old Ruby, such as macOS's /usr/bin/ruby 2.6. The
+# guard runs only if the old Ruby can parse this file, so the file uses no
+# syntax newer than Ruby 2.6; the library it loads needs 3.2.
+if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 2]).negative?
+  warn "cm2-mkimage: needs Ruby 3.2 or later (this is #{RUBY_VERSION})"
+  exit 1
+end
+
+# The library comes from beside this script, found through its real path,
+# never from the current directory or a data directory.
+MKIMAGE_DIR = File.dirname(File.realpath(__FILE__))
+$LOAD_PATH.unshift(File.join(MKIMAGE_DIR, "lib"))
+require "rbconfig"
+require "securerandom"
+require "socket"
+require "cm2fe/config"
+require "cm2fe/console"
+require "cm2fe/files"
+require "cm2fe/host"
+require "cm2fe/shown"
+
+LAUNCHER = File.join(MKIMAGE_DIR, "cm2")
+
+# Arguments that match no form of the usage; the message, when there is
+# one, says what is wrong.
+class UsageError < StandardError
+end
+
+# An input that is refused, or a step that failed; the message says
+# which and why, with every byte that did not come from this tool
+# escaped.
+class Failed < StandardError
+end
+
+USAGE = <<~TEXT
+  usage: cm2-mkimage [-q qemudir] -c config -o imagedir -s sunos-cd.iso
+                     [-b cmss61.zip] [-t cmss611.zip] [-d cmss612.zip]
+TEXT
+
+# One pinned input file: what it is, its size in bytes, its SHA-256, and
+# the SHA-256s of known other copies, each with the reason it is refused.
+Pin = Data.define(:what, :bytes, :sha256, :known_bad)
+
+# The input files, by the option that names them. The CD's hashes are
+# research survey section 10's; the archives' are those of
+# microcode-provenance.md's archive table (research survey sections 11
+# and 12).
+PINNED = {
+  "s" => Pin.new(
+    what: "the SunOS 4.1.4 CD image, the Internet Archive dump",
+    bytes: 329_297_920,
+    sha256: "559c8455918029ffdaaf9890caf9f791c3a3604d2f2158793751b770593c0a3c",
+    known_bad: {
+      "7b9b092a63bf5dde9f09eea25614c6da58e5c065758a8c24b96be1574bcaa0c8" =>
+        "is the WinWorld image of the SunOS 4.1.4 CD, which lost 139 " \
+        "sectors: its Versatec category does not extract and no sun4m " \
+        "kernel links (research survey section 10); use the Internet " \
+        "Archive dump"
+    }
+  ),
+  "b" => Pin.new(
+    what: "cmss61.zip, the CMSS 6.1 base tapes",
+    bytes: 296_751_809,
+    sha256: "ddf21d8b1671fbb4735a88f1bc3411e9cf019be00808cd6e8247e8c63ea7739a",
+    known_bad: {}
+  ),
+  "t" => Pin.new(
+    what: "cmss611.zip, CMOST 6.1.1",
+    bytes: 60_615_199,
+    sha256: "85ca0e104342fcacda988acad8a2625997ddd231223b2534671c715cee9553f1",
+    known_bad: {}
+  ),
+  "d" => Pin.new(
+    what: "cmss612.zip, the CMOST 6.1.2 tape",
+    bytes: 124_283_886,
+    sha256: "bdd2e67f227938a89426c84011eb501a4f78b9e453b062d85f43b3b9af71ab54",
+    known_bad: {}
+  )
+}.freeze
+
+OPTION_LETTERS = (%w[c o q] + PINNED.keys).freeze
+REQUIRED_LETTERS = %w[c o s].freeze
+
+# What the command line asks for: the configuration's path, the output
+# directory, the cm2-qemu installation or nil, and the input files'
+# paths by option letter.
+Request = Data.define(:config_path, :output, :qemu_dir, :inputs)
+
+# One step: its name, the method of Build that runs it, and its bound
+# in host time.
+Step = Data.define(:name, :method, :limit_s)
+
+# The steps, in order. The installation took about 5 minutes of host
+# time on the primary host without instruction counting (research survey
+# section 12); the bounds leave room for a slower host.
+STEPS = [
+  Step.new(name: "install", method: :install_sunos, limit_s: 30 * 60),
+  Step.new(name: "check", method: :check_installation, limit_s: 10 * 60)
+].freeze
+
+# The disk the installation is made on: 2 GiB, which the installer's
+# format labels with its SUN2.1G type (research-methods section 6.1).
+DISK_MIB = 2048
+
+# OpenBIOS's prompt (research-methods section 6.3).
+FIRMWARE_PROMPT = /0 > \z/
+# A root shell's prompt.
+SHELL_PROMPT = /\n# \z/
+
+# Split argv as getopt(3) does for options that all take a value, given
+# attached ("-cfile") or as the next argument, and return the Request.
+# The command takes no operands.
+def parse_arguments(argv)
+  values = {}
+  arguments = argv.dup
+  until arguments.empty?
+    argument = arguments.shift
+    option = /\A-(.)(.*)\z/m.match(argument.b)
+    raise UsageError, "cm2-mkimage takes no operands" unless option
+
+    letter, attached = option.captures
+    unless OPTION_LETTERS.include?(letter)
+      raise UsageError, "unknown option -#{Cm2fe.escaped(letter)}"
+    end
+    raise UsageError, "-#{letter} given more than once" if values.key?(letter)
+
+    value = attached.empty? ? arguments.shift : attached
+    raise UsageError, "-#{letter} needs a value" if value.nil?
+
+    values[letter] = value
+  end
+  missing = REQUIRED_LETTERS.reject { |letter| values.key?(letter) }
+  raise UsageError, "-#{missing.first} is required" unless missing.empty?
+  raise UsageError, "-o names no directory" if values["o"].empty?
+
+  Request.new(config_path: values["c"], output: values["o"],
+              qemu_dir: values["q"],
+              inputs: values.slice(*PINNED.keys))
+end
+
+# Check that the file at path, named by option letter, is the one pin
+# describes: a regular file of its size and SHA-256. Raises Failed.
+def check_input(letter, path, pin)
+  shown = Cm2fe.shown_path(path)
+  sha256 = Cm2fe::Files.open_input(path, max_bytes: pin.bytes) do |file, stat|
+    unless stat.size == pin.bytes
+      raise Failed, "-#{letter} #{shown}: #{stat.size} bytes, not the " \
+                    "#{pin.bytes} of #{pin.what}"
+    end
+    Cm2fe::Files.sha256_open(file, path, max_bytes: pin.bytes,
+                                         interrupt: -> {}).first
+  end
+  return if sha256 == pin.sha256
+
+  reason = pin.known_bad[sha256]
+  raise Failed, "-#{letter} #{shown} #{reason}" if reason
+
+  raise Failed, "-#{letter} #{shown}: SHA-256 #{sha256}, not the " \
+                "#{pin.sha256} of #{pin.what}"
+rescue Cm2fe::Files::Refused => e
+  # A file larger than the pin is refused by the funnel's own limit.
+  raise Failed, "-#{letter} #{e.message}"
+end
+
+# The guest's host name, from the launcher configuration at path.
+def configured_hostname(path)
+  Cm2fe::Config.read(path).hostname
+rescue Cm2fe::Config::Refused => e
+  raise Failed, "-c #{e.message}"
+end
+
+def say(message)
+  warn "cm2-mkimage: #{message}"
+end
+
+# The host-time bound of one step: the monotonic clock's time at which
+# it ends.
+Deadline = Data.define(:ends_at) do
+  def self.start(limit_s)
+    new(ends_at: Process.clock_gettime(Process::CLOCK_MONOTONIC) + limit_s)
+  end
+
+  # The seconds a wait of at most limit_s may take: limit_s, cut to what
+  # is left of the step. Raises Failed once nothing is.
+  def within(limit_s)
+    left = ends_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    raise Failed, "the step's time ran out" unless left.positive?
+
+    [limit_s, left].min
+  end
+end
+
+# One cm2 run: the launcher, started with its standard output and error
+# in a log file, and the run directory it was given with -w.
+class LauncherRun
+  POLL_S = 0.1
+  # How long the launcher may take to end its run after each SIGTERM.
+  STOP_LIMIT_S = 30
+  # How long it takes for QEMU to listen on the console, and for the
+  # launcher to exit once the guest has powered the machine off.
+  START_LIMIT_S = 120
+  END_LIMIT_S = 60
+
+  def initialize(arguments, log_path:, run_dir:)
+    @run_dir = run_dir
+    @log_path = log_path
+    @status = nil
+    log = [log_path, File::WRONLY | File::CREAT | File::EXCL, 0o600]
+    # In its own process group, so that a signal from the terminal
+    # reaches only this tool, which then stops the launcher (stop).
+    @pid = Process.spawn([RbConfig.ruby, RbConfig.ruby], LAUNCHER, "run",
+                         *arguments, in: File::NULL, out: log,
+                         err: [:child, :out], pgroup: true)
+  end
+
+  # Whether the launcher has exited; reaps it when it has.
+  def exited?
+    @status ||= Process.waitpid2(@pid, Process::WNOHANG)&.last
+    !@status.nil?
+  end
+
+  # Connect to the run's console socket. QEMU binds it a moment before
+  # it listens, so a refused connection is tried again until QEMU
+  # listens, the launcher exits, or START_LIMIT_S has passed.
+  def connect_console(deadline)
+    path = File.join(@run_dir, "console.sock")
+    ends_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) +
+              deadline.within(START_LIMIT_S)
+    loop do
+      return UNIXSocket.new(path)
+    rescue Errno::ENOENT, Errno::ECONNREFUSED
+      raise Failed, "the launcher exited: #{log_tail}" if exited?
+      if Process.clock_gettime(Process::CLOCK_MONOTONIC) > ends_at
+        raise Failed, "QEMU did not listen on the console"
+      end
+
+      sleep POLL_S
+    end
+  end
+
+  # Wait for the launcher to exit after the guest has powered the
+  # machine off, and require that the run ended cleanly: the launcher
+  # exits 0 only when QEMU exited normally and both programs exited 0
+  # (the result file in the run directory says more).
+  def wait_for_clean_end(deadline)
+    ends_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) +
+              deadline.within(END_LIMIT_S)
+    until exited?
+      if Process.clock_gettime(Process::CLOCK_MONOTONIC) > ends_at
+        raise Failed, "the launcher did not exit after the guest halted"
+      end
+
+      sleep POLL_S
+    end
+    return if @status.success?
+
+    raise Failed, "the run did not end cleanly: #{log_tail}"
+  end
+
+  # Stop a launcher that still runs. The first SIGTERM ends its run
+  # cleanly; a second, after STOP_LIMIT_S, makes it kill QEMU and cm2-emu
+  # itself (the launcher's design, run.rb's signal handling); after
+  # another STOP_LIMIT_S it is killed, alone: a launcher that took no
+  # notice of either SIGTERM may leave QEMU and cm2-emu, in process groups
+  # of their own, running. Signals to this tool wait until the launcher
+  # has been reaped, so that it never runs on unwatched.
+  def stop
+    Thread.handle_interrupt(SignalException => :never) do
+      2.times do
+        return if exited?
+
+        Process.kill("TERM", @pid)
+        wait_for_exit(STOP_LIMIT_S)
+      end
+      next if exited?
+
+      Process.kill("KILL", @pid)
+      _, @status = Process.waitpid2(@pid)
+    end
+  end
+
+  private
+
+  def wait_for_exit(limit_s)
+    ends_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + limit_s
+    until exited? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > ends_at
+      sleep POLL_S
+    end
+  end
+
+  # The launcher log's last lines, escaped, for a diagnostic.
+  def log_tail
+    lines = Cm2fe::Files.tail_lines(@log_path)
+    lines.empty? ? "(no output)" : lines.join(" | ")
+  end
+end
+
+# A conversation on the guest console within a step's deadline. answer
+# and keys mirror research/qemu/install-sunos414.sh's say and key: an
+# answer is typed and Return pressed, with no wait for the echo, since a
+# form drawn by curses need not echo what it is typed. Each first waits
+# until the guest has printed nothing for QUIET_S, and drops what it
+# printed (Console#settle): a prompt is matched as soon as it appears,
+# often before the rest of its screen is drawn, and the first boot's
+# configuration forms drop keys typed while they draw (measured with this
+# tool: the host name and the time's selection were lost when typed at
+# once and taken after a pause). After a settle, the pattern an answer
+# waits for can only match what the guest printed after it was typed.
+class Dialogue
+  # How long the guest may take to accept what is typed.
+  TYPE_LIMIT_S = 30
+  # The quiet taken to show that a screen is drawn: the pause measured to
+  # work. research/qemu/console.rb, under which the install was first
+  # done, waited for 0.3 s of quiet before it typed; this is cm2's
+  # choice, longer for a loaded host.
+  QUIET_S = 2
+  # How long the guest may go on printing before it settles.
+  SETTLE_LIMIT_S = 120
+
+  attr_reader :console
+
+  def initialize(console, deadline)
+    @console = console
+    @deadline = deadline
+  end
+
+  # Wait until pattern matches the console's output, at most limit_s
+  # seconds.
+  def wait_for(pattern, limit_s)
+    @console.expect(pattern, timeout: @deadline.within(limit_s))
+  end
+
+  # Type text and press Return; then, with a pattern, wait for it.
+  def answer(text, pattern = nil, limit_s = nil)
+    settle_and_send(text)
+    @console.type_line("", timeout: @deadline.within(TYPE_LIMIT_S))
+    wait_for(pattern, limit_s) if pattern
+  end
+
+  # Type text without Return; then, with a pattern, wait for it.
+  def keys(text, pattern = nil, limit_s = nil)
+    settle_and_send(text)
+    wait_for(pattern, limit_s) if pattern
+  end
+
+  # Type a shell command, checked by its echo, and return its
+  # CommandResult.
+  def run_command(command, limit_s)
+    @console.run_command(command, timeout: @deadline.within(limit_s))
+  end
+
+  private
+
+  # Wait for the guest to settle, then type text, if any, with no
+  # Return. type_line(""), which answer then calls, sends the Return
+  # alone, after it too drops what the guest has printed.
+  def settle_and_send(text)
+    @console.settle(QUIET_S, timeout: @deadline.within(SETTLE_LIMIT_S))
+    @console.send_keys(text, timeout: @deadline.within(TYPE_LIMIT_S)) \
+      unless text.empty?
+  end
+end
+
+# One build in its work directory.
+class Build
+  def initialize(request, hostname, work)
+    @request = request
+    @hostname = hostname
+    @work = work
+    @session = File.join(work, "session")
+  end
+
+  # Step install: install SunOS 4.1.4 from the CD on the session's new
+  # blank disk. The prompts and the answers are those of
+  # research/qemu/install-sunos414.sh, which research-methods section
+  # 6.1 lists, but for the 600MP under OpenBIOS (research survey section
+  # 12): the firmware prompt is "0 >", the CD boots from its partition d,
+  # and twice the firmware ignores the boot path SunOS reboots to, so the
+  # run stops at the firmware prompt (-f) and the boot is typed there.
+  # Every answer up to the login ends with a carriage return, which both
+  # the firmware and SunOS before suninstall exits take as Return.
+  def install_sunos
+    launch("install", ["-f", "-B", DISK_MIB.to_s, "-C", @request.inputs["s"]],
+           Cm2fe::Console::SUNOS_INSTALL) do |dialogue|
+      dialogue.wait_for(FIRMWARE_PROMPT, 120)
+      boot_installer(dialogue)
+      run_suninstall(dialogue)
+      answer_first_boot(dialogue)
+      log_in_and_halt(dialogue)
+    end
+  end
+
+  # Step check: the installed disk boots single-user, and uname names
+  # SunOS 4.1.4 and the configured host.
+  def check_installation
+    launch("check", ["-1"], Cm2fe::Console::SUNOS) do |dialogue|
+      dialogue.wait_for(SHELL_PROMPT, 600)
+      uname = dialogue.run_command("uname -a", 60)
+      expected = /\ASunOS #{Regexp.escape(@hostname)} 4\.1\.4 /
+      unless uname.status.zero? && uname.output.match?(expected)
+        raise Failed, "uname -a printed #{Cm2fe.shown(uname.output)}, " \
+                      "status #{uname.status}; expected SunOS " \
+                      "#{@hostname} 4.1.4"
+      end
+      halt(dialogue)
+    end
+  end
+
+  private
+
+  # Run the launcher for the step named step with options, on the
+  # session, connect to the console in the terminal state terminal, and
+  # yield the Dialogue; then wait for the run to end cleanly. A launcher
+  # that still runs when the step ends, as after a failure, is stopped.
+  def launch(step, options, terminal)
+    deadline = Deadline.start(STEPS.find { |known| known.name == step }.limit_s)
+    run_dir = File.join(@work, "run-#{step}")
+    Dir.mkdir(run_dir, 0o700)
+    qemu = @request.qemu_dir ? ["-q", @request.qemu_dir] : []
+    launcher = LauncherRun.new(
+      [*options, *qemu, "-S", @session, "-c", @request.config_path,
+       "-w", run_dir],
+      log_path: File.join(@work, "#{step}.launcher.log"), run_dir: run_dir
+    )
+    transcript_path = File.join(@work, "#{step}.console.log")
+    Cm2fe::Files.create_exclusive(transcript_path) do |transcript|
+      transcript.sync = true # so the log can be watched as the step runs
+      socket = launcher.connect_console(deadline)
+      console = Cm2fe::Console.new(socket, transcript: transcript,
+                                           terminal: terminal)
+      begin
+        yield Dialogue.new(console, deadline)
+      ensure
+        console.close
+      end
+      console.check_transcript
+    end
+    launcher.wait_for_clean_end(deadline)
+  ensure
+    launcher&.stop
+  end
+
+  # From the firmware prompt: boot the CD's MUNIX, label the disk with
+  # format, let the installer copy the miniroot to swap, and boot the
+  # miniroot single-user and writable from the firmware prompt.
+  def boot_installer(dialogue)
+    dialogue.answer("boot cdrom:d", /Enter a 1 or 2: \Z/, 600)
+    dialogue.answer("1", /Enter a 1, 2, or 3: \Z/, 300)
+    dialogue.answer("1", /format> \Z/, 120)
+    dialogue.answer("type", /enter its number\): \Z/, 60)
+    dialogue.answer("13", /format> \Z/, 60) # SUN2.1G
+    dialogue.answer("label", /continue\? \Z/, 60)
+    dialogue.answer("y", /format> \Z/, 120)
+    dialogue.answer("quit", /Enter a 1 or 2: \Z/, 1800) # copies the miniroot
+    dialogue.answer("1", FIRMWARE_PROMPT, 600)
+    dialogue.answer("boot disk:b -sw", SHELL_PROMPT, 600)
+  end
+
+  # At the miniroot's shell: suninstall's quick installation, a full
+  # install with no partitions preserved; the extraction ends in a reboot
+  # to the firmware prompt.
+  def run_suninstall(dialogue)
+    dialogue.answer("suninstall", />> \Z/, 300)
+    dialogue.answer("1", /Selection => \Z/, 300)
+    dialogue.answer("4", />> \Z/, 60)
+    dialogue.answer("vt100", /\[Y\/N\] : /, 600)
+    dialogue.answer("n", /none of the above>/, 120)
+    2.times { dialogue.answer("") } # the cursor to Full_install
+    # The confirmation screen names the choice.
+    dialogue.keys("x", /Standard Installation: Full_install.*\[Y\/N\] : /m, 120)
+    dialogue.answer("y", /Reboot now\? \[Y\/N\] : /, 7200) # extracts
+    dialogue.answer("y", FIRMWARE_PROMPT, 600)
+  end
+
+  # Boot the installed disk and answer the first boot's questions: the
+  # host name, Greenwich Mean Time, the current time as it is, no
+  # network, an empty root password and no user account.
+  def answer_first_boot(dialogue)
+    dialogue.answer("boot disk", /press the RETURN key\. \Z/, 1200)
+    dialogue.answer("2", /previous menu\./, 120)
+    dialogue.answer("", /Help/, 120)
+    dialogue.answer(@hostname, /type x\./, 120)
+    7.times { dialogue.answer("") } # the cursor to Greenwich Mean Time
+    dialogue.keys("x", /type x\./, 120)
+    # GMT itself; the next screen shows the time in the zone chosen.
+    dialogue.keys("x", /The system time is "[^"]* GMT"\..*Help/m, 120)
+    dialogue.answer("1", /Help/, 120) # accept the current time
+    dialogue.answer("2", /correct \(y\/n\)/, 120) # not on a network
+    dialogue.keys("y") # the settings are correct
+    dialogue.answer("", /Password =>/, 300)
+    dialogue.answer("", /user account\(y\/n\)/, 300) # empty root password
+    dialogue.keys("n") # no user account
+    dialogue.answer("", /login: \Z/, 1800)
+  end
+
+  def log_in_and_halt(dialogue)
+    dialogue.answer("root", /# \Z/, 120)
+    dialogue.console.terminal = Cm2fe::Console::SUNOS
+    halt(dialogue)
+  end
+
+  # Halt the guest; SunOS then powers the machine off, which ends QEMU.
+  def halt(dialogue)
+    dialogue.answer("sync; sync; halt", /Halted/, 300)
+  end
+end
+
+# Make the work directory beside output, mode 0700; returns its path
+# and its random suffix, which the failed directory's name repeats.
+def make_work_dir(output)
+  suffix = SecureRandom.alphanumeric(6)
+  work = "#{output}.work.#{suffix}"
+  Dir.mkdir(work, 0o700)
+  [work, suffix]
+rescue SystemCallError => e
+  raise Failed, "cannot make #{Cm2fe.shown_path(work)}: " \
+                "#{Cm2fe.error_text(e)}"
+end
+
+# A step's failure for the diagnostic: the message of a failure this
+# tool or the console reports, and otherwise the error's class too.
+def failure_text(error)
+  case error
+  when Failed, Cm2fe::Console::Error then error.message
+  when SystemCallError then Cm2fe.error_text(error)
+  when SignalException then "interrupted by #{signal_name(error)}"
+  else "#{error.class}: #{Cm2fe.escaped(error.message)}"
+  end
+end
+
+# Run the steps in the work directory and give it the output's name;
+# on a failure, give it the failed directory's name instead. Returns the
+# exit status. Signals reach the steps at once, but wait while a failure
+# is reported and its directory renamed, so that a second Ctrl-C cannot
+# cut the report short; such a signal is raised once that is done.
+def build(request, hostname)
+  output = request.output
+  work, suffix = make_work_dir(output)
+  builder = Build.new(request, hostname, work)
+  step = nil
+  Thread.handle_interrupt(SignalException => :never) do
+    Thread.handle_interrupt(SignalException => :immediate) do
+      STEPS.each do |known|
+        step = known.name
+        say "#{step}: started"
+        builder.public_send(known.method)
+      end
+      step = "finish"
+      if exists?(output)
+        raise Failed, "#{Cm2fe.shown_path(output)} appeared during the build"
+      end
+
+      # rename(2) would replace an empty directory made at output since
+      # the check; Ruby offers no rename that refuses to.
+      File.rename(work, output)
+    end
+  rescue StandardError, SignalException => e
+    say "step #{step} failed: #{failure_text(e)}"
+    say "its files are in #{Cm2fe.shown_path(keep_failed(work, output, suffix))}"
+    return 1
+  end
+  say "done: #{Cm2fe.shown_path(output)}"
+  0
+end
+
+# Give the work directory of a failed build the failed directory's name,
+# and return the name it has.
+def keep_failed(work, output, suffix)
+  failed = "#{output}.failed.#{suffix}"
+  File.rename(work, failed)
+  failed
+rescue SystemCallError
+  work
+end
+
+# The name of the signal behind error, such as SIGINT.
+def signal_name(error)
+  "SIG#{Signal.signame(error.signo)}"
+end
+
+# Whether path names anything, a dangling symbolic link included.
+def exists?(path)
+  File.exist?(path) || File.symlink?(path)
+end
+
+# Refuse an output whose run directories' socket paths would pass the
+# platform's limit, which the launcher would refuse only once a step has
+# begun. The suffix of the work directory's name is six characters.
+def check_socket_paths(output)
+  longest = STEPS.map(&:name).max_by(&:length)
+  socket = File.join(File.expand_path("#{output}.work.XXXXXX"), "run-#{longest}",
+                     "monitor.sock")
+  return if Cm2fe::Host.socket_path_fits?(socket)
+
+  raise Failed, "#{Cm2fe.shown_path(output)} is too long a name: the " \
+                "runs' socket paths would pass the " \
+                "#{Cm2fe::Host::SOCKET_PATH_BYTES - 1}-byte limit"
+end
+
+def main(argv)
+  request = parse_arguments(argv)
+  raise Failed, "#{Cm2fe.shown_path(request.output)} exists" \
+    if exists?(request.output)
+
+  check_socket_paths(request.output)
+  hostname = configured_hostname(request.config_path)
+  request.inputs.each do |letter, path|
+    check_input(letter, path, PINNED.fetch(letter))
+  end
+  build(request, hostname)
+rescue UsageError => e
+  warn "cm2-mkimage: #{e.message}"
+  warn USAGE
+  1
+rescue Failed => e
+  say e.message
+  1
+rescue SignalException => e
+  say "interrupted by #{signal_name(e)}"
+  1
+end
+
+exit main(ARGV) if $PROGRAM_NAME == __FILE__
