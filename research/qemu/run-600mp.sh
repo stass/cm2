@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # An interactive SunOS session on QEMU's SPARCserver 600MP model with the
-# cm2-qemu patches, the guest's console on the terminal.
+# cm2-qemu fork, the guest's console on the terminal.
 #
 #   QEMU=PATCHED-QEMU run-600mp.sh [-f | -r] [-s] WORKDIR SESSIONDIR [-- QEMU ARGUMENT...]
 #
@@ -28,10 +28,10 @@
 # model, which lets the CM software's cold boot run until it waits for the
 # sequencer (research survey section 11); given with -f, -r wins.
 #
-# Without -f or -r any build of the cm2-qemu patches serves. -f and -r
-# need the socket-channel build, QEMU built from cm2-qemu commit a69cf87,
-# the only patch set whose VME interface has the "febi" property that
-# febi-responder.rb needs; given another QEMU, they stop before starting
+# Without -f or -r any build of the cm2-qemu fork serves. -f and -r
+# need the socket-channel build, QEMU built from commit a69cf87 of the
+# archived cm2-qemu-patches repository, the only build whose VME
+# interface has the "febi" property that febi-responder.rb needs; given another QEMU, they stop before starting
 # anything (research-methods section 6).
 #
 # Arguments after "--" go to QEMU; for example
@@ -76,7 +76,7 @@ shift $((OPTIND - 1))
 if [ $# -gt 2 ] && [ "$3" != -- ]; then
 	usage
 fi
-: "${QEMU:?set QEMU to the qemu-system-sparc built with the cm2-qemu patches}"
+: "${QEMU:?set QEMU to the qemu-system-sparc built from the cm2-qemu fork}"
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(cd "$1" && pwd)
 session=$2
@@ -98,7 +98,7 @@ if $febi; then
 	vme_properties=$("$QEMU" -device sun4m-vme,help </dev/null) ||
 	    fail "cannot run $QEMU"
 	printf '%s\n' "$vme_properties" | grep -q '^ *febi=' ||
-	    fail "-f and -r need the socket-channel build, cm2-qemu a69cf87;" \
+	    fail "-f and -r need the socket-channel build, cm2-qemu-patches a69cf87;" \
 	        "$QEMU has no sun4m-vme.febi property (research-methods section 6)"
 fi
 

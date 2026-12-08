@@ -2,13 +2,13 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# An end-to-end smoke test of cm2 run with the real patched QEMU of a
+# An end-to-end smoke test of cm2 run with the real QEMU of a
 # cm2-qemu installation, named by CM2_QEMU; skipped, with a message, when
 # CM2_QEMU is unset. The machine is the cm2-emu that CM2_EMU names, or
 # else the fake of fake-cm2-emu.rb, which answers felink's HELLO and
 # yields as the real machine would. The installation's vme-remote must speak
 # the protocol as cm2-qemu docs/interop/vme-remote.rst gives it and take its
-# character device through its chardev property (cm2-qemu patch 7,
+# character device through its chardev property (cm2-qemu commit 7,
 # design-frontend.md section 15); an earlier one refuses the launcher's vector
 # or fails at HELLO.
 #

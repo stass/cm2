@@ -9,7 +9,9 @@
 #
 # The test's own output is shown only when it fails, followed by
 # "CHECK: TEST failed" and exit status 1; a test that passes prints
-# "CHECK: TEST: ok".
+# "CHECK: TEST: ok", then each line of its output that starts with
+# "skip:", indented, so that a test that skipped itself is not mistaken
+# for one that ran.
 
 if [ $# -ne 2 ]; then
 	echo "usage: sh $0 check test" >&2
@@ -24,3 +26,4 @@ if ! output=$(ruby "$test" 2>&1); then
 	exit 1
 fi
 echo "$check: $test: ok"
+printf '%s\n' "$output" | sed -n 's/^\(skip:.*\)$/    \1/p'

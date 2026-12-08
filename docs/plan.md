@@ -440,7 +440,7 @@ below are that document's):
   generic VME bus with a test slave, the 600MP's VME interface, and the
   forwarding slave `vme-remote` with the protocol's specification, which
   is offered upstream as an RFC once the first two have merged; and the
-  patch set's fixes to the SPARC CPU and the clock (MXCC stream
+  fixes to the SPARC CPU and the clock (MXCC stream
   registers, synchronous fault reporting, deterministic guest writes to
   the RTC) (§6.1 to §6.4, §15);
 - the vme-remote protocol 1.1 over felink, specified in cm2-qemu's

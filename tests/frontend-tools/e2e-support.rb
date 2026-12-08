@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # What the end-to-end tests share, the tests that run the real launcher
-# with the real cm2-emu and the real patched QEMU of a cm2-qemu
+# with the real cm2-emu and the real QEMU of a cm2-qemu
 # installation (test-launcher-e2e.rb and, through coldboot-support.rb,
 # the cold-boot tests test-launcher-coldboot*.rb): where the three
 # programs are, the host-time bounds every run shares, the import of a
@@ -11,7 +11,7 @@
 #
 # CM2_QEMU names the installation, of a cm2-qemu whose vme-remote speaks the
 # protocol as cm2-qemu docs/interop/vme-remote.rst gives it and takes its
-# character device through its chardev property (cm2-qemu patch 7,
+# character device through its chardev property (cm2-qemu commit 7,
 # design-frontend.md section 15); an earlier one refuses the launcher's
 # vector or fails at HELLO. Each test skips itself when CM2_QEMU is
 # unset. The machine is the cm2-emu that CM2_EMU

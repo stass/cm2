@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # The full-system front end end to end: cm2 run with the real cm2-emu and
-# the real patched QEMU of a cm2-qemu installation, which the launcher
+# the real QEMU of a cm2-qemu installation, which the launcher
 # starts and connects over felink, in two steps.
 #
 # 1. The firmware reaches the FEBI. "cm2 run -f -B 64" on a fresh session

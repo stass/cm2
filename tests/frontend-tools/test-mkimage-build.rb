@@ -5,7 +5,7 @@
 # 8,192 processors from the SunOS 4.1.4 CD that CM2_SUNOS_CD names and
 # the three CMSS archives that CM2_CMSS61_ZIP, CM2_CMSS611_ZIP and
 # CM2_CMSS612_ZIP name, with the real launcher, the build's cm2-emu and
-# the patched QEMU of the installation CM2_QEMU names. The test checks
+# the QEMU of the installation CM2_QEMU names. The test checks
 # that the tool exits 0 and leaves the image directory alone beside it,
 # holding the image, its manifest, build-info, the symbol file and the
 # console and setup logs, read-only.
@@ -32,7 +32,7 @@ TEST_NAME = "test-mkimage-build"
 MKIMAGE = File.join(TOOLS_DIR, "cm2-mkimage")
 CONFIG = File.join(TOOLS_DIR, "conf", "cm2-8k.conf")
 INPUTS = {
-  "-s" => "CM2_SUNOS_CD", "-b" => "CM2_CMSS61_ZIP",
+  "-C" => "CM2_SUNOS_CD", "-b" => "CM2_CMSS61_ZIP",
   "-t" => "CM2_CMSS611_ZIP", "-d" => "CM2_CMSS612_ZIP"
 }.freeze
 

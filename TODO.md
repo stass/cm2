@@ -719,6 +719,15 @@ history records them.
   file; on a file system without hard links it names a path that holds
   nothing. Have the launcher learn the name serve kept, for example from
   `ended` or a line on standard error, and record that.
+- **[Low] Front end: `cm2-mkimage`'s verify step parses the generator's
+  text** (`tools/frontend/cm2-mkimage` `check_attach_lines()`,
+  `KERNEL_CONFIG_LINE`; `tools/frontend/lib/cm2fe/guest_config.rb`;
+  `docs/design-frontend.md` §6.9). The step takes the units, their
+  addresses and vectors from the generated `kernel-config` text by a
+  regular expression, so a change of the text's format breaks the check
+  and not the generator's own tests. Have `GuestConfig` return the units
+  as structured values (`febi_units` and the vector and address of each)
+  and compare the attach lines with those.
 - **[Low] Front end: the exact-stamp rule for DETACH lives in the
   session, not the funnel** (`src/felink/session.c` `handle_detach()`;
   `src/frontend/funnel.c` `fe_end_time_valid()`;
@@ -777,7 +786,7 @@ history records them.
   transfer whose IOMMU mapping points anywhere but main memory, the MBus's
   reserved spaces and SBus slaves with an error acknowledge (S4MARCH
   §10.4). QEMU's model translates every valid entry into the whole system
-  address space (36-bit with cm2-qemu patch 8), so DVMA reaches VME space
+  address space (36-bit with cm2-qemu commit 8), so DVMA reaches VME space
   and other device registers.
   cm2-qemu's VME interface refuses every master but the CPU itself. Worth
   proposing the check upstream.
@@ -795,7 +804,7 @@ history records them.
   no such check. For the user to report upstream if they wish, with the
   same check, made before anything changes, as the fix.
 - **[Low] Front end: no test reaches vme-remote's close for a cycle
-  that starts before its last completion** (cm2-qemu patch 7, test
+  that starts before its last completion** (cm2-qemu commit 7, test
   `remote-time-limit`; `docs/design-frontend.md` §6.4, *One send
   function*, and §11.5). Only `xen-load-devices-state` can turn the
   clock back under a live exchange, and QEMU 11.1.2 aborts in
@@ -804,8 +813,8 @@ history records them.
   upstream, and un-skip the test once QEMU is fixed. Until then, give
   the close a focused test in cm2-qemu that turns the device's clock
   back without the Xen loader.
-- **[Low] Front end: offer cm2-qemu patch 3 (bypass ASIs) upstream**
-  (cm2-qemu patch 3; `docs/design-frontend.md` §6.2, §15). Upstream
+- **[Low] Front end: offer cm2-qemu commit 3 (bypass ASIs) upstream**
+  (cm2-qemu commit 3; `docs/design-frontend.md` §6.2, §15). Upstream
   QEMU performs loads and stores through ASIs 0x21 to 0x2F in a helper
   outside the I/O path, with unspecified attributes, so a device that
   reads the virtual clock during one makes QEMU exit with "Bad icount
@@ -813,14 +822,14 @@ history records them.
   4.1.4 programs through ASI 0x2F). Patch 3 ends the translation block
   after such an instruction and gives the access the CPU's attributes.
 - **[Medium] cm2-qemu: vme-remote's exchange survives a load** (cm2-qemu
-  patch 7, `hw/vme/vme-remote.c`; `docs/design-frontend.md` §§5.8, 6.4,
+  commit 7, `hw/vme/vme-remote.c`; `docs/design-frontend.md` §§5.8, 6.4,
   11.5; cm2-qemu `docs/interop/vme-remote.rst` *Resuming*). The device
   migrates its exchange and applies it after a load with no check, so a
   snapshot from a QEMU with a larger quantum, or a crafted one, trips the
   assertions in `vme_remote_send`, `vme_remote_bus_reset` and
   `vme_remote_set_levels`, a host abort; and after a `loadvm` the
   rolled-back guest talks to a live FEBI, where a cycle stamped before the
-  live last completion breaks the bus's completion check (patch 5,
+  live last completion breaks the bus's completion check (commit 5,
   `vme_bus_check_completion`), another abort. Rebuild it as the design gives
   it, so that no load but `xen-load-devices-state` reaches a live exchange:
   (1) the states awaiting, attached and ended, with an empty image, every
@@ -839,16 +848,16 @@ history records them.
   place, since no cm2-qemu release has shipped vme-remote (design-frontend
   §5.8). Tests `remote-resume` and `remote-loadvm`.
 - **[Low] cm2-qemu: the VME bus and vme-remote keep their times in range**
-  (cm2-qemu patches 5 and 7, `hw/vme/vme-bus.c`, `hw/vme/vme-remote.c`;
+  (cm2-qemu commits 5 and 7, `hw/vme/vme-bus.c`, `hw/vme/vme-remote.c`;
   `docs/design-frontend.md` §§5.8, 6.1, 6.4, 11.5; cm2-qemu
   `docs/interop/vme-remote.rst` *Frames*, *Time rules*). Nothing bounds the
   bus's times: a clock or busy-until time that a crafted snapshot sets near
   2^63 makes the bus's start plus its period overflow, signed overflow in
-  our own code, and vme-remote admits any quantum. In patch 5, add
+  our own code, and vme-remote admits any quantum. In commit 5, add
   `VME_TIME_LIMIT` (2^62) and `VME_PERIOD_MAX` (2^60): a cycle that would
   start at or past the limit ends with `VME_BERR` at `now`, reaching no
   slave and leaving `busy_until`, a bus reset there calls no slave, and
-  `vme_bus_init()` asserts the period's range. In patch 7, realize refuses a
+  `vme_bus_init()` asserts the period's range. In commit 7, realize refuses a
   `quantum-ns` above 2^60, and the send function closes the connection
   without a frame instead of sending a stamp of 2^62 or later. Tests
   `vme-time-limit`, vme-remote's qtest at the end of the time range, and
@@ -1481,8 +1490,9 @@ history records them.
   (`research/qemu/febi-responder.rb`, `test-febi-responder.rb`,
   `febi-echo.c`, `febi-compare.rb`, `run-febi-test.sh`,
   `run-600mp.sh -f` and `-r`; `docs/research-methods.md` §6). The tools
-  speak the socket channel of cm2-qemu a69cf87, which the cm2-qemu patch
-  set has not had since dc0b458: its vme-remote forwards the FEBI window
+  speak the socket channel of commit a69cf87 of the archived patch-set
+  repository, cm2-qemu-patches, which the cm2-qemu fork has not had since
+  commit dc0b458 of that repository: its vme-remote forwards the FEBI window
   over the vme-remote protocol. `cm2 run` connects that vme-remote to
   `cm2-emu serve`, and `tests/frontend-tools/test-launcher-e2e.rb` boots
   the round-trip disk through it, but no dated record repeats research
@@ -1506,8 +1516,8 @@ history records them.
   offset of a time the guest wrote and the time the guest stopped the
   clock (QEMU 11.1.2 `hw/rtc/m48t59.c:525-535`), so a guest that set its
   clock reads another time after a paired snapshot's restore. Add the
-  subsection and its qtest to the cm2-qemu patch series, committed in
-  that repository only, before paired snapshots are built.
+  subsection and its qtest to the cm2-qemu fork (branch `cm2`), committed
+  in that repository only, before paired snapshots are built.
 - **[Low] Array: bundles no part takes part in cost a little more
   with the one pass for bundles that latch** (`src/array/decode.c`
   `array_decode_bundle()`, `decode_cycle()`, `src/array/array.c`
@@ -1578,11 +1588,11 @@ history records them.
   functions in a hand-written header; or link-time optimization for
   `src/seq/`. Decide once the `cm2-bench` microword workloads exist, from
   numbers on an idle host.
-- **[Medium] cm2-qemu: vme-remote for upstream** (cm2-qemu patch 7:
+- **[Medium] cm2-qemu: vme-remote for upstream** (cm2-qemu commit 7:
   `hw/vme/vme-remote.c`, its Kconfig and meson entries, `build.sh`, the test
   server and tests; `docs/design-frontend.md` §§6.4, 7.4, 11.5, 15; cm2-qemu
   `docs/interop/vme-remote.rst`). Committed in cm2-qemu only, never pushed,
-  on top of 81df728, which sends `instruction_ns` and caps BYE. (1) A
+  on top of commit 4553d69 of cm2-qemu-patches, which sends `instruction_ns` and caps BYE. (1) A
   `chardev` property in place of `fd`: realize refuses a character device
   that is not a socket or is not connected; the frontend registers an event
   handler and no read handler, and the handler ends the exchange at the
@@ -1622,7 +1632,7 @@ history records them.
   README names the vme-remote protocol and `docs/interop/vme-remote.rst`,
   not felink 1.1. The RFC itself waits for changes 5 and 6 to merge
   (`docs/design-frontend.md` §15).
-- **[Low] cm2-qemu: two reply rules for the next round** (cm2-qemu patch 7,
+- **[Low] cm2-qemu: two reply rules for the next round** (cm2-qemu commit 7,
   `vme_remote_take_hello_reply()` and the REPLY check, test
   `remote-hello-rules`; cm2-qemu `docs/interop/vme-remote.rst`
   *HELLO_REPLY*, *Flags*, *Pausing*). (1) `vme_remote_take_hello_reply()`
@@ -1638,9 +1648,10 @@ history records them.
 - **[Low] QEMU: send the two standalone icount fixes upstream** (QEMU
   `accel/tcg/icount-common.c` `icount_configure`; `system/cpu-timers.c`
   `timer/icount`; `docs/design-frontend.md` §§6.4, 15, 17.1, decisions
-  M18, M19). cm2-qemu's `upstream/` holds two independent patches
-  against QEMU 11.1.2, each with a functional test, outside its numbered
-  series: `icount: refuse shift=auto with sleep=off or align=on`
+  M18, M19). cm2-qemu's branches `upstream/icount-shift-auto-checks` and
+  `upstream/icount-validate-migration` hold two independent fixes, each
+  one commit on QEMU's `master` with a functional test, outside the nine
+  numbered commits: `icount: refuse shift=auto with sleep=off or align=on`
   (`icount_configure` tested the globals before setting them from the
   option), and `icount: validate the icount state loaded from a
   migration stream` (a post-load hook on `timer/icount` refuses a shift

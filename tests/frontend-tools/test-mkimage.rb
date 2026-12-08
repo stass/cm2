@@ -31,36 +31,36 @@ end
 
 # ---- the command line ----------------------------------------------------
 
-request = parse_arguments(%w[-c conf -o out -s cd -q qemu -b b -t t -d d])
+request = parse_arguments(%w[-c conf -o out -C cd -q qemu -b b -t t -d d])
 check("every option's value lands in the request",
       request == Request.new(config_path: "conf", output: "out",
                              qemu_dir: "qemu",
-                             inputs: { "s" => "cd", "b" => "b", "t" => "t",
+                             inputs: { "C" => "cd", "b" => "b", "t" => "t",
                                        "d" => "d" }),
       request.inspect)
 
-request = parse_arguments(%w[-cconf -oout -scd -bb -tt -dd])
+request = parse_arguments(%w[-cconf -oout -Ccd -bb -tt -dd])
 check("values may be attached to their letters",
       request.config_path == "conf" && request.output == "out" &&
-        request.inputs == { "s" => "cd", "b" => "b", "t" => "t", "d" => "d" } &&
+        request.inputs == { "C" => "cd", "b" => "b", "t" => "t", "d" => "d" } &&
         request.qemu_dir.nil?,
       request.inspect)
 
 ARCHIVES = %w[-b b -t t -d d].freeze
 {
-  %w[-o out -s cd] + ARCHIVES => "-c is required",
-  %w[-c conf -s cd] + ARCHIVES => "-o is required",
-  %w[-c conf -o out] + ARCHIVES => "-s is required",
-  %w[-c conf -o out -s cd -t t -d d] => "-b is required",
-  %w[-c conf -o out -s cd -b b -d d] => "-t is required",
-  %w[-c conf -o out -s cd -b b -t t] => "-d is required",
-  %w[-c conf -o out -s cd -x y] + ARCHIVES => "unknown option -x",
-  %w[-c conf -o out -s cd -c again] + ARCHIVES => "-c given more than once",
-  ARCHIVES + %w[-c conf -o out -s] => "-s needs a value",
-  %w[-c conf -o out -s cd extra] + ARCHIVES => "cm2-mkimage takes no operands",
-  %w[-c conf -o out -s cd --] + ARCHIVES => "unknown option --",
-  ["-c", "conf", "-o", "out", "-s", "cd", "-\xff".b] => 'unknown option -\xff',
-  ["-c", "conf", "-o", "", "-s", "cd", *ARCHIVES] => "-o names no directory"
+  %w[-o out -C cd] + ARCHIVES => "-c is required",
+  %w[-c conf -C cd] + ARCHIVES => "-o is required",
+  %w[-c conf -o out] + ARCHIVES => "-C is required",
+  %w[-c conf -o out -C cd -t t -d d] => "-b is required",
+  %w[-c conf -o out -C cd -b b -d d] => "-t is required",
+  %w[-c conf -o out -C cd -b b -t t] => "-d is required",
+  %w[-c conf -o out -C cd -x y] + ARCHIVES => "unknown option -x",
+  %w[-c conf -o out -C cd -c again] + ARCHIVES => "-c given more than once",
+  ARCHIVES + %w[-c conf -o out -C] => "-C needs a value",
+  %w[-c conf -o out -C cd extra] + ARCHIVES => "cm2-mkimage takes no operands",
+  %w[-c conf -o out -C cd --] + ARCHIVES => "unknown option --",
+  ["-c", "conf", "-o", "out", "-C", "cd", "-\xff".b] => 'unknown option -\xff',
+  ["-c", "conf", "-o", "", "-C", "cd", *ARCHIVES] => "-o names no directory"
 }.each do |argv, message|
   error = raised(UsageError) { parse_arguments(argv) }
   check("#{Cm2fe.escaped(argv.join(' '))}: refused with #{message.inspect}",
@@ -152,11 +152,11 @@ Dir.mktmpdir("mkimage-", "/tmp") do |dir|
                 known_bad: {})
 
   check("the pinned file passes",
-        raised(Failed) { check_input("s", good, pin) }.nil?)
+        raised(Failed) { check_input("C", good, pin) }.nil?)
 
   same_size = File.join(dir, "same-size")
   File.write(same_size, "the pinned contentz\n")
-  error = raised(Failed) { check_input("s", same_size, pin) }
+  error = raised(Failed) { check_input("C", same_size, pin) }
   check("a file of the right size and another hash is refused",
         error&.message&.include?("SHA-256 " \
                                  "#{Digest::SHA256.file(same_size).hexdigest}" \
@@ -167,9 +167,9 @@ Dir.mktmpdir("mkimage-", "/tmp") do |dir|
                        Digest::SHA256.file(same_size).hexdigest =>
                          "is the known damaged copy"
                      })
-  error = raised(Failed) { check_input("s", same_size, bad_pin) }
+  error = raised(Failed) { check_input("C", same_size, bad_pin) }
   check("a known bad copy is refused with its reason",
-        error&.message == "-s #{same_size} is the known damaged copy",
+        error&.message == "-C #{same_size} is the known damaged copy",
         error.inspect)
 
   shorter = File.join(dir, "shorter")
@@ -195,26 +195,26 @@ Dir.mktmpdir("mkimage-", "/tmp") do |dir|
                           "directory",
         error.inspect)
 
-  error = raised(Failed) { check_input("s", dir, pin) }
+  error = raised(Failed) { check_input("C", dir, pin) }
   check("a directory is refused",
-        error&.message == "-s #{dir}: not a regular file", error.inspect)
+        error&.message == "-C #{dir}: not a regular file", error.inspect)
 
   # The tool itself: every refusal is one diagnostic line (and the usage
   # for a bad command line), exit status 1, and nothing beside the output.
   output = File.join(dir, "out", "image")
   Dir.mkdir(File.dirname(output))
   # Each archive option names the short file. The inputs are checked in
-  # the order -s, -b, -t, -d, so a refusal of -s comes first.
+  # the order -C, -b, -t, -d, so a refusal of -C comes first.
   archives = ["-b", shorter, "-t", shorter, "-d", shorter]
   [
     [[], "-c is required"],
-    [["-c", CONFIG, "-o", output, "-s", missing, *archives],
-     "-s #{missing}: cannot open"],
-    [["-c", CONFIG, "-o", output, "-s", shorter, *archives],
-     "-s #{shorter}: 6 bytes, not the #{PINNED['s'].bytes}"],
-    [["-c", missing, "-o", output, "-s", shorter, *archives],
+    [["-c", CONFIG, "-o", output, "-C", missing, *archives],
+     "-C #{missing}: cannot open"],
+    [["-c", CONFIG, "-o", output, "-C", shorter, *archives],
+     "-C #{shorter}: 6 bytes, not the #{PINNED['C'].bytes}"],
+    [["-c", missing, "-o", output, "-C", shorter, *archives],
      "-c #{missing}: cannot open"],
-    [["-c", CONFIG, "-o", File.join(dir, "o" * 100), "-s", shorter, *archives],
+    [["-c", CONFIG, "-o", File.join(dir, "o" * 100), "-C", shorter, *archives],
      "#{File.join(dir, "o" * 100)} is too long a name"]
   ].each do |argv, message|
     err, status = run_mkimage(dir, *argv)
@@ -227,7 +227,7 @@ Dir.mktmpdir("mkimage-", "/tmp") do |dir|
   end
 
   Dir.mkdir(output)
-  err, status = run_mkimage(dir, "-c", CONFIG, "-o", output, "-s", shorter,
+  err, status = run_mkimage(dir, "-c", CONFIG, "-o", output, "-C", shorter,
                             *archives)
   check("an existing output is refused before the inputs are read",
         status.exitstatus == 1 &&

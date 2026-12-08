@@ -457,8 +457,8 @@ SunOS machine [methods §1]:
 - **QEMU 11.1.2**, built from its release tarball (SHA-256
   `731b5681e4bb18be313231579b8efd0296c5b015fa36dc533874b639ba838016`)
   with these patches [survey §17]:
-  - the `cm2-qemu` patches 0001 (VME) and 0002 (MXCC), at cm2-qemu commit
-    1008103;
+  - the `cm2-qemu` patches 0001 (VME) and 0002 (MXCC), at commit 1008103
+    of the archived patch-set repository, cm2-qemu-patches;
   - one further local patch, `0003-fsr-rd.patch` (SHA-256
     `2ef7ea0f9b7f28e10752038916a3d8e19035d66db5fd4e827bd1dc4187cf9694`),
     kept in `historical/scripts/lucid-qemu/`.
@@ -471,7 +471,7 @@ descriptions never use, and says that unused fields are ignored. The
 patch therefore makes QEMU accept any `rd` for these two instructions on
 32-bit SPARC [survey §17.4]. *Unknown:* whether the SuperSPARC chip
 itself ignores the field [survey §17.4].
-The cm2-qemu patch set carries the same change as its patch 9, so
+The cm2-qemu fork carries the same change as its commit 9, so
 the launcher's QEMU runs the band without the local patch.
 
 ### 4.6 cm2's own tools
@@ -933,11 +933,11 @@ runs in. A reproduction needs the following.
 
 **Tools outside the tree:**
 
-- QEMU 11.1.2 with the `cm2-qemu` patches, a separate repository
+- the `cm2-qemu` fork of QEMU (branch `cm2`), a separate repository
   [methods §6];
 - the local patch `0003-fsr-rd.patch`, kept in
   `historical/scripts/lucid-qemu/` [survey §17], which the cm2-qemu
-  patch set carries as its patch 9.
+  fork carries as its commit 9.
 
 **Not in cm2's own tree, stated plainly.** The scripts that do the
 rebuild are kept in the `historical/` repository, not in cm2's tree:

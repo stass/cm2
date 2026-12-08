@@ -63,7 +63,7 @@ Decisions every reader must know:
   (`hw/vme/`), the 600MP's VME interface on that bus (`sun4m-vme`), and
   a generic forwarding slave (`vme-remote`) that knows nothing about the
   FEBI. The first two are offered to QEMU first; vme-remote follows as
-  an RFC once they are merged, and cm2-qemu carries it as a patch
+  an RFC once they are merged, and cm2-qemu carries it as a commit
   meanwhile (sections 6.1 to 6.4, 15; decision Q3, section 17.2).
 - **A protocol for any VME slave: vme-remote.** Fixed-size little-endian
   frames on a QEMU socket character device, which the launcher opens on an
@@ -281,7 +281,7 @@ This design reuses:
   control channel (`chardev/char-socket.c`,
   `backends/tpm/tpm_emulator.c`; section 6.4), the qtest accelerator for
   vme-remote's upstream test (section 11.5), and the MXCC fix of
-  cm2-qemu's patch set (section 15);
+  cm2-qemu's commit 1 (section 15);
 - from OpenBIOS: the source in the pinned QEMU release, for the patched
   firmware, and QEMU's bundled build, unmodified, with the NVRAM script
   of `research/qemu/nvramrc-600mp.sh` (section 6.13);
@@ -574,8 +574,8 @@ FEBI whose CM side is disconnected and runs on (section 6.4).
 | image builder `cm2-mkimage`, console harness `cm2-guest`, exchange-disk tool `cm2-xchg`, and their library | cm2, `tools/frontend/` | Ruby 3.2 or later, standard library only |
 | scripts that run inside SunOS | cm2, `tools/frontend/guest/` | Bourne shell, the SunOS 4.1.4 `/bin/sh` subset |
 | test programs that run inside SunOS, built there | cm2, `tests/data/guest-programs/` | any language the guest builds and runs: K&R C for SunOS's `cc`, CM Fortran, *Lisp, the shell |
-| VME bus, test slave, 600MP VME interface, SPARC fault reporting, MMU-bypass ASI accesses, guest clock writes, MXCC fix | cm2-qemu patches, written for upstream QEMU | C, QEMU's style |
-| `vme-remote`, with its qtest, its device page and the protocol's specification, `docs/interop/vme-remote.rst` | cm2-qemu patch 7, written for upstream QEMU and offered as an RFC once changes 5 and 6 are merged (section 15) | C, QEMU's style; reStructuredText |
+| VME bus, test slave, 600MP VME interface, SPARC fault reporting, MMU-bypass ASI accesses, guest clock writes, MXCC fix | cm2-qemu commits 1 to 6, 8 and 9, written for upstream QEMU | C, QEMU's style |
+| `vme-remote`, with its qtest, its device page and the protocol's specification, `docs/interop/vme-remote.rst` | cm2-qemu commit 7, written for upstream QEMU and offered as an RFC once changes 5 and 6 are merged (section 15) | C, QEMU's style; reStructuredText |
 | the patched OpenBIOS and its build (section 6.13) | cm2-qemu | C, Forth, POSIX `sh` |
 | research tools | `research/qemu/` | as they are |
 
@@ -659,9 +659,7 @@ file holds one concern:
 | `files.rb` | the library's file funnels (section 10.4): `Cm2fe::Files.open_input`, the one function that opens a file the launcher reads, without blocking and without taking a controlling terminal, refusing on the open descriptor anything but a regular file within the caller's size limit; `Files.create_exclusive`, the one function that creates a file; and `Files.publish`, which writes a whole file under a temporary name and then gives it its name |
 | `console.rb` | `cm2-guest`'s console driver (section 6.10) |
 | `xchg.rb` | the exchange disk's writer and strict reader (sections 5.6, 10.2) |
-| `recipe.rb` | the image builder's recipe: its inputs' hashes and sizes, members, modes and console scripts (section 6.9) |
-| `zip.rb` | the image builder's zip reader (section 6.9) |
-| `tape.rb` | the image builder's reader of tape 1's image (section 6.9) |
+| `payload.rb` | the image builder's payload: which members of the three archives go to the guest, the reader of tape 1's SIMH image, the check of what was taken against the recipe's sizes and hashes, and the layout of the payload directory that `guest/setup.sh` installs from inside the guest (section 6.9) |
 
 **The control module.** The report reader keeps its facts from the
 reports and the requests alone (section 6.8, *Reports*):
@@ -1044,7 +1042,7 @@ with no side effect.
   and so does its instruction fetch from I/O memory, which takes the same
   load path (section 6.2; `accel/tcg/translator.c:494-502`,
   `accel/tcg/cputlb.c:2869-2872`); its loads and stores through the
-  MMU-bypass ASIs pass the same clear attributes (cm2-qemu patch 3,
+  MMU-bypass ASIs pass the same clear attributes (cm2-qemu commit 3,
   `sparc_bypass_attrs` in `target/sparc/ldst_helper.c`); every other
   master in the SS-600MP
   model leaves them unspecified or marks itself a debugger (section
@@ -1277,7 +1275,7 @@ is licensed GPL-2.0-or-later, the license QEMU gives every file that
 names no other (QEMU `LICENSE`, point 2), so that QEMU can carry it as
 its documentation; its SPDX line and its copyright line are part of the
 text. The text lives only in the cm2-qemu repository, as QEMU's
-`docs/interop/vme-remote.rst`, added by the patch that adds
+`docs/interop/vme-remote.rst`, added by the commit that adds
 `vme-remote` (section 15, change 7); cm2's tree holds no copy and no
 GPL file (design §2.1). cm2's code implements the protocol and does not
 derive from the text: no code or table is generated from it. A protocol
@@ -2621,9 +2619,9 @@ attributes that QEMU passes with every access (QEMU
   the MMU, PA<35:32> from the ASI's low four bits [S4MARCH §3.2.1], and
   SunOS 4.1.4's kernel programs the interface's control register through
   ASI 0x2F early in its boot (observed on the SS-600MP model, as
-  cm2-qemu's patch 3 records). QEMU performs these accesses in a helper,
+  cm2-qemu's commit 3 records). QEMU performs these accesses in a helper,
   outside the TLB (the 0x21 to 0x2F cases of `helper_ld_asi` and
-  `helper_st_asi`, `target/sparc/ldst_helper.c`). cm2-qemu's patch 3
+  `helper_st_asi`, `target/sparc/ldst_helper.c`). cm2-qemu's commit 3
   gives them the CPU's clear attributes and ends the translation block
   after every instruction whose immediate ASI lies in that range
   (`translator_io_start()` in `resolve_asi()`,
@@ -2778,7 +2776,7 @@ primitive does it, in the interface, with one hold record per CPU
    completes and no further one starts. A failing read that completes
    at the current time is held too: TCG gives back the faulting
    instruction's time, so without the hold the trap handler would start
-   one instruction early (cm2-qemu patch 6, `sun4m_vme_hold`).
+   one instruction early (cm2-qemu commit 6, `sun4m_vme_hold`).
 2. When the timer fires, forget the hold, and call `cpu_resume()` if the
    VM is running (`runstate_is_running()`). If it is not, the CPU stays
    stopped, and QEMU resumes it with every other CPU when the VM starts.
@@ -2899,7 +2897,7 @@ vme-remote stamps no frame before its last completion.
 
 ### 6.4 The forwarding slave
 
-`vme-remote` (`hw/vme/vme-remote.c`, cm2-qemu patch 7, written for
+`vme-remote` (`hw/vme/vme-remote.c`, cm2-qemu commit 7, written for
 upstream QEMU) is a VME slave that forwards its cycles as the client of
 the vme-remote protocol, over a socket character device. It knows a
 window, a quantum and a connection, and nothing about the FEBI or cm2.
@@ -3031,8 +3029,8 @@ ASCII written as `?` (`vme-remote.rst` *QEMU's client*).
 `QEMU_FULL_VERSION` is the release, followed, in a build configured
 with `--with-pkgversion`, by that package version in parentheses (QEMU
 `scripts/qemu-version.sh`). cm2-qemu's build passes its revision as the
-package version, so a cm2-qemu QEMU sends `QEMU 11.1.2 (cm2-qemu
-REVISION)` and prints the same version for `-version` (section 7.4).
+package version, so a cm2-qemu QEMU sends `QEMU VERSION (cm2-qemu
+REVISION)`, VERSION being the QEMU version of the fork's base, and prints the same version for `-version` (section 7.4).
 The device names nothing of cm2.
 
 **Waiting with the global lock.** Every frame is sent, and its reply read
@@ -3171,7 +3169,7 @@ and hold phases of all of them (QEMU `docs/devel/reset.rst`,
 reply reach the interrupt controller after the controller's own reset
 has cleared it, whatever order the devices reset in, and a snapshot
 load has ended the exchange before the interface's exit phase resets
-the bus (cm2-qemu patch 6, `sun4m_vme_reset_exit`). The exit phase
+the bus (cm2-qemu commit 6, `sun4m_vme_reset_exit`). The exit phase
 changes no level, so invariant I3 holds (cm2-qemu test
 `remote-reset-levels`).
 
@@ -4741,7 +4739,7 @@ runs in the guest.
 
 | Input | Option | Pinned size and SHA-256 | What the builder takes |
 |---|---|---|---|
-| SunOS 4.1.4 CD image | `-s` | 329,297,920 bytes, `559c8455...`: the Internet Archive dump (research survey §10); the WinWorld image `7b9b092a...` is refused with a message that names its damage | the installation |
+| SunOS 4.1.4 CD image | `-C` | 329,297,920 bytes, `559c8455...`: the Internet Archive dump (research survey §10); the WinWorld image `7b9b092a...` is refused with a message that names its damage | the installation |
 | ARC61, Bitsavers `cmss61.zip` | `-b` | 296,751,809 bytes, `ddf21d8b...` (research survey §11, §41) | the 41 base programs, from tape 1's runtime file (below) |
 | ARC611, Bitsavers `cmss611.zip` | `-t` | 60,615,199 bytes, `85ca0e10...` (research survey §11) | the runtime tree `cmss611/extracted/cm-runtime-6104/` (research survey §3.2), and from it the driver's `sys/cm_acct.c` and the symbol file `microcode-cm2/paris-ucode.mis` |
 | ARC612, Bitsavers `cmss612.zip` | `-d` | 124,283,886 bytes, `bdd2e67f...` (research survey §12) | the driver kit in `cmss612/extract/cm-runtime-6104/sys/`: `cm.c`, `cmreg.h`, `cmsoft.h`, `cmioctl.h`, `cmacct.h`, `nexus-code.h`, `attach.h`, `files.cm`, `MAKEDEV.cm`, `sun4-4.1.2/kern_exit.o.sun4m`, and two blocks of `sun4-4.1.2/conf.c` (below) |
@@ -5462,7 +5460,7 @@ from the host socket through slirp to frames that `le0` receives.
 **The interface.** QEMU's sun4m machines, the SS-600MP among them, all
 create the on-board LANCE Ethernet controller behind its DMA channel
 (`ledma`), at physical address 0xE_F006_0000 on the SS-600MP (QEMU
-`hw/sparc/sun4m.c:293-339`, `:1201`). No cm2-qemu patch touches it or
+`hw/sparc/sun4m.c:293-339`, `:1201`). No cm2-qemu commit touches it or
 its DMA channel [CM2-QEMU]. SunOS 4.1.4 attaches it as `le0` ("le0 at
 SBus slot f 0x60000 pri 6 (onboard)", Ethernet address
 52:54:0:12:34:56, in every boot of the run record's console logs).
@@ -6371,13 +6369,13 @@ stream has begun (`design-sequencer.md` §7.3).
 
 ```text
 cm2-mkimage [-q qemudir] -b cmss61.zip -c config -d cmss612.zip
-            -o imagedir -s sunos-cd -t cmss611.zip
+            -o imagedir -C sunos-cd -t cmss611.zip
 cm2-guest [-k] [-o resultdir] [-q qemudir] -c config -g imagedir scenario
 cm2-xchg pack [-B size] -o disk file ...
 cm2-xchg unpack disk outdir
 ```
 
-`cm2-mkimage` builds an image (section 6.9): `-s` names the SunOS CD
+`cm2-mkimage` builds an image (section 6.9): `-C` names the SunOS CD
 image, `-b` the base release's archive, `-d` the driver kit's and `-t`
 the runtime's, from which it also copies the runtime's symbol file into
 the image directory (section 5.4); each must be the pinned file.
@@ -6423,7 +6421,7 @@ and `cm2 image-seal` creates the key.
 | `sun4m-vme` | system bus; created by the SS-600MP machine; QOM path `/machine/vme` | none; it creates its bus with the 600MP's timer period, 204,800 ns [VMEIG p. 8] |
 | `vme-bus` | `sun4m-vme`; named `vme.0` | none |
 | `vme-testdev` | `vme-bus` | `slot`, `base`, `size`, `am-mask`, `delay-ns`, `berr-addr`, `irq-level`, `vector`; read-only, for tests: `accesses` (the cycles it has answered), `advances` and `last-advance-ns` (how often the bus called its `advance`, and with what time last), `last-advance-seq` and `last-reset-seq` (the positions of its latest `advance` and `bus_reset` calls in one sequence that every test slave shares) |
-| `vme-remote` | `vme-bus`; cm2-qemu patch 7, an upstream candidate (section 15) | `slot`, `chardev`, `base`, `size`, `am-mask`, `quantum-ns`; for test `remote-pause-stop` alone, `x-hold-pause-stop`, settable while QEMU runs (section 6.4) |
+| `vme-remote` | `vme-bus`; cm2-qemu commit 7, an upstream candidate (section 15) | `slot`, `chardev`, `base`, `size`, `am-mask`, `quantum-ns`; for test `remote-pause-stop` alone, `x-hold-pause-stop`, settable while QEMU runs (section 6.4) |
 
 The bus timer is a property of the machine, not an option: QEMU's tests
 create a bus with another period through the C interface when they need
@@ -6438,19 +6436,21 @@ and unclaimed or refused cycles are logged under `-d guest_errors`.
 `bin/qemu-system-sparc`, `bin/qemu-img`, `share/cm2-qemu/openbios-sparc32`,
 `share/cm2-qemu/REVISION` (the cm2-qemu commit) and
 `share/cm2-qemu/vme-remote.rst`, the text of the protocol that the
-installation speaks, for a reader, the patched tree's
-`docs/interop/vme-remote.rst` (section 5.2). cm2-qemu's build script
-builds `qemu-img` from the same patched tree as `qemu-system-sparc`,
+installation speaks, for a reader, the fork's
+`docs/interop/vme-remote.rst` (section 5.2). The fork's build script,
+`cm2/build.sh BUILDDIR PREFIX` on branch `cm2` of the cm2-qemu
+repository, builds `qemu-img` from the same tree as `qemu-system-sparc`,
 installs that layout with either firmware configuration (section 6.13),
 and the tests that cover both run against one installation of each. The
 build configures QEMU with `--enable-slirp`, so that a host without
 libslirp fails the build instead of making a QEMU without the guest
 network (section 6.14), and with `--with-pkgversion="cm2-qemu REVISION"`,
-REVISION being the cm2-qemu revision as `git describe` gives it, or
-`unknown` outside a git checkout, so QEMU's full version reads
-`11.1.2 (cm2-qemu REVISION)`, in `-version`'s output and in HELLO's
-version string, `QEMU 11.1.2 (cm2-qemu REVISION)` (section 6.4,
-*Version string*). No cm2 name enters the device's code.
+REVISION being the tree's commit hash as `git describe --always --dirty`
+gives it, or `unknown` outside a git checkout, so QEMU's full version
+reads `VERSION (cm2-qemu REVISION)`, VERSION being the QEMU version of the
+fork's base, in `-version`'s output and in HELLO's version string,
+`QEMU VERSION (cm2-qemu REVISION)` (section 6.4, *Version string*). No cm2
+name enters the device's code.
 
 **The argument vector** is built by one function from two lists of parts.
 A part is literal text, a number, an input file (hashed), or a run-local
@@ -6699,8 +6699,8 @@ prefix `machine.` and those lines give way to the four `frontend.`
 lines, as the shipped files show. The FEBI tools in `research/qemu/`
 speak their
 own socket protocol, which only the socket-channel build of cm2-qemu
-(commit a69cf87) implements (research-methods §6); the devices of the
-cm2-qemu patch set speak the vme-remote protocol only, and nothing in
+(commit a69cf87 of the archived patch-set repository, cm2-qemu-patches)
+implements (research-methods §6); the devices of the cm2-qemu fork speak the vme-remote protocol only, and nothing in
 the product uses the tools.
 
 The guest network (section 6.14) touches four things that exist apart
@@ -8035,7 +8035,7 @@ address in SFAR, not its page; and loads through the bypass ASI 0x2D set
 TO and BE the same way, with SFAR holding the address operand, PA<31:0>
 (section 6.2).
 
-vme-remote's upstream qtest, `tests/qtest/vme-remote-test.c` in patch 7,
+vme-remote's upstream qtest, `tests/qtest/vme-remote-test.c` in commit 7,
 runs the SS-600MP machine under the qtest accelerator against a server
 of its own, which runs on a thread of the test and serves a socket
 character device on a UNIX socket path, as QEMU's vhost-user test runs
@@ -8074,7 +8074,7 @@ cm2's use needs, and use a small test server in cm2-qemu's test tree:
   65,535, posting under minor 0, a posting window outside the session's
   window or empty, a nonzero unused entry) fails realize with a message
   naming the rule, and QEMU exits after HELLO alone;
-- `remote-hello-version`: HELLO's version string is `QEMU 11.1.2
+- `remote-hello-version`: HELLO's version string is `QEMU VERSION
   (cm2-qemu REVISION)`, REVISION being the one the installation's
   `REVISION` file records, and it equals what `-version` prints after
   `QEMU emulator version ` (section 7.4); the server checks in every run
@@ -8337,7 +8337,8 @@ blocking and then non-blocking again, four `fcntl` calls (QEMU
 includes them: it was measured on the socket-channel build, whose device
 wrote and read a socket character device with `qemu_chr_fe_write_all()`
 and `qemu_chr_fe_read_all()` (research survey §10; research-methods §6;
-cm2-qemu a69cf87, patch 0001). A run of posted writes that fills the
+commit a69cf87 of the archived patch-set repository, cm2-qemu-patches, patch
+0001). A run of posted writes that fills the
 socket's send buffer, 8,192 bytes on the primary host (host measurements
 §10), or 204 frames, waits for room in steps of 100 us of host time
 (section 6.4). A step costs host time only when cm2 drains the 204
@@ -8599,7 +8600,7 @@ build tools among the development tools.
 
 The Ruby tools use only Ruby's standard library (sockets, `Process`,
 `Digest::SHA256`, `SecureRandom` for the key's bytes, `JSON` for QMP,
-`openssl` for the key's tags, `Zlib` for the builder's zip reader), so
+`openssl` for the key's tags), so
 they add no gem. The `openssl` extension pays for itself with the
 comparison: `OpenSSL.fixed_length_secure_compare` is documented as
 constant-time [RUBY-OPENSSL], while a comparison written in Ruby would
@@ -8617,8 +8618,10 @@ The QEMU side is three layers (decision Q3, section 17.2), all written
 for upstream QEMU and offered there in the order below. The VME bus and
 the 600MP interface go first, as one series; vme-remote follows as an
 RFC once they are merged, since before then upstream has no VME bus for
-it to sit on. cm2-qemu carries every change as a patch against the
-pinned release whatever upstream decides, so nothing in cm2 waits for
+it to sit on. cm2-qemu is a fork of QEMU's git repository: its branch
+`cm2` is QEMU's `master` with every change as a commit on top, rebased
+onto `master` and never merged, so the commits stay ready to send. It
+carries them whatever upstream decides, so nothing in cm2 waits for
 upstream.
 
 | # | Change | Project | Needs | Why it stands on its own |
@@ -8633,13 +8636,16 @@ upstream.
 | 8 | the sun4m IOMMU translates an IOPTE to a 36-bit physical address | QEMU, `hw/sparc` | — | the IOPTE's page number is PA<35:12>; QEMU shifts it in 32-bit arithmetic (`iommu_translate_pa` in `hw/sparc/sun4m_iommu.c`), so a mapping above 4 GiB, VME space included, lands in the low 4 GiB |
 | 9 | the M48T59 family's migration carries the offset of a time the guest wrote and the time at which the guest stopped the clock, in a subsection sent when either is nonzero | QEMU, `hw/rtc` | — | `vmstate_m48t59` saves the lock, the address and the NVRAM only (QEMU `hw/rtc/m48t59.c:525-535`), so a guest that set its clock reads another time after any migration (`design-snapshot.md` §6.5) |
 
-Every change is written for upstream QEMU. cm2-qemu's patch series
-carries them in this order, as patches 1 to 9; changes 8 and 9 are
+Every change is written for upstream QEMU. Branch `cm2` carries them
+in this order, as commits 1 to 9, followed by one commit that adds
+the fork's own `cm2/` directory (the build script, the guest-level tests
+and a README); changes 8 and 9 are
 independent of the others and can be offered with 1 to 4, and change 7
 waits for 5 and 6 to merge. The fixes for two of QEMU's
 instruction-counting checks that section 6.4 found are not part of the
-series: they are standalone patches that the project owner sends
-upstream separately, the shift's with the check of a loaded instruction
+nine: they are branches of their own, `upstream/icount-shift-auto-checks`
+and `upstream/icount-validate-migration`, one commit each on `master`,
+that the project owner sends upstream separately, the shift's with the check of a loaded instruction
 count and bias (decisions M18, M19, section 17.2).
 
 **What change 7 holds.** It adds, beside `hw/vme/vme-remote.c` and its
@@ -8659,7 +8665,7 @@ build and Kconfig entries:
   Stanislav Sedov as maintainer (decision M18, section 17.2).
 
 The device names nothing of cm2, its version string included (section
-6.4, *Version string*), so the patch is the same in cm2-qemu and in the
+6.4, *Version string*), so the commit is the same in cm2-qemu and in the
 RFC.
 
 The patched firmware (section 6.13) has its own sequence, which nothing
@@ -8690,7 +8696,7 @@ Acceptance arguments:
 - In-tree slaves leave the completion equal to the start, so without a
   timing slave the bus behaves as a plain bus, and the CPU hold lives in
   the 600MP interface. If upstream declines time in the bus interface,
-  cm2-qemu carries the timing as its own patch on top of what upstream
+  cm2-qemu carries the timing as its own commit on top of what upstream
   accepts; changes 1 to 4 are unaffected.
 - vme-remote fills a gap: QEMU attaches a device model that lives in
   another process only over PCI. vfio-user, its out-of-process device
@@ -8704,7 +8710,7 @@ Acceptance arguments:
   server, so a reviewer can check it without cm2.
 - Upstream may decline it: it serves programs outside QEMU, and no
   in-tree code speaks its server's side. Declining costs nothing beyond
-  what cm2-qemu does meanwhile, carrying patch 7 on every rebase, and
+  what cm2-qemu does meanwhile, carrying commit 7 on every rebase, and
   changes neither the protocol nor cm2 (section 17.1).
 - The device's most unusual piece for review is the reference it keeps
   to its character device so that BYE can go out at exit (section 6.4).
@@ -8747,8 +8753,8 @@ Acceptance arguments:
   cm2's session code and not the rest of this design (section 16);
   without one, the RFC's case is the lockstep exchange that Remote Port
   lacks.
-- cm2-qemu drops each patch when a QEMU release contains it, and its
-  README says which changes are upstream.
+- cm2-qemu's rebase onto QEMU's `master` drops each commit that `master`
+  contains, and its README lists the commits and which are upstream.
 
 ## 16. Alternatives considered
 
@@ -8839,7 +8845,7 @@ are.
   core's other access path skips it for a region marked lockless
   (`system/physmem.c:3188-3201`, `prepare_mmio_access`), which the HPET
   and the ACPI PM timer rely on under KVM (`hw/timer/hpet.c:710`;
-  `hw/acpi/core.c:553`). A cm2-qemu patch makes TCG's path do the same.
+  `hw/acpi/core.c:553`). A cm2-qemu commit makes TCG's path do the same.
   It is generic and could be offered upstream.
 - **Lockless VME regions.** sun4m-vme marks its four VME space regions
   lockless (`memory_region_enable_lockless_io`, which also turns off the
@@ -8858,7 +8864,7 @@ are.
   that learns whether the BQL was held on entry. It takes the BQL at
   once, so the decode, the bus and the hold run under it as in the main
   design, and it marks the cycle (a flag in `VMEAccess`, part of
-  cm2-qemu's patch) when it arrived without it. It refuses, with a bus
+  cm2-qemu's commits) when it arrived without it. It refuses, with a bus
   error and a logged message, an unlocked access during which the CPU may
   not read the virtual clock (`!can_do_io`), which TCG's translation of
   I/O accesses already rules out (`accel/tcg/cputlb.c:1283-1285`). A
@@ -8909,8 +8915,8 @@ without the BQL (section 15).
 |---|---|---|---|
 | the disconnected image does not keep SunOS alive: the driver's powered-off path does not apply as inferred | medium | after a stop or a detach the guest panics, losing unsynced writes | scenarios `stop` and `detach` before anything relies on it; the image's values belong to `design-febi.md` and change without a protocol change |
 | plan gate FR fails: on a heavy workload one frame takes longer than the monitor's budget, or a command's bytes, one per frame, do (section 12.1) | medium | the console and the monitor freeze for more than 100 ms at a time during heavy CM work | option B (section 16.3), designed in full; `design-timing.md` can also shorten the quantum, which shortens every frame at the cost of more yields (sections 12.1, 12.2) |
-| `hw/vme` is not accepted upstream | medium | cm2-qemu rebases its patches per QEMU release | small changes, qtests, changes 1 to 4 independent; decision Q3 accepts the cost |
-| upstream declines vme-remote, or asks for another transport | medium | cm2-qemu carries patch 7 on every rebase, as it does until the RFC is answered; another transport changes the device and one line of the launcher's vector, not the protocol or cm2 | the RFC asks before the device is polished; the device is small, generic and specified, with a qtest; the protocol needs only a byte stream (section 15) |
+| `hw/vme` is not accepted upstream | medium | cm2-qemu rebases its commits onto QEMU's `master` | small changes, qtests, changes 1 to 4 independent; decision Q3 accepts the cost |
+| upstream declines vme-remote, or asks for another transport | medium | cm2-qemu carries commit 7 on every rebase, as it does until the RFC is answered; another transport changes the device and one line of the launcher's vector, not the protocol or cm2 | the RFC asks before the device is polished; the device is small, generic and specified, with a qtest; the protocol needs only a byte stream (section 15) |
 | review rejects the device's reference to its character device | low | BYE needs another path | the `SocketAddress` alternative owns its socket (section 16.2); a run without BYE ends with its clock unclean, which is safe (section 6.7) |
 | a user types `loadvm` in QEMU's monitor during a run | low | the exchange ends: the FEBI is disconnected for the rest of the run, which ends `lost` | the behavior the design states (section 6.4, *Snapshots and loads*; decision M20), test `remote-loadvm`; a run that goes on from a saved state is `cm2 restore`'s |
 | QEMU does not validate the snapshot streams it loads, so a crafted one can abort QEMU or make its devices misbehave before vme-remote acts: for example, QEMU loads a `timer/icount/warp_timer` subsection into a QEMU running `sleep=off`, whose warp timer does not exist, and trips an assertion (QEMU `system/cpu-timers.c:143-147, 163-173`; `accel/tcg/icount-common.c:452-456`; `migration/vmstate.c:342-345, 798-850`); a crafted icount shift, instruction count or clock bias overflows QEMU's own clock arithmetic (`accel/tcg/icount-common.c:123-127, 156-159`); and a clock or a bus busy-until time far past the migrated last reply, below the bus's time limit, makes a resumed vme-remote send one valid yield per quantum up to it | low | QEMU aborts, or stalls, on a crafted snapshot | `cm2 restore` loads only key-vouched halves (`design-snapshot.md` invariant SN7); a `loadvm` through the monitor is the user's own action, and it ends the exchange before it loads (section 6.4); the shift's range check and a check of the loaded count and bias belong in QEMU's loader, in one fix written for the project owner to send upstream (decisions M18, M19; `TODO.md`); hardening QEMU's loaders is otherwise QEMU's. The bus cannot refuse a far busy-until time by a range relative to the clock, since none holds in every run: a `system_reset` that cuts a hold short leaves the busy-until time ahead of the clock, and each later cycle that a reset cuts short pushes it further (section 6.3, *Reset during a hold*); it refuses only times at its absolute limit (section 6.1) |
@@ -8967,7 +8973,7 @@ of a cold boot, estimated at 4.8 to 8.7 s (section 12.2).
 VME bus, the 600MP interface and the forwarding slave, all written for
 upstream QEMU. The bus and the interface are offered first, in section
 15's order; vme-remote is offered as an RFC once they are merged, and
-cm2-qemu carries it as patch 7 until upstream takes it, or for good if
+cm2-qemu carries it as commit 7 until upstream takes it, or for good if
 upstream declines. The layers give each rule one home: the bus owns time
 order, the bus timer and the daisy chain; the interface owns the decode,
 holds, the write buffer and the fault registers; vme-remote owns
@@ -8988,7 +8994,7 @@ PCI devices [VFIO-USER], and vhost-user, for virtio back ends (QEMU
 timing; Xilinx's Remote Port, the one generic co-simulation protocol
 proposed for QEMU, lives in Xilinx's fork [RP] and is not in QEMU
 11.1.2 [RP-SERIES]. Declining costs what cm2-qemu does meanwhile,
-carrying patch 7 on every rebase (section 15). A free-running mode, for
+carrying commit 7 on every rebase (section 15). A free-running mode, for
 servers that model no time, has room in HELLO's flags and is built only
 when someone asks for it (section 8.1).
 
@@ -9246,8 +9252,8 @@ things about offering vme-remote upstream:
   this design found in QEMU, the option check that lets `shift=auto`
   through with `sleep=off` or `align=on` and the shift a snapshot loads
   unchecked (section 6.4), are standalone patches that the project owner
-  sends upstream separately, outside cm2-qemu's numbered series (section
-  15).
+  sends upstream separately, kept on their own branches of cm2-qemu,
+  outside its nine numbered commits (section 15).
 - *The specification's role.* `docs/interop/vme-remote.rst` is the
   protocol's normative text, which the list of document roles in
   `CLAUDE.md` records.
@@ -9389,22 +9395,25 @@ decision settles:
 - [BSD43] 4.3BSD, `usr/src/sys/h/param.h`, SCCS revision 7.1 (Berkeley)
   6/4/86: `MAXHOSTNAMELEN` is 64. Read 2026-10-26 at
   <https://www.tuhs.org/cgi-bin/utree.pl?file=4.3BSD/usr/src/sys/h/param.h>.
-- [CM2-QEMU] cm2-qemu, the patch repository of section 15 for QEMU
-  11.1.2, read 2026-10-23: patch 3 (`target/sparc/translate.c`,
-  `target/sparc/ldst_helper.c`, `sparc_bypass_attrs`), patch 5
-  (`hw/vme/vme.c`, `vme_bus_check_completion`), patch 6
-  (`hw/sparc/sun4m_vme.c`, `sun4m_vme_hold`; `hw/sparc/sun4m.c`), patch 7
-  (`hw/vme/vme-remote.c`), `build.sh`, and the test harness in `tests/`;
-  and, read 2026-10-26, commit a69cf87, the socket-channel build, patch
-  0001 (`qemu_chr_fe_write_all()` and `qemu_chr_fe_read_all()` on the
+- [CM2-QEMU] cm2-qemu, the fork of QEMU's git repository of section 15
+  (branch `cm2`), and the archived patch-set repository that preceded it,
+  cm2-qemu-patches, whose commit hashes cited here are commits of that
+  repository. The patch set for QEMU 11.1.2, read 2026-10-23: patch 3
+  (`target/sparc/translate.c`, `target/sparc/ldst_helper.c`,
+  `sparc_bypass_attrs`), patch 5 (`hw/vme/vme.c`,
+  `vme_bus_check_completion`), patch 6 (`hw/sparc/sun4m_vme.c`,
+  `sun4m_vme_hold`; `hw/sparc/sun4m.c`), patch 7 (`hw/vme/vme-remote.c`),
+  its `build.sh`, and the test harness in `tests/`, which are commits 3, 5,
+  6 and 7 of the fork and its `cm2/` directory; and, read 2026-10-26,
+  commit a69cf87, the socket-channel build, patch 0001 (`qemu_chr_fe_write_all()` and `qemu_chr_fe_read_all()` on the
   interface's `febi` socket character device); and, read 2026-10-26,
-  commit 81df7284751825353ca350a403117ca257f80047 (patch 7: HELLO
+  commit 4553d6952179c3f1bf5e1af8b46c2368fe699410 (patch 7: HELLO
   carries the instruction time, BYE is capped at the next yield; test
-  `remote-bye-bound`); and, read 2026-10-28, commit 9fd0ede7de27 (patch
+  `remote-bye-bound`); and, read 2026-10-28, commit 9aad5e52bb4b (patch
   9: `LDFSR` and `STFSR` on sparc32), whose nine patches name neither
-  the LANCE nor its DMA channel; and, read 2026-10-29, commit 2e0e8d9
+  the LANCE nor its DMA channel; and, read 2026-10-29, commit 3afbc5e
   (`build.sh` configures QEMU with `--enable-slirp`), whose installation
-  `cm2-qemu-install/2e0e8d9e2d59` on the primary host lists `user`
+  `cm2-qemu-install/3afbc5e0534b` on the primary host lists `user`
   among `-netdev help`'s backends and links Homebrew's
   `libslirp.0.dylib` (`otool -L`).
 - [DEVPROXY] lowRISC, QEMU fork for OpenTitan, `lowRISC/qemu` commit
@@ -9436,8 +9445,8 @@ decision settles:
 - [QBOX] Qualcomm, `quic/qbox` commit
   0a66507c5d8af7a0cd997a2517364a6b678e529e, and libqemu,
   `qualcomm/qemu` commit 6ef1d0ee35929a157e8027db8d246412ee0df95c.
-- [QEMU] QEMU 11.1.2 release tarball, unpatched (SHA-256 in cm2-qemu's
-  `build.sh`), read 2026-10: `LICENSE` (points 1 and 2),
+- [QEMU] QEMU 11.1.2 release tarball, unpatched (its SHA-256 was in the
+  `build.sh` of cm2-qemu-patches), read 2026-10: `LICENSE` (points 1 and 2),
   `accel/tcg/cpu-exec.c` (`cpu_exec`, `cpu_exec_loop`, `cpu_tb_exec`,
   `helper_lookup_tb_ptr`), `accel/tcg/cputlb.c` (`io_prepare`,
   `do_ld_mmio_beN`, `do_st_mmio_leN`, `cpu_ldl_code_mmu`),

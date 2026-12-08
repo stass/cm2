@@ -466,37 +466,37 @@ host only reads and writes disk images and the console. The helpers are in
 | `run-600mp.sh` | an interactive session on the 600MP model, on a persistent overlay |
 | `febi-compare.rb` | compares the FEBI logs of two runs |
 
-The 600MP model needs QEMU with the patches of the `cm2-qemu` repository
+The 600MP model needs the `cm2-qemu` fork of QEMU, branch `cm2`
 (GPL-2.0-or-later, kept apart from cm2 as design §10.3 requires). Its
-`build.sh` checks the release tarball's SHA-256, applies the patches,
-builds `qemu-system-sparc` and `qemu-img`, and installs them with the
+`cm2/build.sh BUILDDIR PREFIX` configures the tree, builds
+`qemu-system-sparc` and `qemu-img`, and installs them with the
 firmware in a new directory, the cm2-qemu installation of
 `design-frontend.md` §7.4; `run-sun4m.sh` uses that QEMU when `QEMU` names
 the installation's `bin/qemu-system-sparc`.
 
 The FEBI round-trip tools need the socket-channel build: QEMU built from
-the patch set of `cm2-qemu` commit a69cf87 (1008103 changed only its
-README). Research survey §11 and §12, and runs `ic6` and `nofebi` of §10,
+the patch set of commit a69cf87 of the archived patch-set repository,
+cm2-qemu-patches (1008103 changed only its README). Research survey §11 and §12, and runs `ic6` and `nofebi` of §10,
 used that build.
 
 `febi-responder.rb` and `febi-echo.c` speak that build's FEBI channel:
 QEMU listens on the socket chardev that the VME interface's `febi`
-property names and sends one request per access. The `cm2-qemu` patch set
-has had no such property since dc0b458. Its `vme-remote` device forwards
+property names and sends one request per access. The `cm2-qemu` fork
+has had no such property since commit dc0b458 of cm2-qemu-patches. Its `vme-remote` device forwards
 the FEBI window in the vme-remote protocol (`design-frontend.md` §5.2)
 over a socket character device, and the protocol's server is cm2
 itself.
 
 `run-febi-test.sh`, and `run-600mp.sh` with `-f` or `-r`, therefore check
 for the property and stop with a message when `QEMU` lacks it;
-`run-600mp.sh` without either option works with any build of the patches,
+`run-600mp.sh` without either option works with any build of the fork,
 the installation's included. Both scripts use Homebrew's `qemu-img` unless
 `QEMU_IMG` names another, such as the installation's `bin/qemu-img`. The
 socket-channel build's `build.sh` takes no installation directory and
 leaves QEMU in its build tree:
 
 ```sh
-git -C CM2-QEMU worktree add SOCKETDIR a69cf87
+git -C CM2-QEMU-PATCHES worktree add SOCKETDIR a69cf87
 SOCKETDIR/build.sh qemu-11.1.2.tar.xz BUILDDIR
 export QEMU=BUILDDIR/build/qemu-system-sparc
 ```

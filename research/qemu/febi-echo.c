@@ -2,7 +2,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * febi-echo: the cheapest possible peer for the FEBI channel of the
- * socket-channel build of the cm2-qemu patches (cm2-qemu commit a69cf87),
+ * socket-channel build of the archived cm2-qemu-patches repository
+ * (commit a69cf87),
  * for measuring the host cost of one forwarded access (research-methods
  * section 6.3).
  *

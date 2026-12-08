@@ -4101,8 +4101,8 @@ need no spike.
 
 ## 17. References
 
-- QEMU 11.1.2, the release cm2-qemu patches (`design-frontend.md` §15),
-  files read from its source archive: `monitor/qmp.c:160-171` (events
+- QEMU 11.1.2, the release the cm2-qemu commits (`design-frontend.md`
+  §15) cite, files read from its source archive: `monitor/qmp.c:160-171` (events
   dropped before negotiation, then sent as replies are), `244-269`
   (`qmp_send_response()`, the one path of events and replies), `388-468`
   and `481-543` (in-band commands queued and run one at a time, in

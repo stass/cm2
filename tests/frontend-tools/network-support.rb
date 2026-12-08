@@ -4,7 +4,7 @@
 # What the guest network's scenarios share, test-launcher-network.rb and
 # test-launcher-x11.rb: a session with the guest network's files, and
 # recorded single-user runs on it through the real launcher, cm2-emu and
-# patched QEMU. The runs themselves, the typing and the skip are
+# QEMU. The runs themselves, the typing and the skip are
 # coldboot-support.rb's.
 #
 # The scenarios run on a session that "cm2 session-import" makes from

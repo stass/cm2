@@ -10,7 +10,7 @@
 # launcher configuration. Every boot goes through the launcher beside
 # this script (cm2 run).
 #
-# usage: cm2-mkimage [-q qemudir] -c config -o imagedir -s sunos-cd.iso
+# usage: cm2-mkimage [-q qemudir] -c config -o imagedir -C sunos-cd.iso
 #                    -b cmss61.zip -t cmss611.zip -d cmss612.zip
 #
 #   -c config     the launcher configuration (tools/frontend/conf/): the
@@ -18,7 +18,7 @@
 #                 host name
 #   -o imagedir   the directory to make, which must not exist
 #   -q qemudir    the cm2-qemu installation (default: $CM2_QEMU)
-#   -s cd         the SunOS 4.1.4 CD image: the Internet Archive dump
+#   -C cd         the SunOS 4.1.4 CD image: the Internet Archive dump
 #                 (research survey section 10)
 #   -b, -t, -d    Bitsavers' cmss61.zip, cmss611.zip and cmss612.zip, the
 #                 CM system software: the base programs, the runtime, and
@@ -113,7 +113,7 @@ class Failed < StandardError
 end
 
 USAGE = <<~TEXT
-  usage: cm2-mkimage [-q qemudir] -c config -o imagedir -s sunos-cd.iso
+  usage: cm2-mkimage [-q qemudir] -c config -o imagedir -C sunos-cd.iso
                      -b cmss61.zip -t cmss611.zip -d cmss612.zip
 TEXT
 
@@ -126,7 +126,7 @@ Pin = Data.define(:what, :bytes, :sha256, :known_bad)
 # microcode-provenance.md's archive table (research survey sections 11
 # and 12).
 PINNED = {
-  "s" => Pin.new(
+  "C" => Pin.new(
     what: "the SunOS 4.1.4 CD image, the Internet Archive dump",
     bytes: 329_297_920,
     sha256: "559c8455918029ffdaaf9890caf9f791c3a3604d2f2158793751b770593c0a3c",
@@ -159,7 +159,7 @@ PINNED = {
 }.freeze
 
 OPTION_LETTERS = (%w[c o q] + PINNED.keys).freeze
-REQUIRED_LETTERS = %w[c o s b t d].freeze
+REQUIRED_LETTERS = %w[c o C b t d].freeze
 
 # What the command line asks for: the configuration's path, the output
 # directory, the cm2-qemu installation or nil, and the input files'
@@ -567,7 +567,7 @@ class Build
   # Every answer up to the login ends with a carriage return, which both
   # the firmware and SunOS before suninstall exits take as Return.
   def install_sunos
-    launch("install", ["-f", "-B", DISK_MIB.to_s, "-C", @request.inputs["s"]],
+    launch("install", ["-f", "-B", DISK_MIB.to_s, "-C", @request.inputs["C"]],
            Cm2fe::Console::SUNOS_INSTALL) do |dialogue|
       dialogue.wait_for(FIRMWARE_PROMPT, 120)
       boot_installer(dialogue)

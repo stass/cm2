@@ -5,11 +5,11 @@
 #
 #   febi-responder.rb [-r] SOCKET [LOG]
 #
-# The socket-channel build of the cm2-qemu patches (cm2-qemu commit a69cf87;
-# research-methods section 6) gives QEMU's SPARCserver 600MP model a VME
+# The socket-channel build of the archived cm2-qemu-patches repository
+# (commit a69cf87; research-methods section 6) gives QEMU's SPARCserver 600MP model a VME
 # interface that forwards every access to the FEBI window (four 64 KB units
 # in VME A24 space) over a Unix socket on which QEMU listens; no other
-# cm2-qemu patch set has that channel. This program connects to that socket
+# other build of cm2-qemu has that channel. This program connects to that socket
 # and answers each access: reads return zero and writes are accepted, which
 # is enough for the Thinking Machines driver's probe (one 32-bit read that
 # must not fault), its reset sequence and a guest program that opens the

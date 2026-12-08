@@ -318,7 +318,7 @@ Development tools, never linked:
 | Ghidra, radare2 | static analysis of the recovered executables during research | Apache-2.0, LGPL-3.0 |
 | Ruby (Homebrew, 3.2 or later) | the research, book and front-end scripts (section 2.1), and at run time the `cm2` launcher of the full-system front end and the front-panel viewer that `-P` starts (`design-panel.md`). `make check` requires it: it runs the separation check, the research tools' tests (`research/test-ucdecode.rb` among them) and, as the oracle of the decoder's differential test, the field table's research reader (`design-microword.md` §11.4) | Ruby License or BSD-2-Clause |
 | ImageMagick (`magick`), poppler (`pdfinfo`, `pdftoppm`) | rendering crops of the user's historical documents into a local build of the book (`tools/book/build-book.rb`); a build without them renders no crops and says so, while the tool's own tests need them | ImageMagick License; GPL-2.0-only or GPL-3.0-only |
-| a sparc64 cross compiler (GCC and binutils), fcode-utils, xsltproc | building the patched firmware in the QEMU patch repository, inside OpenBIOS's builder container, pinned by digest and run with docker and colima (Apache-2.0 and MIT) (`design-frontend.md` §6.13, decision M17); users never need them | GPL-3.0-or-later, GPL-3.0-or-later, GPL-2.0, MIT |
+| a sparc64 cross compiler (GCC and binutils), fcode-utils, xsltproc | building the patched firmware in cm2-qemu, inside OpenBIOS's builder container, pinned by digest and run with docker and colima (Apache-2.0 and MIT) (`design-frontend.md` §6.13, decision M17); users never need them | GPL-3.0-or-later, GPL-3.0-or-later, GPL-2.0, MIT |
 
 The full-system front end needs at run time the Ruby above, for the
 `cm2` launcher (`design-frontend.md` §14), and so does the front-panel
@@ -1562,8 +1562,7 @@ native API call, and it records the stream there (`design-frontend.md`):
   absent targets as disks, which leaves no `disk` alias (research survey
   §12). The front end has two firmware configurations
   (`design-frontend.md` §6.13). The primary is the OpenBIOS source of the
-  pinned QEMU release with two patches, built in the QEMU patch
-  repository, which create the node and fix the probe. The backup is the
+  pinned QEMU release with two patches, built in cm2-qemu, which create the node and fix the probe. The backup is the
   OpenBIOS that the release bundles, unmodified, with the node and the
   alias added by the firmware's NVRAM script (`nvramrc`). The launcher
   passes the script exactly when the firmware's known-file entry says the

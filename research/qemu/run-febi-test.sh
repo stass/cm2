@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # One hands-off run of the FEBI round-trip test on QEMU's SPARCserver 600MP
-# model with the cm2-qemu patches.
+# model with the cm2-qemu fork.
 #
 #   QEMU=SOCKET-QEMU run-febi-test.sh WORKDIR RUNDIR [QEMU ARGUMENT...]
 #
@@ -18,10 +18,10 @@
 # contents and leaves WORKDIR unchanged.
 #
 # QEMU must name the qemu-system-sparc of the socket-channel build, built
-# from cm2-qemu commit a69cf87. It is the only patch set whose VME
-# interface has a "febi" property, which names the socket chardev over
-# which QEMU forwards every access to the FEBI window. Given another QEMU,
-# the script stops before starting anything (research-methods section 6).
+# from commit a69cf87 of the archived cm2-qemu-patches repository. It is
+# the only build whose VME interface has a "febi" property, which names
+# the socket chardev over which QEMU forwards every access to the FEBI
+# window. Given another QEMU, the script stops before starting anything (research-methods section 6).
 #
 # FEBI_PEER may name another program that answers the FEBI channel, called
 # as "PEER SOCKET LOG" (for example a built febi-echo); the default is
@@ -38,7 +38,7 @@ if [ $# -lt 2 ]; then
 	echo "usage: QEMU=SOCKET-QEMU run-febi-test.sh WORKDIR RUNDIR [ARG...]" >&2
 	exit 2
 fi
-: "${QEMU:?set QEMU to the qemu-system-sparc of cm2-qemu a69cf87}"
+: "${QEMU:?set QEMU to the qemu-system-sparc of cm2-qemu-patches a69cf87}"
 work=$1 run=$2
 shift 2
 here=$(cd "$(dirname "$0")" && pwd)
@@ -61,7 +61,7 @@ fail() {
 vme_properties=$("$QEMU" -device sun4m-vme,help </dev/null) ||
     fail "cannot run $QEMU"
 printf '%s\n' "$vme_properties" | grep -q '^ *febi=' ||
-    fail "the FEBI test needs the socket-channel build, cm2-qemu a69cf87;" \
+    fail "the FEBI test needs the socket-channel build, cm2-qemu-patches a69cf87;" \
         "$QEMU has no sun4m-vme.febi property (research-methods section 6)"
 
 # On a failed run, stop whatever was started; a finished run left nothing.

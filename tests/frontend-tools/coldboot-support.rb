@@ -3,7 +3,7 @@
 #
 # What the cold-boot end-to-end tests, test-launcher-coldboot*.rb,
 # share: the original CM software cold boots cm2-emu's CM-2 from SunOS
-# on the real patched QEMU, through the launcher, and the control store
+# on the real QEMU, through the launcher, and the control store
 # it downloads equals the one cm2-emu's own loader builds (plan gate
 # G2a).
 #

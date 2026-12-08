@@ -9920,8 +9920,8 @@ a qcow2 node has no backing file, as `backing=null` does in QMP's JSON.
 build 26A434), with these tools:
 
 - the patched QEMU's `qemu-system-sparc` and `qemu-img`, version 11.1.2,
-  from `~/cm2-qemu-install/10ab70c0ff4d/` (`share/cm2-qemu/REVISION`
-  reads `10ab70c0ff4d`); SHA-256 of `qemu-system-sparc`
+  from `~/cm2-qemu-install/7d2aff11d092/` (`share/cm2-qemu/REVISION`
+  reads `7d2aff11d092`); SHA-256 of `qemu-system-sparc`
   `2cbb757f36b349927b8a0efdd3666cf00ff7ad27bf1c268a100e36c2241cac95`,
   of `qemu-img`
   `19708e998a714347d204ac020a994d626504892f3bcbae858b9e66e46b0dab21`;
@@ -10970,8 +10970,8 @@ error (`df2436e0...`), with the change's first stop, on a forward
 latch deliver (`e9ede78a...`), and with its stop on the read of a
 delivering route bus (`cee20c1a...`). The last ran on cm2 at commit
 c1c573d with the change, whose cm2-emu speaks vme-remote 1.1, and so
-on the cm2-qemu build of revision 1d2f6e46d321 in place of
-81df72847518; the cold-boot scenario passed on the same pair first.
+on the cm2-qemu build of revision 1521e68f43fa in place of
+4553d6952179; the cold-boot scenario passed on the same pair first.
 
 **Findings.**
 
@@ -11377,7 +11377,7 @@ compiled by Apple clang 21.0.0 (clang-2100.3.34.2) with the default
 build flags (`-std=c17 -O2 -g`); the run used that tree's
 `build/default/bin/cm2-emu`, SHA-256
 `7304ea2cd1e9a7f2aadccadd6d1f1c61cb06929643aec8c045a7a2ce6b6d9e9b`. QEMU
-was the cm2-qemu installation of revision 1d2f6e46d321. The launcher
+was the cm2-qemu installation of revision 1521e68f43fa. The launcher
 and a scratch driver ran under Ruby 4.0.7 (2026-09-15 revision
 229531a6cf) +PRISM [arm64-darwin27]. SunOS and every TMC program ran
 only inside QEMU; the driver was bounded by `gtimeout`, and no process
@@ -11409,7 +11409,7 @@ lies under the home directory as written.
 | File | SHA-256 |
 |---|---|
 | `qemu/runs/cmsw/sd3.qcow2`, the guest disk, copied into the session and not written | `bd6b3b8af438c0c9ed0e2db15442d4332823dc6b8891de4e5248a2b0e0d81ab2` |
-| `~/cm2-qemu-install/1d2f6e46d321/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
+| `~/cm2-qemu-install/1521e68f43fa/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
 | `research/qemu/guest/router-narrow-rt.c` in cm2 | `5ee8203c78c953df17b1de4a54f1312e0d290d8dc71286651d3aa59be5485f64` |
 | `tools/frontend/conf/cm2-8k.conf` in cm2 | `e91be09c1717789128977ea035c7ccbabf804d471ef94d4b5866247cc85188e1` |
 | `archive/cmss611-full/cmss611/extracted/cm-runtime-6104/microcode-cm2/paris-ucode.cs`, the image the guest's cold boot downloads | `d7186c7e333c176e61382ae0431af16fef73bf252ef54a3bb4ddd92df8f2e12e` |
@@ -11486,7 +11486,7 @@ Apple clang 21.0.0 (clang-2100.3.34.2) with the default build flags
 listed the image and `research/lfasl.rb` read the fasl, under Ruby 4.0.7
 (2026-09-15 revision 229531a6cf) +PRISM [arm64-darwin27]. BETA was read
 through chipdocs. QEMU was the cm2-qemu installation of revision
-1d2f6e46d321. The historical submodule was at
+1521e68f43fa. The historical submodule was at
 `779c42835c72f334e353ecee16b8854820400bfe`, the gitlink at 2d52bc4.
 SunOS and every TMC program ran only inside QEMU; the image and the fasl
 were read as data only. The scripts and the trial run's files were
@@ -11543,7 +11543,7 @@ under `historical/`; paths marked "in cm2" are in cm2's tree at 2d52bc4.
 | the run-time's `lib.sun4/libparis2-6104.a`, symbol names only | `aa25e7aba9602610a2c9c2c36831382e16291e7d1559242dd3d890ab006280c9` |
 | BETA, PDF pp. 8 and 21 | `b1e05e1934a25132caa752358555864937943bc873078d258b5acdfaed5d4489` |
 | `qemu/runs/cmsw/sd3.qcow2`, the guest disk, copied into the session and not written | `bd6b3b8af438c0c9ed0e2db15442d4332823dc6b8891de4e5248a2b0e0d81ab2` |
-| `~/cm2-qemu-install/1d2f6e46d321/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
+| `~/cm2-qemu-install/1521e68f43fa/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
 | section 50's run: its console transcript, `cmverify.out` and result file | `65a5ae175b566a845adfcbcec28b60870233bc772602e0396d1b9e6976a97f58`; `bc70873239652935bb6c06575a0cf059f08c1a4654dc2634e81721b043250044`; `09f26025222d73950bc7191277858cc47d09ab23f463d2f702b7205b6f81847b` |
 | `docs/design-router.md` in cm2 | `e0cbaf746544635034c7fd4a6467d41f3e52231a3ed0071c26102eb303da9165` |
 | `src/net/router.c` in cm2 | `b4dd87f71cca46f75bb099bd082678cf62446d7c4901da7f2b77bb87714c4e2c` |
@@ -12360,7 +12360,7 @@ work. cm2-emu was built from cm2 master 0dfc57c with the default build
 flags (`-std=c17 -O2 -g`); the host's compiler was Apple clang 21.0.0
 (clang-2100.3.34.2) and its Ruby 4.0.7 (2026-09-15 revision
 229531a6cf) +PRISM [arm64-darwin27]. QEMU was the cm2-qemu
-installation of revision 1d2f6e46d321, started by the launcher with
+installation of revision 1521e68f43fa, started by the launcher with
 `-icount shift=...,sleep=off,align=off` and `-rtc base=...,clock=vm`
 (`tools/frontend/lib/cm2fe/vector.rb`, `machine_list` and `run_list`).
 The guest was SunOS Release 4.1.4 (CMFE) on QEMU's SPARCsystem-600.
@@ -12411,7 +12411,7 @@ QEMU binary lies under the home directory as written.
 | `qemu/runs/cmclock-1/derived/calib.lst`, its listing | `5410a927c1f3df8a3f45cc717b4630c9420712a66d7747bfe398251b9188d0f7` |
 | `qemu/runs/cmclock-1/derived/timer.c`, the decompiled timer calls | `4b6ff14ce10b0c65cc3aa56a7195ba714e07daa0f443b3b61b9c8012be9e6473` |
 | `scripts/clock-650-2026-10-28/clk.c`, the probe program | `04d9227eb50a0b2dd1e9e1d601afaa2d6bfbe1b88e4ea81a6e36dc7327fe8db9` |
-| `~/cm2-qemu-install/1d2f6e46d321/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
+| `~/cm2-qemu-install/1521e68f43fa/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
 | `tools/frontend/conf/cm2-8k.conf` in cm2 at 0dfc57c | `e91be09c1717789128977ea035c7ccbabf804d471ef94d4b5866247cc85188e1` |
 | `tools/frontend/lib/cm2fe/vector.rb` in cm2 at 0dfc57c | `779d5c3edf1b72abb548b7df1d0adc68aa255fb33b641a99d5f93bb4f531aa52` |
 
@@ -12511,7 +12511,7 @@ were written outside the tree and are not kept; the analyses of the
      timing: in runs 3, 4 and 5 the probe attached twice before
      `cmverify`, and `cmverify` printed 7.00 each time, in run4 after
      the probe's own calibration had read 6.50.
-   - The cm2-qemu revision plays no part: with 1d2f6e46d321 the run of
+   - The cm2-qemu revision plays no part: with 1521e68f43fa the run of
      `historical/qemu/runs/cmverify-3` and all five runs here had
      `cmverify` print 7.00.
    - On a real 600MP the time-of-day chip and the kernel clock run from
@@ -12802,7 +12802,7 @@ both with the default build flags (`-std=c17 -O2 -g`); the copies match
 `git archive` of their commits file for file. The host's compiler was
 Apple clang 21.0.0 (clang-2100.3.34.2) and its Ruby 4.0.7 (2026-09-15
 revision 229531a6cf) +PRISM [arm64-darwin27]. QEMU was the cm2-qemu
-installation of revision 1d2f6e46d321. The front-end identity that a
+installation of revision 1521e68f43fa. The front-end identity that a
 result file names hashes, among other inputs, the QEMU binary; every
 run's result file names
 `87c8a73e393b292420adc3d7cde80c5c00ec816639c0a63602bff8cce8913b00`, and
@@ -12866,7 +12866,7 @@ directory as written.
 | ARC611 `microcode-cm2/paris-ucode.cs` (the image) | `d7186c7e333c176e61382ae0431af16fef73bf252ef54a3bb4ddd92df8f2e12e` |
 | ARC611 `microcode-cm2/paris-ucode.mis` (its symbol file) | `92db8e6286ebc2009ff2a470c3bd4abdd14f2d2e35fa60deecdb2532e0cc607e` |
 | `qemu/runs/cmsw/sd3.qcow2`, the guest disk | `bd6b3b8af438c0c9ed0e2db15442d4332823dc6b8891de4e5248a2b0e0d81ab2` |
-| `~/cm2-qemu-install/1d2f6e46d321/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
+| `~/cm2-qemu-install/1521e68f43fa/bin/qemu-system-sparc` | `5c6b54f009885a78749624624fa868b900b51e0d9d8d51428b7df97321bbe405` |
 | `tools/frontend/conf/cm2-8k.conf` in cm2 at 4867e49 and at da00e63 | `e91be09c1717789128977ea035c7ccbabf804d471ef94d4b5866247cc85188e1` |
 | `scripts/cmverify-full-2026-10-28/cm2-16k.conf` | `fdade02985934b1850f8b2b3070a4a3f6f79cfcbacd1040c0d9a76a3bb5cc4c1` |
 | `scripts/cmverify-full-2026-10-28/run-cmverify-full.rb` | `5650610c9d239c0c7a07bff533584c9d8cc5386d5d149c7d1c3fba2053543b3d` |
@@ -15121,7 +15121,7 @@ the same with the core's registers and scratch RAM added to the print
 neither of them cm2 code; and 132ee95 with the change this record
 accompanies ("fix",
 `fc69ac6b5b79127da2d5c26b244f8b5efad68a04cb21b17792b49bf3777fce11`).
-QEMU was the cm2-qemu installation 2e0e8d9e2d59 (`qemu-system-sparc`
+QEMU was the cm2-qemu installation 3afbc5e0534b (`qemu-system-sparc`
 SHA-256 `bcef0088a330f62146138e054baf0a6ce0915bfd9b1b1a349b38e31dcf1028fc`);
 the result files name front-end identity
 `ce7a205e52eb2493dd37bf260906aa45d30a8c720611aed11502ee3691a40463` and
@@ -16796,7 +16796,7 @@ temporary changes that are not cm2 code:
 | acc5 | acc4's prints, `fe_icount_shift` 5 | 32 ns | `5f2030b980fc4e6c56ad0d298302e85226c4db838be1b6df0a0e80999d06c72a` |
 | acc6 | acc4's prints, `fe_icount_shift` 6 | 64 ns | `fda40cd883f95974074184cc6b6dc457df13015dccdeb2da8cbf14b7021dee2a` |
 
-QEMU was the cm2-qemu installation 2e0e8d9e2d59 (`qemu-system-sparc`
+QEMU was the cm2-qemu installation 3afbc5e0534b (`qemu-system-sparc`
 SHA-256
 `bcef0088a330f62146138e054baf0a6ce0915bfd9b1b1a349b38e31dcf1028fc`),
 built from QEMU 11.1.2, whose `hw/sparc/sun4m.c`
@@ -17151,7 +17151,7 @@ host (Apple M4 Max, macOS 27.0.1 build 26A434). Tools: macOS's curl
 |---|---|---|
 | J. W. Birdsall, *Sun Hardware Reference*, part 1, revision 1.10 of 1995-11-24 (its `$Id` line), `https://www.sunhelp.org/faq/sunref1.html`, a secondary source | the page as fetched on the check date, 59,956 bytes; the copy is not kept | `dd23108cfb86a8a00f6b0eb83a470cff52e57231403e16464b8d5c42b644e9ae` |
 | QEMU 11.1.2's release tarball, `qemu-11.1.2.tar.xz`, the one cm2-qemu's `build.sh` checks | `hw/sparc/sun4m.c` (`e3df954a378c6fdf65d7a29045abdd39452cbdb3ab460a79a33584c8b57d26f1`) and `target/sparc/cpu.c` (`7c81c98de3794ed02491a0e1bacaaa7bdd041660711863d22267744856ac05a3`), extracted from it | `731b5681e4bb18be313231579b8efd0296c5b015fa36dc533874b639ba838016` |
-| the cm2-qemu installation 2e0e8d9e2d59, `bin/qemu-system-sparc`, which reports QEMU 11.1.2 (cm2-qemu 2e0e8d9e2d59) | the output of `-cpu help` | `bcef0088a330f62146138e054baf0a6ce0915bfd9b1b1a349b38e31dcf1028fc` |
+| the cm2-qemu installation 3afbc5e0534b, `bin/qemu-system-sparc`, which reports QEMU 11.1.2 (cm2-qemu 3afbc5e0534b) | the output of `-cpu help` | `bcef0088a330f62146138e054baf0a6ce0915bfd9b1b1a349b38e31dcf1028fc` |
 
 **Method.** The page was fetched with `curl -sS -m 60` into a new
 scratch directory outside the tree and read as text with `grep` and
@@ -17423,7 +17423,7 @@ work. Tools: cm2 at 5308f56 built with the default flags (Apple clang
 21.0.0, `-std=c17 -O2 -g`), its `cm2-emu` copied out (SHA-256
 `672a5972e8ede171780a272e3f3610347c898eb736eee61923da3248f7a5d22a`),
 the launcher `tools/frontend/cm2` and `cm2-xchg` of the same tree; the
-cm2-qemu installation `2e0e8d9e2d59` (`qemu-system-sparc`
+cm2-qemu installation `3afbc5e0534b` (`qemu-system-sparc`
 `bcef0088a330f62146138e054baf0a6ce0915bfd9b1b1a349b38e31dcf1028fc`);
 Ruby 4.0.7; zstd 1.5.7; ImageMagick 7.1.2-34 for the screenshots'
 conversion; XQuartz (X.Org server 1.21) as the X server of the
@@ -18609,7 +18609,7 @@ changes no input below. Tools: Ruby 4.0.7; zstd 1.5.7; Homebrew LLVM
 `efab92b5f348bfd4be7987b08526241e0728642b6a7877de06bcbb862f91e7c3`)
 for compiled Lisp files; the chipdocs store and its MCP tools for
 SEQSCH and UG61, with Poppler 26.10.0 `pdftoppm` to check UG61's page
-against its image; cm2-qemu's QEMU at revision 2e0e8d9e2d59
+against its image; cm2-qemu's QEMU at revision 3afbc5e0534b
 (`qemu-system-sparc` SHA-256
 `bcef0088a330f62146138e054baf0a6ce0915bfd9b1b1a349b38e31dcf1028fc`);
 and the scripts of `historical/scripts/uccsa-2026-10-30/`, whose
@@ -18965,7 +18965,7 @@ Tools: cm2 at 45518f2 built with the default flags (Apple clang 21.0.0,
 clang-2100.3.34.2, `-std=c17 -O2 -g`), its `cm2-emu` copied out
 (SHA-256
 `505188a50b627dfa4bd8804dfa3356fdfe810c3ec20f611cdbd285c5daf247a4`), and
-the launcher of the same tree; the cm2-qemu installation `2e0e8d9e2d59`
+the launcher of the same tree; the cm2-qemu installation `3afbc5e0534b`
 (`qemu-system-sparc`
 `bcef0088a330f62146138e054baf0a6ce0915bfd9b1b1a349b38e31dcf1028fc`);
 XQuartz 2.8.6 (X.Org server 21.1.23) and its Xephyr (SHA-256
