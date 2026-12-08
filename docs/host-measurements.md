@@ -18,7 +18,7 @@ Ruby's `openssl` extension 4.0.2 on OpenSSL 4.0.3, `json` 2.18.0 and
 installation's `qemu-img` 11.1.2 and Homebrew's `qemu-io` 11.1.2, whose
 digests section 13.1 gives; for section 14, cm2-qemu's test harness
 and the `qemu-system-sparc` its `build.sh` builds, both at cm2-qemu
-commit `4553d69`; for section 21, Instruments' `xctrace` 27.1 (Xcode
+commit `6489cf1`; for section 21, Instruments' `xctrace` 27.1 (Xcode
 27.1, 27A9275) and Apple's `objdump` (LLVM 21.0.0); for sections 27,
 28 and 29, zstd 1.5.7; for sections 28 and 29, `xctrace` as in section
 21.
@@ -1669,7 +1669,7 @@ instructions, so the clock can pass the yield's time by less than one
 instruction before the yield goes out, and QEMU can exit in between.
 
 **Sources.** cm2-qemu, the patch repository for QEMU 11.1.2, at commit
-`4553d6952179c3f1bf5e1af8b46c2368fe699410`, and the QEMU it builds:
+`6489cf166f3df9288a6ed9e3f185ef27b7eb7849`, and the QEMU it builds:
 
 | File | Role | SHA-256 |
 |---|---|---|
@@ -1712,7 +1712,7 @@ ruby tests/run-tests.rb -q "$QEMU" remote-bye-bound
   every run. As an estimate from these counts, taking the rounds as
   independent: 31 of 200 rounds needed no cap, and the chance that all
   40 rounds of a run need none is about 0.155^40, below 10^-32. The
-  commit message of `4553d69` reports that the test failed in each of
+  commit message of `6489cf1` reports that the test failed in each of
   four runs against the uncapped device; that result was not re-measured
   here.
 - These runs measured shift 10 only, the shift the test runs at; the
@@ -2164,7 +2164,7 @@ workload by more than 1% with the audit's tests in the installers.
 | a recording of a full-system session on 8,192 processors on one sequencer: cold boot, then `*cold-boot`, `pref!!` and `*pset` forms in *Lisp, then `(lcl:quit)` | the cold-boot replay on one sequencer | `4ca93eea31e303f081f8728cd064b71b70ac2e824e1824b82db397932677c14e` |
 | the same session's recording on 65,536 processors on four sequencers | the cold-boot replay on four | `ad4da25ea9c98e38e7aa2d1d9bf0beded7242f43882c613db8c89bbbf363c014` |
 
-The two recordings were made with cm2-qemu `3afbc5e0534b` on
+The two recordings were made with cm2-qemu `dcad6926bcfd` on
 2026-10-29 for another piece of work and kept outside the tree; they
 are not the recordings section 18 replayed, which were not kept.
 
