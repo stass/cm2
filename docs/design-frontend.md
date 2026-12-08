@@ -4732,61 +4732,50 @@ descriptor 4, and is free once that child has gone (host measurements
 
 `cm2-mkimage` (section 7.3) builds an image directory from the user's
 media. It runs every boot through `cm2 run`, so the image is built on the
-machine definition that later runs it.
+machine definition that later runs it. The tool is
+`tools/frontend/cm2-mkimage`; the library module
+`tools/frontend/lib/cm2fe/payload.rb` holds the recipe's members, pins
+and tape reader, and `tools/frontend/guest/setup.sh` is the script it
+runs in the guest.
 
 **Inputs.**
 
-| Input | Identified by | Accepted values |
-|---|---|---|
-| SunOS 4.1.4 CD image | SHA-256 | the Internet Archive dump, `559c8455...` (research survey §10); the WinWorld image `7b9b092a...` is refused with a message that names its damage |
-| ARC612, Bitsavers `cmss612.zip`: the driver kit, `cmss612/extract/cm-runtime-6104/sys/` | SHA-256 of the archive | the recipe's table: `bdd2e67f...`, 124,283,886 bytes (research survey §12) |
-| ARC611, Bitsavers `cmss611.zip`: the runtime, `cmss611/extracted/cm-runtime-6104/` (research survey §3.2) | SHA-256 of the archive | the recipe's table: `85ca0e10...`, 60,615,199 bytes (research survey §11) |
-| ARC61, Bitsavers `cmss61.zip`: the CMSS 6.1 programs that ARC611 does not replace, from tape 1's runtime file (below) | SHA-256 of the archive | the recipe's table: `ddf21d8b...`, 296,751,809 bytes (research survey §11, §41) |
-| launcher configuration (`cm2-mkimage -c`) | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
+| Input | Option | Pinned size and SHA-256 | What the builder takes |
+|---|---|---|---|
+| SunOS 4.1.4 CD image | `-s` | 329,297,920 bytes, `559c8455...`: the Internet Archive dump (research survey §10); the WinWorld image `7b9b092a...` is refused with a message that names its damage | the installation |
+| ARC61, Bitsavers `cmss61.zip` | `-b` | 296,751,809 bytes, `ddf21d8b...` (research survey §11, §41) | the 41 base programs, from tape 1's runtime file (below) |
+| ARC611, Bitsavers `cmss611.zip` | `-t` | 60,615,199 bytes, `85ca0e10...` (research survey §11) | the runtime tree `cmss611/extracted/cm-runtime-6104/` (research survey §3.2), and from it the driver's `sys/cm_acct.c` and the symbol file `microcode-cm2/paris-ucode.mis` |
+| ARC612, Bitsavers `cmss612.zip` | `-d` | 124,283,886 bytes, `bdd2e67f...` (research survey §12) | the driver kit in `cmss612/extract/cm-runtime-6104/sys/`: `cm.c`, `cmreg.h`, `cmsoft.h`, `cmioctl.h`, `cmacct.h`, `nexus-code.h`, `attach.h`, `files.cm`, `MAKEDEV.cm`, `sun4-4.1.2/kern_exit.o.sun4m`, and two blocks of `sun4-4.1.2/conf.c` (below) |
+| launcher configuration | `-c` | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
 
-**Reading the inputs.** An input with an unknown hash is refused. The
-recipe is written for these exact bytes, so no other version of an
-archive can be built from; this is stricter than the machine's own input
-files, which load with a warning unless the strict switch is on (design
-§1.3). The builder reads each archive
-into memory once, hashes those bytes, and parses the same bytes. Its
-readers therefore only ever see three known byte strings and bytes derived
-from them, and a file changed between the check and the read cannot reach
-them.
-- *The read limit.* Each archive's read limit is its own size in the
-  recipe's table. The builder reads at most one byte more than that size,
-  and refuses the file before hashing it if it read any other count than
-  the size. The limit is safe because the size is pinned along with the
-  hash: a file of any other size could not match the hash. The most the
-  builder ever reads from one file is ARC61's 296,751,809 bytes plus that
-  one byte, 296,751,810 bytes.
-- *Memory.* ARC61 is read in stages: the archive, then tape 1's image of
-  94,537,812 bytes, then the filled runtime file of 91,090,944 bytes
-  (below). No stage can grow past its stated size: the read limit bounds
-  the archive, the inflation check the image and the append check the
-  filled file. The builder drops each stage once the next exists, so it
-  never holds more than two at once. The largest sum of stage buffers
-  alive at once is the archive and the image, 391,289,621 bytes (about
-  373 MiB). That sum counts the stage buffers only. It is not the
-  process's peak, which adds the interpreter's own memory and transient
-  copies.
-- *The CD* is too large to hold in memory. QEMU reads it, and the builder
-  checks its hash before the first boot.
+**Reading the inputs.** Every input file must be a regular file of the
+table's size and SHA-256. Any other file is refused, with a message that
+names the option, before any work starts, and so is an output that
+exists. The recipe is written for these exact bytes, so no other version
+of an archive can be built from; this is stricter than the machine's own
+input files, which load with a warning unless the strict switch is on
+(design §1.3). Because the inputs are pinned by hash and size, the host's
+own `unzip` and `tar` read the archives, started with an argument vector
+and never through a shell; the builder itself reads only the one format
+no host tool reads, the SIMH tape image, and checks what it takes against
+the recipe. QEMU reads the CD. *Accepted gap:* a file replaced between its
+check and its read is not detected; the inputs are the user's own files.
 
-**The zip reader** is part of the builder, written with Ruby's `zlib`.
-- It finds the members the recipe names through the central directory,
-  inflates them, checks each member's CRC-32, and writes them into the
-  payload.
-- It inflates in bounded steps and stops with a diagnostic as soon as a
-  member's output would pass its expected size: the recipe's size for
-  tape 1's image, the central directory's uncompressed size for every
-  other member. A member whose output ends short of that size is refused
-  too.
-- The three archives store members only with methods 0 and 8 (research
-  survey §12, §41).
-- It needs no defence against hostile archives, because no other archive
-  reaches it. It still fails with a diagnostic, never an exception, on
-  anything it does not expect.
+ARC612 lacks `cm_acct.c`, which its `files.cm` lists. The builder takes
+it from ARC611's copy of the same kit, as the kernel of research survey
+§10 was built.
+
+**The `conf.c` blocks.** SunOS 4.1.4's `sys/sun/conf.c` needs the
+driver's two additions, which the builder takes at build time from the
+kit's `sun4-4.1.2/conf.c`: lines 799 to 811, the declarations of the
+driver's entry points, from `#include "cm.h"` through the `#endif` that
+closes them; and lines 1345 to 1349, the driver's entry in the
+character-device table. The recipe records each block's line range and
+the SHA-256 of its lines, line feeds included, never the lines
+themselves, and the builder refuses a block whose hash differs. The entry
+is commented as index 105, which 4.1.4 gives its audio device; the
+builder writes the comment as 110, the index the entry takes at the end
+of 4.1.4's table (research survey §10).
 
 **The base release's programs.** TMC's installation order puts CMSS 6.1
 on first and the 6.1.1 patch after it (TB92 p. 1; II611 p. 3).
@@ -4797,12 +4786,11 @@ a tar archive, inside a SIMH tape image, inside the zip entry
 `cmss61/tape1/cmss61tape1.tap`, the first of the tape's three readings.
 That reading's 17 failed reads cost the tar archive 512 bytes each,
 counted between any two of its headers, which leaves eight members short
-(research survey §41, finding 4). The builder reads the file in three
+(research survey §41, finding 4). The builder takes the programs in three
 steps, each checked against the recipe:
 
-1. *The tape image.* The zip reader inflates
-   `cmss61/tape1/cmss61tape1.tap`, 94,537,812 bytes with CRC-32
-   `ae1c68c5`, and stops before its output passes that size.
+1. *The tape image.* `unzip -p` writes `cmss61/tape1/cmss61tape1.tap`
+   into the work directory, where it must be 94,537,812 bytes long.
 2. *The filled runtime file.* The tape reader takes the image as a
    sequence of 32-bit little-endian words and accepts exactly three items:
    - a data record: the word 512, 512 bytes of data, and the word 512
@@ -4815,71 +4803,23 @@ steps, each checked against the recipe:
    a record length. The reader reads from the start of the image to the
    tape mark that ends tape file 2, the third file, and no further.
    Anything else on the way, an image that ends first included, stops it
-   with a diagnostic. It copies tape file 2: for each data record it
-   appends the record's 512 bytes, and for each failed read it appends
-   512 zero bytes in the lost bytes' place. Before each append it checks
-   that the file will not pass 91,090,944 bytes, the recipe's length for
-   it; an append that would stops the reader with a diagnostic. At the
-   closing tape mark the file must be exactly that long and match the
+   with a diagnostic that names the offset. It copies tape file 2: for
+   each data record it appends the record's 512 bytes, and for each failed
+   read 512 zero bytes in the lost bytes' place. Before each append it
+   checks that the file will not pass 91,090,944 bytes, the recipe's
+   length for it. The file must then be exactly that long and match the
    recipe's SHA-256 for the filled runtime file,
    `7d5ccd2a6531a0c51a483f630914f77598b5a4512cd92aef00e1551d6f1e11ba`
    (research survey §41).
-3. *The members.* The builder walks the tar archive from its first
-   header, at offset 0 of the filled file, and must reach the archive's
-   end. Any header that breaks one of the rules below stops the walk with
-   a diagnostic that names its offset and the rule.
-   - *Bounds.* Before it reads a header at offset o, the builder requires
-     o + 512 to be at most the file's length. Before it touches a member's
-     data, it requires o + 512 + d to be at most the length too, where d
-     is the data's length rounded up to a multiple of 512. The next header
-     lies at o + 512 + d.
-   - *The end.* A block of 512 zero bytes in a header's place ends the
-     archive only if a second whole zero block follows it within the file.
-     A lone zero block is an error.
-   - *Fields.* The builder reads five fields of each header, at fixed
-     byte ranges counted from 0: the name, bytes 0 to 99; the mode, 100
-     to 107; the size, 124 to 135; the checksum, 148 to 155; the type,
-     byte 156. It reads no other field.
-   - *Numeric fields.* The mode, size and checksum must each fill their
-     range with, in order: any number of spaces, at least one octal
-     digit, then at least one byte that is a NUL or a space, through the
-     range's last byte. Nothing else is accepted, so a size has at most 11
-     digits and a mode or checksum at most 7. The value is the digits read
-     in octal. The mode must be at most 07777. The size is bounded by the
-     data check above.
-   - *Checksum.* The checksum must equal the sum of the header's 512 bytes,
-     taken as unsigned, with the checksum field's own eight bytes counted
-     as spaces.
-   - *Type.* The type byte must be NUL, `0`, `1` or `2`. A header of type
-     NUL or `0` is a regular file, or a directory if its name ends in `/`;
-     its size field gives its data's length. A link header (type `1` or
-     `2`) has no data, whatever its size field says.
-   - *Names.* The name field must hold a NUL. The member's name is the
-     bytes before the first NUL, so at most 99 bytes. Names are compared
-     byte for byte, with no other normalization: `./bin.sun4/cm`,
-     `bin.sun4/cm` and `./bin.sun4//cm` are three different names.
-
-   Once the walk has reached the end, the builder takes the members the
-   recipe lists. A recipe path p names the member whose name is `./`
-   followed by p. For each listed member it checks:
-   - exactly one header in the walk, of any type, has that name;
-   - that header's type is NUL or `0`;
-   - its size equals the recipe's bytes and its mode the recipe's mode.
-
-   It then takes the member's data and checks its SHA-256. A listed
-   member with no header, or any failed check, stops the build with a
-   diagnostic that names the member and the check.
-
-With the zero blocks in place, every header sits where its predecessor's
-length puts it, so the walk reaches the archive's end (research survey
-§41, finding 4); the filled file's hash pins that. All 1,361 of the
-archive's headers meet the rules above (finding 4). Where a short member
-has failed reads at more than one place, how its loss divides among them
-follows from the member's structure for `libtoolkit.a` and `cmfind` and
-is an inference for `cmchmod` and `qdev` (research survey §42, finding
-4). No header's place depends on it, because the zero blocks restore
-each member's total. The recipe lists none of the eight
-short members, so no zero block reaches the image.
+3. *The members.* With the zero blocks in place, every header sits where
+   its predecessor's length puts it, so the walk reaches the archive's end
+   (research survey §41, finding 4), and the host's `tar` reads the
+   filled file. It extracts the recipe's members by their names in the
+   archive, which carry a leading `./`, and the builder checks that each
+   is a regular file of the recipe's size and SHA-256. A member that is
+   missing, or fails a check, stops the build with a diagnostic that names
+   it. The recipe lists none of the eight short members, so no zero block
+   reaches the image.
 
 The recipe's base members are the 41 programs of `bin.sun4/` and
 `etc.sun4/` that research survey §41 selects (findings 7 to 10):
@@ -5089,19 +5029,42 @@ Lisp bands.
 The hash is the SHA-256 over, for each file in name order, its name, a
 NUL byte, its length in decimal, a NUL byte and its contents.
 
-**Steps.** Each step is one `cm2 run` driven over the console
-(section 6.10); the work directory, `OUTPUT.work.XXXXXX`, sits next to the
-output so the final rename is atomic.
+**The payload** is what the guest needs from the host, laid out in the
+work directory and packed whole, as `cm2-payload/`, on an exchange disk
+with `cm2-xchg pack` (section 10.2):
 
-1. **Prepare.** Create the per-user key if it does not exist and check it
-   (section 5.4). Check every input. Generate the guest files and their
-   hash (above). Extract the
-   recipe's members from the three archives. Write the payload archive and
-   the exchange disk (section 5.6). Generate the `ed` script that adds the
-   driver's two blocks to SunOS's `conf.c`: the recipe records the blocks'
-   line ranges in the driver kit's `conf.c` and each block's SHA-256,
-   never the lines themselves, and the script is written locally from the
-   user's file.
+| Path | Content |
+|---|---|
+| `setup.sh` | the guest-side script (below) |
+| `kit/` | the driver kit's files of the inputs table, with ARC611's `cm_acct.c` |
+| `conf-declarations`, `conf-cdevsw-entry` | the two `conf.c` blocks, the entry commented as index 110 |
+| `config/` | the generated guest files, under their names (above) |
+| `base-modes` | one line per base program: its mode in octal, a space, and its path in the runtime tree |
+| `cm-runtime-6104/` | ARC611's runtime tree, with the base programs in its `bin.sun4/` and `etc.sun4/` |
+
+TMC's order is followed: the base programs first, then ARC611's tree
+over them (TB92 p. 1; II611 p. 3). The base list shares no path with
+ARC611's tree (research survey §41), and the builder refuses a base
+program whose path the tree holds, so neither overwrites the other. An
+exchange disk gives a file mode 0755 when it is executable on the host
+and 0644 otherwise (section 10.2). ARC611 stores every member with mode
+0777, so its modes say nothing: the builder makes the files of the
+tree's program directories, `bin.sun4/`, `etc.sun4/`, `nqsbin.sun4/`,
+`nqslib.sun4/` and `install/`, executable and every other file not
+(*labelled choice*).
+
+**Steps.** The builder works in `OUTPUT.work.XXXXXX`, a new directory
+beside the output, so the final rename is atomic. It runs five steps in
+order; each guest step is one `cm2 run` on the session `WORK/session`,
+driven over the console (section 6.10), and has a bound in host time.
+
+1. **Prepare** (on the host). Generate the guest files from the
+   configuration's machine settings, as `cm2-emu config` prints them, and
+   its host name. Unzip ARC611's runtime tree and copy its symbol file
+   into the work directory as `paris-ucode.mis`; unzip the driver kit and
+   take the `conf.c` blocks; read the base programs out of ARC61 and add
+   them to the tree; lay out the payload and write it to the exchange
+   disk, then remove the payload's directory.
 2. **Install.** Boot the CD on a blank 2 GiB session disk and stop at
    the firmware prompt
    (`cm2 run -f -B 2048 -C CD -c CONFIG -S WORK/session`). The console
@@ -5113,79 +5076,138 @@ output so the final rename is atomic.
    configuration's (section 5.7), the time zone is GMT, and the date is
    never changed (section 6.7). It ends with `sync; sync; halt`.
 3. **Customize.** Boot the installed system multi-user with the exchange
-   disk attached (`-x`), log in as root, `exec /bin/sh`, extract the
-   payload with `tar xmf /dev/rsd1a` into `/var/tmp/cm2`, and run
-   `sh setup.sh` (below), which logs to `setup.log` and runs `sync` after
-   each of its steps. Write `setup.log` back with
-   `tar cf /dev/rsd1a setup.log`, then `sync; sync; halt`. In multi-user
-   mode SunOS's `update` daemon also flushes the buffer cache
-   periodically. A failure at any point therefore leaves the disk
-   consistent; in single-user mode an unclean stop once lost about thirty
-   installed files (research survey §11).
-4. **Verify.** Boot the built kernel, which probes cm2's FEBI (the stock
-   kernel of the earlier steps has no driver and never touches it). Expect
+   disk attached (`-x`), log in as root, `exec /bin/sh`, and extract the
+   payload with `tar xmf /dev/rsd1a` in `/home` (research survey §12,
+   *Moving files*): `/` has about 22 MB free after the installation and
+   `/home` about 1.4 GB, where the runtime tree is installed. Run
+   `sh setup.sh /home/cm-runtime-6104 /var/adm/cm2-setup.log` (below):
+   the builder gives it the runtime tree's path, the generator's, and the
+   log's, so each is written in one place. It logs to the log and runs
+   `sync` after each of its steps. Whether it exits 0 or not, write the
+   log back with `tar cf /dev/rsd1a cm2-setup.log`, then
+   `sync; sync; halt`; the builder unpacks it with `cm2-xchg unpack` into
+   the logs. A script that does not exit within the step's bound is not
+   asked for its log, which then stays on the session's disk in the
+   failed directory. In multi-user mode SunOS's `update` daemon also
+   flushes the buffer cache periodically. A failure at any point
+   therefore leaves the disk consistent; in single-user mode an unclean
+   stop once lost about thirty installed files (research survey §11).
+4. **Verify.** Boot the built kernel multi-user, which probes cm2's FEBI
+   (the stock kernel of the earlier steps has no driver and never touches
+   it). The kernel's last boot, after its last banner, must print exactly
    one attach line per configured unit, `cmN at vme24d32 ADDR vec VEC`
    (research survey §10), with the address and the vector of that unit's
-   generated `device cm` line; log in; check that `ls -l /dev/cm*` shows major
-   110; run `cmlist` and expect the configured machine's name (research
-   survey §11); `sync; sync; halt`. The run must end with result `exit`
-   and QEMU status 0.
-5. **Seal.** `qemu-img convert -O qcow2` the session disk into a
-   standalone, compacted `image.qcow2`; run `cm2 image-seal`, which hashes
-   it, checks its header, takes `guest-clock-end` from the session's
-   high-water mark and writes the manifest (section 5.4); copy the
-   runtime's symbol file into the work directory as `paris-ucode.mis`: the
-   member `microcode-cm2/paris-ucode.mis` of ARC611's runtime tree, which
-   lies beside the `paris-ucode.cs` the guest loads, as step 1 extracted
-   it. The builder checks nothing more of it: the zip reader took it, as
-   every member, from the archive's bytes, whose SHA-256 the recipe pins,
-   and checked its CRC-32, so it is the known file by construction, and
+   generated `device cm` line; a boot whose `fsck` repairs a mounted file
+   system reboots and prints its messages again. Log in;
+   `ls -l /dev/cm*` must list exactly `/dev/cm`, `/dev/cm00` and each
+   unit's `cmiN` and `cmxN`, all character devices of major 110;
+   `/usr/local/bin/cmlist` must list the configured machine, `CM2EMU`
+   (research survey §11); `sync; sync; halt`. The run must end with
+   result `exit` and QEMU status 0.
+5. **Seal** (on the host). `qemu-img convert -O qcow2`, the cm2-qemu
+   installation's, makes the session disk a standalone, compacted
+   `image.qcow2`, mode 0444; `cm2 image-seal -S WORK/session -c CONFIG
+   WORK` hashes it, checks its header, takes `guest-clock-end` from the
+   session's high-water mark and writes the manifest (section 5.4).
+   `paris-ucode.mis` is the member `microcode-cm2/paris-ucode.mis` of
+   ARC611's runtime tree, which lies beside the `paris-ucode.cs` the guest
+   loads, as step 1 unzipped it. The builder checks nothing more of it:
+   it comes from the archive's bytes, whose SHA-256 the recipe pins, and
    `cm2-emu` identifies it against the known-file table whenever it reads
-   it (`design-panel-page.md` §6.6). Write `build-info`, which gives its
-   SHA-256 with the other inputs'; copy the logs; make the files
-   read-only; rename the work directory to the output, which must not
-   exist. The launcher passes the symbol file to the machine for the front
-   panel's names (`design-panel.md` §7.4).
+   it (`design-panel-page.md` §6.6). The launcher passes the symbol file to
+   the machine for the front panel's names (`design-panel.md` §7.4). Write
+   `build-info`: the builder's cm2 revision as `git describe --dirty`
+   names it, the cm2-qemu revision, the
+   SHA-256s of the QEMU binary and the firmware, the host name, the
+   machine settings, the units, the guest-configuration hash, each
+   input's option, SHA-256 and name, and the symbol file's SHA-256, and
+   no host path. Remove the runs' directories, the session, the exchange
+   disk and the configuration's copy, and every log but those the image
+   keeps (below), and make every file read-only. Rename the work directory
+   to the output.
 
-**`setup.sh`,** run in the guest. Each step checks its result and stops
-with a message on failure:
+The builder copies the launcher configuration into the work directory
+before the first step, and every step, the guest files and the seal read
+that copy, so the image, its manifest and its guest files describe one
+configuration even if the user's file changes during the build.
 
-1. Check that `/sys/sun/conf.c` and the kernel-kit files the procedure
-   replaces have the `sum` values the recipe records for SunOS 4.1.4. The
-   CD's hash already pins them; this catches a wrong disk.
-2. Install the driver source, headers and `files.cm` entries into the
-   kernel build tree; apply the `ed` script to `/sys/sun/conf.c`, which
-   adds the driver's declarations and its character-device entry at the
-   end of the table, index 110 (research survey §10); replace the sun4m
-   `kern_exit.o` with the driver's.
-3. Write kernel configuration `CMFE` from `GENERIC`, with the System V IPC
-   options the procedure adds and the generated `device cm` lines; run
-   `config CMFE` and `make` (research-methods §6.2).
+The logs, in `logs/` of the work directory: for each guest step
+`STEP.console.log`, the console's transcript, `STEP.launcher.log`, the
+launcher's output, and the run directory `run-STEP` with its result
+file; `prepare.log`, `customize.log` and `seal.log`, the diagnostics of
+the host tools each step ran; and `setup.log`, the guest's setup log. A
+failed directory keeps them all. An image keeps the console transcripts
+and the setup log (section 5.4), which name no host path; the launcher's
+messages, which name the run directory, do not reach it.
+
+**`setup.sh`,** run in the guest from the payload's directory. It is a
+Bourne shell script, as SunOS 4.1.4's `/bin/sh` runs it. Each step checks
+its result and stops the script with status 1 and a message, on the
+console and in the log, on failure:
+
+1. Check that `/sys/sun/conf.c`, `/sys/conf.common/files.cmn`,
+   `/sys/sun4m/OBJ/kern_exit.o` and `/sys/sun4m/conf/GENERIC` have the
+   `sum` values the recipe records for SunOS 4.1.4, and that neither
+   `/vmunix.generic` nor the runtime tree exists. The CD's hash already
+   pins the files; this catches a wrong disk.
+2. Install the driver source and headers in `/sys/suncm`, linked as
+   `/usr/include/suncm`; append `files.cm`'s lines for the Sun, run
+   through `cc -E`, to `files.cmn`, and check its `sum`; keep `conf.c` as
+   `conf.c.stock`, and add the two blocks with `ed`: the declarations and
+   two empty lines before the `extern int seltrue();` that precedes the
+   character-device table, the entry before the table's closing `};`, at
+   index 110 (research survey §10). The result's `sum` must be that of
+   the merged `conf.c` the research kernel was built from, which the
+   edit reproduces byte for byte, and the entry commented `/*110*/` must
+   follow the one commented `/*109*/`, 4.1.4's last. Keep `kern_exit.o` as
+   `kern_exit.o.stock` and install the kit's sun4m one.
+3. Write kernel configuration `CMFE` from `GENERIC` with `ident "CMFE"`,
+   the System V IPC options the driver kit's installer adds when they are
+   missing (`IPCSHMEM`, `IPCSEMAPHORE`, `IPCMESSAGE`) [ARC611
+   `install/install-sun4-driver`], which `GENERIC` already has, and the
+   generated `device cm` lines; run `config CMFE` and `make`
+   (research-methods §6.2).
 4. Keep the stock kernel as `/vmunix.generic` and install the built one as
    `/vmunix`.
-5. Run `MAKEDEV.cm` with major 110 for each configured unit.
-6. Install the runtime tree as `/home/cm-runtime-6104`, the path the
-   generated base configuration names, on the one file system with room
-   for its 78 MB and the base programs' 21 MB (`/usr` has about 21 MB free
-   after installation, research survey §12).
-   - The base programs go into the same tree's `bin.sun4/` and
-     `etc.sun4/` (*labelled choice:* one tree, so the runtime's own paths
-     and the procedure's links find both sets alike).
-   - TMC's order is followed: the recipe's base members first, then
-     ARC611's tree over them (TB92 p. 1; II611 p. 3). The base list shares
-     no path with ARC611's tree (research survey §41), so neither
-     overwrites the other.
-   - Then install the links and directories the procedure expects, which
-     cover every program in the tree, the base programs included.
-   - Install the generated base configuration and machine description.
+5. Install `MAKEDEV.cm` as `/dev/MAKEDEV.cm` with major 110 and run it for
+   each configured unit.
+6. Move the runtime tree into place as `/home/cm-runtime-6104`, the path
+   the generated base configuration names, on the one file system with
+   room for its 78 MB and the base programs' 21 MB (`/usr` has about
+   21 MB free after installation, research survey §12); it is on the same
+   file system as the payload, so nothing is copied. The base programs
+   are in the same tree's `bin.sun4/` and `etc.sun4/` (*labelled choice:*
+   one tree, so the runtime's own paths and the links find both sets
+   alike).
+   - Touch the table of contents of every library archive with
+     `ranlib -t`, as TMC's installer does after it copies one [ARC611
+     `install/install-cm-bss`]: the extraction dates each archive later
+     than its table, and with such a table `ld` warns that it is out of
+     date and leaves `libparis.a`'s symbols undefined (measured with this
+     tool).
+   - Make the layout TMC's runtime installer gives a CM-2 front end with
+     its "link" choice, as symbolic links into the tree [ARC611
+     `install/install-cm-bss`]: every program of `bin.sun4/` in
+     `/usr/local/bin` and of `etc.sun4/` in `/usr/local/etc`; every
+     library of `lib.sun4/` in `/usr/local/lib`, with the installer's
+     other name for each, versioned or not, linked to it (`libparis.a`
+     and `libparis2.a` to `libparis2-6104.a`, `libckpt-6104.a` to
+     `libckpt.a`, and so on); the headers as `/usr/include/cm`; and the
+     manual pages under `/usr/local/man`. NQS, which the image does not
+     run, is left out.
+   - Install the generated base configuration as
+     `/etc/cm-base-system-config-6104`, mode 0755, with
+     `/etc/cm-base-system-config` a symbolic link to it, and the machine
+     description as `/cm/configuration/configuration.lisp`.
    - Compile the machine description with the runtime's own
      `cm-update-config`, so the compiled format stays Thinking Machines'
-     (research survey §11).
-7. Set the owner and mode of every directory and file it installed to the
-   recipe's values; for the base programs these are root and the mode in
-   the table above. SunOS's `tar` gives each directory it extracts mode
-   2777 whatever the archive says (research survey §12), so no mode is
-   taken from the payload.
+     (research survey §11), and check that
+     `/usr/spool/cm/configuration.bin` exists.
+7. Give the tree to root; give each of its directories mode 0755, since
+   SunOS's `tar` gives every directory it extracts mode 2777 whatever the
+   archive says (research survey §12); and give each base program the
+   mode of the table above. Every other file keeps the mode the exchange
+   disk gave it.
 8. Configure the Ethernet interface for the guest network (section
    6.14): remove every `/etc/hostname.*` file, install the generated
    `hostname` as `/etc/hostname.le0`, `hosts` as `/etc/hosts` and
@@ -5202,27 +5224,35 @@ a script cm2 does not control.
 
 **What the image holds.** A full SunOS 4.1.4 installation; the built
 kernel as `/vmunix` and the stock one as `/vmunix.generic`; the `/dev/cm`
-nodes; the 6.1.1 runtime with the 6.1 programs it does not replace, and
-its configuration; root with an empty password, as the measured
-installation sets it (decision Q5, section 17.2); the configured host
-name; `le0` configured at 10.0.2.15/24 on every boot, which only a run
-with the guest network connects to anything (section 6.14). Nothing runs a
-test at boot, and no CM daemon starts (section 2.3).
+nodes; the 6.1.1 runtime with the 6.1 programs it does not replace, its
+links under `/usr/local` and `/usr/include/cm`, and its configuration, so
+that `cc -Bstatic -o prog prog.c -L/usr/local/lib -lparis -lm` builds a
+Paris program and `/usr/local/bin/cmattach` runs it; root with an empty
+password, as the measured installation sets it (decision Q5, section
+17.2); the configured host name; `le0` configured at 10.0.2.15/24 on
+every boot, which only a run with the guest network connects to anything
+(section 6.14); and the setup log, `/var/adm/cm2-setup.log`. Nothing runs
+a test at boot, and no CM daemon starts (section 2.3).
 
 **Reproducibility.** Two builds from the same inputs make equivalent
 images, not identical ones: file times follow the build's clock, and
 allocation and swap contents differ. An image is identified by its own
 hash, and `build-info` names everything it was built from.
 
-**Failure.** Every step has a host-time timeout: 30 minutes for the
-install, 60 for customizing and 10 for verifying (*labelled choice:*
-several times the expected durations, section 12). On any failure the
-builder types `sync; sync; halt` if the console shows a shell prompt and
-waits up to two minutes, and otherwise ends the run as the console
-harness does (section 6.11). It renames the
-work directory to `OUTPUT.failed.XXXXXX` with every log, prints the step
-that failed and where its logs are, and exits 1. It never leaves a partial
-output directory, and it does not resume: a rerun starts over.
+**Failure.** Each guest step has a bound in host time: 30 minutes for the
+install, 60 for customizing and 15 for verifying (*labelled choice:*
+several times the expected durations, section 12), and each wait on the
+console has its own timeout. The host steps run tools that end by
+themselves. A step fails when a check fails, a wait times out, a host
+tool exits non-zero or a run does not end cleanly. The builder then stops
+the launcher if it still runs (a SIGTERM, which ends the run as a signal
+to `cm2 run` does, a second one after 30 seconds, and SIGKILL after
+another 30), renames the work directory to `OUTPUT.failed.XXXXXX` with
+every log and the session, prints the step that failed and why, and
+exits 1. When `setup.sh` exits with a failure, the customize step still
+writes its log back and halts the guest before it fails, and the message
+gives the script's last line. It never leaves a partial output directory, and it
+does not resume: a rerun starts over.
 
 ### 6.10 The console driver
 
@@ -6342,16 +6372,16 @@ stream has begun (`design-sequencer.md` §7.3).
 
 ```text
 cm2-mkimage [-q qemudir] -b cmss61.zip -c config -d cmss612.zip
-            -o imagedir -t cmss611.zip sunos-cd
+            -o imagedir -s sunos-cd -t cmss611.zip
 cm2-guest [-k] [-o resultdir] [-q qemudir] -c config -g imagedir scenario
 cm2-xchg pack [-B size] -o disk file ...
 cm2-xchg unpack disk outdir
 ```
 
-`cm2-mkimage` builds an image (section 6.9): `-b` names the base
-release's archive, `-d` the driver kit's and `-t` the runtime's, from
-which it also copies the runtime's symbol file into the image directory
-(section 5.4).
+`cm2-mkimage` builds an image (section 6.9): `-s` names the SunOS CD
+image, `-b` the base release's archive, `-d` the driver kit's and `-t`
+the runtime's, from which it also copies the runtime's symbol file into
+the image directory (section 5.4); each must be the pinned file.
 `cm2-guest` runs one scenario (section 6.11); `-k` keeps the run
 directory of a passing run, and `-o` names where results and logs go.
 `cm2-xchg pack` writes an exchange disk holding the named files (`-B`
@@ -6379,8 +6409,11 @@ M16, section 17.2). A symbol file therefore has two letters, `-y` in
 tools. The tools are Ruby scripts using only the standard
 library, and they load code only from `tools/frontend/lib/`, never from
 a data directory. `cm2-mkimage` and `cm2-guest` run `cm2` and `qemu-img`
-and use the launcher's library, through which the builder creates the
-key and generates the guest files (section 6.9).
+and use the launcher's library, through which the builder generates the
+guest files (section 6.9); `cm2-mkimage` also runs `cm2-xchg`, the
+host's `unzip` and `tar` on the pinned archives, `cm2-emu config`, and
+`git` for its own revision,
+and `cm2 image-seal` creates the key.
 
 ### 7.4 QEMU devices and the argument vector
 

@@ -2,44 +2,67 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# cm2-mkimage, the guest disk builder: installs SunOS 4.1.4 from its CD on
-# a blank disk by answering the installer on the guest console, through
-# the launcher beside this script (cm2 run).
+# cm2-mkimage, the guest disk builder: makes the sealed image directory
+# that "cm2 run -g" boots (design-frontend.md section 6.9). SunOS 4.1.4
+# is installed from its CD on a blank disk by answering the installer on
+# the guest console; the CM driver is built into its kernel and the CM
+# system software installed and configured for the machine of the
+# launcher configuration. Every boot goes through the launcher beside
+# this script (cm2 run).
 #
 # usage: cm2-mkimage [-q qemudir] -c config -o imagedir -s sunos-cd.iso
-#                    [-b cmss61.zip] [-t cmss611.zip] [-d cmss612.zip]
+#                    -b cmss61.zip -t cmss611.zip -d cmss612.zip
 #
-#   -c config     the launcher configuration (tools/frontend/conf/), whose
-#                 frontend.hostname is the guest's host name
+#   -c config     the launcher configuration (tools/frontend/conf/): the
+#                 machine the image is configured for, and the guest's
+#                 host name
 #   -o imagedir   the directory to make, which must not exist
 #   -q qemudir    the cm2-qemu installation (default: $CM2_QEMU)
 #   -s cd         the SunOS 4.1.4 CD image: the Internet Archive dump
 #                 (research survey section 10)
 #   -b, -t, -d    Bitsavers' cmss61.zip, cmss611.zip and cmss612.zip, the
-#                 CM system software; the steps below do not read them
+#                 CM system software: the base programs, the runtime, and
+#                 the driver kit
 #
 # Every input file must have the size and SHA-256 that PINNED gives;
-# anything else is refused before any work starts. The launcher runs the
-# cm2-emu that CM2_EMU names, or else the first on PATH.
+# anything else is refused before any work starts. Since the inputs are
+# known bytes, the host's unzip and tar read the archives. The launcher
+# runs the cm2-emu that CM2_EMU names, or else the first on PATH; so does
+# this tool, for the machine's settings.
 #
 # The build works in OUTPUT.work.XXXXXX, a new directory beside the
-# output, and runs the steps of STEPS in order, each as one cm2 run on
-# the session WORK/session:
+# output, and runs the steps of STEPS in order. Each step but prepare and
+# seal is one cm2 run on the session WORK/session:
 #
-#   install   cm2 run -f -B 2048 -C cd: a blank disk of 2 GiB with the CD
-#             at SCSI target 6, stopped at the firmware prompt; the
-#             installer's questions are answered as research-methods
-#             section 6.1 gives them, with the differences of the 600MP
-#             under OpenBIOS (research survey section 12); the guest
-#             halts and powers the machine off
-#   check     cm2 run -1: the installed disk boots single-user to a root
-#             shell, uname -a names SunOS 4.1.4 on the configured host,
-#             and the guest halts
+#   prepare    on the host: take the payload from the archives
+#              (lib/cm2fe/payload.rb gives its layout) with the guest
+#              configuration generator's files and guest/setup.sh, and
+#              write it to the exchange disk WORK/exchange.disk
+#   install    cm2 run -f -B 2048 -C cd: a blank disk of 2 GiB with the
+#              CD at SCSI target 6, stopped at the firmware prompt; the
+#              installer's questions are answered as research-methods
+#              section 6.1 gives them, with the differences of the 600MP
+#              under OpenBIOS (research survey section 12); the guest
+#              halts and powers the machine off
+#   customize  cm2 run -x exchange.disk: boot multi-user, log in as root,
+#              extract the payload into /home/cm2-payload, run its
+#              setup.sh, which builds and installs the kernel CMFE and
+#              installs the CM software, write its log back to the
+#              exchange disk, and halt
+#   verify     cm2 run: boot the built kernel multi-user; it attaches one
+#              FEBI unit per device cm line, the /dev/cm nodes have major
+#              110, and cmlist lists the configured machine; halt
+#   seal       on the host: convert the session's disk to image.qcow2,
+#              write the manifest with cm2 image-seal, add the runtime's
+#              paris-ucode.mis and build-info, and leave only those and
+#              the logs, read-only
 #
-# Each step keeps in the work directory STEP.console.log, the guest
+# Each guest step keeps in WORK/logs STEP.console.log, the guest
 # console's transcript, STEP.launcher.log, the launcher's output, and
-# run-STEP, the run directory with its result file. Each wait on the
-# console has a timeout, and each step a bound in host time (STEPS).
+# STEP.result, the run's result file; prepare.log and seal.log hold the
+# host tools' diagnostics, and setup.log the guest's setup log. Each wait
+# on the console has a timeout, and each guest step a bound in host time
+# (STEPS).
 #
 # When every step has succeeded, the work directory is renamed to the
 # output. When one fails, the build stops (it does not resume), renames
@@ -59,16 +82,24 @@ end
 # never from the current directory or a data directory.
 MKIMAGE_DIR = File.dirname(File.realpath(__FILE__))
 $LOAD_PATH.unshift(File.join(MKIMAGE_DIR, "lib"))
+require "digest"
+require "fileutils"
 require "rbconfig"
 require "securerandom"
 require "socket"
 require "cm2fe/config"
 require "cm2fe/console"
+require "cm2fe/emu"
 require "cm2fe/files"
+require "cm2fe/guest_config"
 require "cm2fe/host"
+require "cm2fe/payload"
 require "cm2fe/shown"
+require "cm2fe/vector"
 
 LAUNCHER = File.join(MKIMAGE_DIR, "cm2")
+XCHG = File.join(MKIMAGE_DIR, "cm2-xchg")
+SETUP_SCRIPT = File.join(MKIMAGE_DIR, "guest", "setup.sh")
 
 # Arguments that match no form of the usage; the message, when there is
 # one, says what is wrong.
@@ -83,7 +114,7 @@ end
 
 USAGE = <<~TEXT
   usage: cm2-mkimage [-q qemudir] -c config -o imagedir -s sunos-cd.iso
-                     [-b cmss61.zip] [-t cmss611.zip] [-d cmss612.zip]
+                     -b cmss61.zip -t cmss611.zip -d cmss612.zip
 TEXT
 
 # One pinned input file: what it is, its size in bytes, its SHA-256, and
@@ -128,7 +159,7 @@ PINNED = {
 }.freeze
 
 OPTION_LETTERS = (%w[c o q] + PINNED.keys).freeze
-REQUIRED_LETTERS = %w[c o s].freeze
+REQUIRED_LETTERS = %w[c o s b t d].freeze
 
 # What the command line asks for: the configuration's path, the output
 # directory, the cm2-qemu installation or nil, and the input files'
@@ -136,25 +167,80 @@ REQUIRED_LETTERS = %w[c o s].freeze
 Request = Data.define(:config_path, :output, :qemu_dir, :inputs)
 
 # One step: its name, the method of Build that runs it, and its bound
-# in host time.
+# in host time, nil for a step on the host, whose tools end by
+# themselves.
 Step = Data.define(:name, :method, :limit_s)
 
 # The steps, in order. The installation took about 5 minutes of host
 # time on the primary host without instruction counting (research survey
-# section 12); the bounds leave room for a slower host.
+# section 12); with this tool on the same host the customization, whose
+# kernel build is most of it, and the verification each take under a
+# minute. The bounds leave room for a slower or loaded host.
 STEPS = [
+  Step.new(name: "prepare", method: :prepare_payload, limit_s: nil),
   Step.new(name: "install", method: :install_sunos, limit_s: 30 * 60),
-  Step.new(name: "check", method: :check_installation, limit_s: 10 * 60)
+  Step.new(name: "customize", method: :customize, limit_s: 60 * 60),
+  Step.new(name: "verify", method: :verify_image, limit_s: 15 * 60),
+  Step.new(name: "seal", method: :seal_image, limit_s: nil)
 ].freeze
 
 # The disk the installation is made on: 2 GiB, which the installer's
 # format labels with its SUN2.1G type (research-methods section 6.1).
 DISK_MIB = 2048
 
+# The work directory's parts: the logs, which the image keeps; the
+# payload while it is laid out; the exchange disk that carries it; and
+# the files of the image directory (design-frontend.md section 5.4).
+LOGS = "logs"
+PAYLOAD = "cm2-payload"
+EXCHANGE_DISK = "exchange.disk"
+IMAGE = "image.qcow2"
+SYMBOL_FILE = "paris-ucode.mis"
+BUILD_INFO = "build-info"
+# The work directory's copy of the launcher configuration (keep_config).
+CONFIG_COPY = "config"
+# The logs an image keeps.
+KEPT_LOG = /\A(?:[a-z]+\.console\.log|setup\.log)\z/
+
+# Where the guest puts the payload and the setup log. / has about 22 MB
+# free after the installation and /home about 1.4 GB, where the runtime
+# tree is installed, so the payload goes there too and setup.sh moves the
+# tree into place without a copy.
+GUEST_PAYLOAD_PARENT = "/home"
+GUEST_SETUP_LOG_DIR = "/var/adm"
+GUEST_SETUP_LOG = "cm2-setup.log"
+
+# How long the guest may take: to boot multi-user to the login prompt,
+# to extract the payload, and to run setup.sh, whose kernel build is
+# most of the customization.
+BOOT_LIMIT_S = 15 * 60
+EXTRACT_LIMIT_S = 15 * 60
+SETUP_LIMIT_S = 45 * 60
+COMMAND_LIMIT_S = 120
+
 # OpenBIOS's prompt (research-methods section 6.3).
 FIRMWARE_PROMPT = /0 > \z/
 # A root shell's prompt.
 SHELL_PROMPT = /\n# \z/
+# The login prompt of a multi-user boot.
+LOGIN_PROMPT = /login: \z/
+
+# A unit's attach line, as the CMFE kernel prints it at boot (research
+# survey section 10): "cmU at vme24d32 ADDRESS vec VECTOR", then a
+# space and carriage returns.
+ATTACH_LINE = /^(cm\d+) at vme24d32 (0x\h+) vec (0x\h+)[ \r]*$/
+# The banner the kernel prints first at each boot.
+KERNEL_BANNER = "SunOS Release "
+# A device cm line of the generator's kernel-config.
+KERNEL_CONFIG_LINE =
+  /\Adevice\s+(cm\d+)\s+at\s+vme24d32\s+\?\s+csr\s+(0x\h+)\s+priority\s+\d+\s+vector\s+cmintr\s+(0x\h+)\z/
+# A character device of "ls -l": its major number and path.
+DEVICE_NODE = %r{\Ac\S*\s+\d+\s+\S+\s+(\d+),\s*\d+\s.*\s(/dev/\S+)\z}
+# The major number of the driver's character device (research survey
+# section 10).
+CM_MAJOR = 110
+# How much of the guest's output a diagnostic shows.
+SHOWN_BYTES = 500
 
 # Split argv as getopt(3) does for options that all take a value, given
 # attached ("-cfile") or as the next argument, and return the Request.
@@ -185,6 +271,15 @@ def parse_arguments(argv)
   Request.new(config_path: values["c"], output: values["o"],
               qemu_dir: values["q"],
               inputs: values.slice(*PINNED.keys))
+end
+
+# The request with every path absolute, so that no path the user gives
+# can reach a host tool's command line looking like an option.
+def absolute_paths(request)
+  request.with(config_path: File.expand_path(request.config_path),
+               output: File.expand_path(request.output),
+               qemu_dir: request.qemu_dir && File.expand_path(request.qemu_dir),
+               inputs: request.inputs.transform_values { |path| File.expand_path(path) })
 end
 
 # Check that the file at path, named by option letter, is the one pin
@@ -398,6 +493,21 @@ class Dialogue
     @console.run_command(command, timeout: @deadline.within(limit_s))
   end
 
+  # Type a shell command and require that it exits 0; what raises
+  # Failed says it failed, with the last line it printed.
+  def run_checked(command, what, limit_s = COMMAND_LIMIT_S)
+    result = run_command(command, limit_s)
+    return result.output if result.status.zero?
+
+    last = result.output.lines.last&.chomp || ""
+    raise Failed, "#{what}: status #{result.status}, #{Cm2fe.shown(last)}"
+  end
+
+  # Replace root's login shell, csh, with the Bourne shell.
+  def exec_shell
+    @console.exec_shell(timeout: @deadline.within(TYPE_LIMIT_S))
+  end
+
   private
 
   # Wait for the guest to settle, then type text, if any, with no
@@ -416,7 +526,35 @@ class Build
     @request = request
     @hostname = hostname
     @work = work
+    @logs = File.join(work, LOGS)
     @session = File.join(work, "session")
+    @exchange_disk = File.join(work, EXCHANGE_DISK)
+    @guest_files = nil
+  end
+
+  # Step prepare: lay out the payload in the work directory and write it
+  # to the exchange disk; the payload's directory is removed once the
+  # disk holds it. The guest files are kept for verify.
+  def prepare_payload
+    scratch = File.join(@work, "prepare")
+    payload = File.join(@work, PAYLOAD)
+    [scratch, payload].each { |dir| Dir.mkdir(dir, 0o700) }
+    File.chmod(0o755, payload)
+    @guest_files = generate_guest_files(scratch)
+
+    runtime = unzip_runtime(scratch, payload)
+    FileUtils.cp(File.join(runtime, Cm2fe::Payload::SYMBOL_FILE),
+                 File.join(@work, SYMBOL_FILE))
+    take_driver_kit(scratch, payload, runtime)
+    base = read_base_programs(scratch)
+    Cm2fe::Payload.add_base_members(base, runtime)
+    Cm2fe::Payload.set_runtime_modes(runtime)
+    write_payload_files(payload)
+    FileUtils.rm_rf(scratch)
+
+    host_tool(RbConfig.ruby, [XCHG, "pack", "-o", @exchange_disk, payload],
+              "prepare")
+    FileUtils.rm_rf(payload)
   end
 
   # Step install: install SunOS 4.1.4 from the CD on the session's new
@@ -439,23 +577,356 @@ class Build
     end
   end
 
-  # Step check: the installed disk boots single-user, and uname names
-  # SunOS 4.1.4 and the configured host.
-  def check_installation
-    launch("check", ["-1"], Cm2fe::Console::SUNOS) do |dialogue|
-      dialogue.wait_for(SHELL_PROMPT, 600)
-      uname = dialogue.run_command("uname -a", 60)
-      expected = /\ASunOS #{Regexp.escape(@hostname)} 4\.1\.4 /
-      unless uname.status.zero? && uname.output.match?(expected)
-        raise Failed, "uname -a printed #{Cm2fe.shown(uname.output)}, " \
-                      "status #{uname.status}; expected SunOS " \
-                      "#{@hostname} 4.1.4"
-      end
+  # Step customize: boot multi-user with the exchange disk at SCSI target
+  # 1, extract the payload from it (research survey section 12, "Moving
+  # files"), run setup.sh, and write its log back to the exchange disk
+  # whether it succeeded or not; then halt, and keep the log. Multi-user
+  # mode, whose update daemon flushes the buffer cache, leaves a
+  # consistent disk even after a failure; in single-user mode an unclean
+  # stop once lost installed files (research survey section 11).
+  def customize
+    setup = nil
+    launch("customize", ["-x", @exchange_disk], Cm2fe::Console::SUNOS) do |dialogue|
+      log_in(dialogue)
+      dialogue.run_checked("cd #{GUEST_PAYLOAD_PARENT} && tar xmf /dev/rsd1a",
+                           "the payload did not extract", EXTRACT_LIMIT_S)
+      setup = dialogue.run_command(
+        "cd #{GUEST_PAYLOAD_PARENT}/#{PAYLOAD} && sh setup.sh " \
+        "#{Cm2fe::GuestConfig::RUNTIME_TREE} #{GUEST_SETUP_LOG_DIR}/#{GUEST_SETUP_LOG}",
+        SETUP_LIMIT_S
+      )
+      dialogue.run_checked("cd #{GUEST_SETUP_LOG_DIR} && " \
+                           "tar cf /dev/rsd1a #{GUEST_SETUP_LOG}",
+                           "the setup log was not written back")
+      halt(dialogue)
+    end
+    keep_setup_log
+    return if setup.status.zero?
+
+    last = setup.output.lines.last&.chomp || ""
+    raise Failed, "setup.sh exited with #{setup.status}: " \
+                  "#{Cm2fe.shown(last)}; logs/setup.log has the rest"
+  end
+
+  # Step verify: the built kernel boots multi-user and attaches every
+  # unit, the device nodes are in place, and the runtime lists the
+  # configured machine.
+  def verify_image
+    launch("verify", [], Cm2fe::Console::SUNOS) do |dialogue|
+      boot_output = log_in(dialogue)
+      check_attach_lines(boot_output)
+      check_device_nodes(dialogue)
+      check_cmlist(dialogue)
       halt(dialogue)
     end
   end
 
+  # Step seal: make the image directory of the work directory. The
+  # session's disk becomes a standalone, compacted image.qcow2, which cm2
+  # image-seal hashes into the manifest with the guest files' hash and the
+  # session's clock; build-info records what the image was built from.
+  # Then everything but the image directory's files and the logs goes,
+  # and the files are made read-only.
+  def seal_image
+    installation = qemu_installation
+    image = File.join(@work, IMAGE)
+    host_tool(installation.qemu_img,
+              ["convert", "-O", "qcow2", File.join(@session, "disk.qcow2"),
+               image], "seal")
+    File.chmod(0o444, image)
+    host_tool(RbConfig.ruby, [LAUNCHER, "image-seal", "-S", @session, "-c",
+                              @request.config_path, @work], "seal")
+    write_build_info(installation)
+    tidy_work_directory
+  end
+
   private
+
+  # ---- prepare -------------------------------------------------------------
+
+  # The guest configuration generator's files for the configured machine,
+  # from its settings as cm2-emu config prints them.
+  def generate_guest_files(scratch)
+    config = Cm2fe::Config.read(@request.config_path)
+    emu = Cm2fe::Emu.locate(ENV)
+    printed = File.join(scratch, "machine-config")
+    flags = config.machine_settings.flat_map { |setting| ["-s", setting.flag] }
+    host_tool(emu, ["config", *flags], "prepare", out: printed)
+    keys = Cm2fe::Emu.parse_config(File.read(printed)).keys
+    Cm2fe::GuestConfig.generate(keys, config.hostname)
+  rescue Cm2fe::Config::Refused, Cm2fe::Emu::Refused,
+         Cm2fe::GuestConfig::Refused => e
+    raise Failed, "the guest's configuration: #{e.message}"
+  end
+
+  # ARC611's runtime tree, unzipped and moved into the payload; returns
+  # its path there.
+  def unzip_runtime(scratch, payload)
+    host_tool("unzip", ["-qq", @request.inputs["t"],
+                        "#{Cm2fe::Payload::RUNTIME_DIR}/*", "-d", scratch],
+              "prepare")
+    runtime = File.join(payload, Cm2fe::Payload::RUNTIME_NAME)
+    File.rename(File.join(scratch, Cm2fe::Payload::RUNTIME_DIR), runtime)
+    runtime
+  end
+
+  # The driver kit of ARC612 into the payload's kit/, with ARC611's
+  # cm_acct.c, and the two conf.c blocks taken from the kit's conf.c and
+  # checked against their pins.
+  def take_driver_kit(scratch, payload, runtime)
+    kit = File.join(payload, "kit")
+    Dir.mkdir(kit, 0o755)
+    Cm2fe::Payload::KIT_MEMBERS.each do |name|
+      unzip_member("d", "#{Cm2fe::Payload::KIT_DIR}/#{name}", File.join(kit, name))
+    end
+    unzip_member("d", "#{Cm2fe::Payload::KIT_DIR}/#{Cm2fe::Payload::KIT_KERN_EXIT}",
+                 File.join(kit, "kern_exit.o.sun4m"))
+    FileUtils.cp(File.join(runtime, Cm2fe::Payload::RUNTIME_DRIVER_SOURCE), kit)
+    Dir.each_child(kit) { |name| File.chmod(0o644, File.join(kit, name)) }
+
+    conf_c = File.join(scratch, "conf.c")
+    unzip_member("d", "#{Cm2fe::Payload::KIT_DIR}/#{Cm2fe::Payload::KIT_CONF_C}",
+                 conf_c)
+    text = File.binread(conf_c)
+    declarations = Cm2fe::Payload.conf_block(text, Cm2fe::Payload::CONF_DECLARATIONS)
+    entry = Cm2fe::Payload.conf_block(text, Cm2fe::Payload::CONF_CDEVSW_ENTRY)
+    write_payload_file(payload, "conf-declarations", declarations)
+    write_payload_file(payload, "conf-cdevsw-entry",
+                       Cm2fe::Payload.renumbered_entry(entry))
+  end
+
+  # The base programs, out of tape 1's runtime file of ARC61, into a
+  # directory of scratch, whose path is returned; each is checked when it
+  # is added to the runtime tree.
+  def read_base_programs(scratch)
+    tape = File.join(scratch, "tape1.tap")
+    unzip_member("b", Cm2fe::Payload::TAPE_MEMBER, tape)
+    unless File.size(tape) == Cm2fe::Payload::TAPE_BYTES
+      raise Failed, "tape 1's image is not the recipe's " \
+                    "#{Cm2fe::Payload::TAPE_BYTES} bytes"
+    end
+    runtime_file = File.join(scratch, "runtime-file.tar")
+    File.open(tape, "rb") do |input|
+      File.open(runtime_file, "wb") do |output|
+        Cm2fe::Payload.copy_tape_file(
+          input, output, index: Cm2fe::Payload::RUNTIME_FILE_INDEX,
+                         max_bytes: Cm2fe::Payload::RUNTIME_FILE_BYTES
+        )
+      end
+    end
+    File.delete(tape)
+    unless File.size(runtime_file) == Cm2fe::Payload::RUNTIME_FILE_BYTES &&
+           Digest::SHA256.file(runtime_file).hexdigest ==
+           Cm2fe::Payload::RUNTIME_FILE_SHA256
+      raise Failed, "tape 1's runtime file is not the recipe's " \
+                    "#{Cm2fe::Payload::RUNTIME_FILE_BYTES} bytes of SHA-256 " \
+                    "#{Cm2fe::Payload::RUNTIME_FILE_SHA256}"
+    end
+
+    base = File.join(scratch, "base")
+    Dir.mkdir(base, 0o700)
+    members = Cm2fe::Payload::BASE_MEMBERS.map { |member| "./#{member.path}" }
+    host_tool("tar", ["-xf", runtime_file, "-C", base, *members], "prepare")
+    base
+  end
+
+  # setup.sh, the base programs' modes and the guest files, beside the
+  # driver kit.
+  def write_payload_files(payload)
+    FileUtils.cp(SETUP_SCRIPT, payload)
+    File.chmod(0o755, File.join(payload, "setup.sh"))
+    write_payload_file(payload, "base-modes", Cm2fe::Payload.base_modes)
+    Cm2fe::Payload.write_guest_files(File.join(payload, "config"),
+                                     @guest_files.files)
+  end
+
+  def write_payload_file(payload, name, text)
+    File.binwrite(File.join(payload, name), text)
+    File.chmod(0o644, File.join(payload, name))
+  end
+
+  # Unzip one member of the archive of option letter into path.
+  def unzip_member(letter, member, path)
+    host_tool("unzip", ["-p", @request.inputs[letter], member], "prepare",
+              out: path)
+  end
+
+  # Run a host tool, its diagnostics going to the step's log.
+  def host_tool(program, args, step, out: File::NULL)
+    Cm2fe::Payload.run_tool(program, args, out: out,
+                                           log: File.join(@logs, "#{step}.log"))
+  rescue Cm2fe::Payload::Failed => e
+    raise Failed, e.message
+  end
+
+  # ---- customize and verify --------------------------------------------------
+
+  # Wait for the login prompt of a multi-user boot, log in as root, whose
+  # password is empty, and change to the Bourne shell. Returns what the
+  # boot printed before the prompt.
+  def log_in(dialogue)
+    boot = dialogue.wait_for(LOGIN_PROMPT, BOOT_LIMIT_S)
+    dialogue.answer("root", /# \z/, COMMAND_LIMIT_S)
+    dialogue.exec_shell
+    boot.before
+  end
+
+  # Copy setup.log from the exchange disk into the logs.
+  def keep_setup_log
+    returned = File.join(@work, "returned")
+    host_tool(RbConfig.ruby, [XCHG, "unpack", @exchange_disk, returned],
+              "customize")
+    File.rename(File.join(returned, GUEST_SETUP_LOG),
+                File.join(@logs, "setup.log"))
+    Dir.rmdir(returned)
+  rescue SystemCallError => e
+    raise Failed, "the setup log did not come back: #{Cm2fe.error_text(e)}"
+  end
+
+  # The attach lines the kernel printed at its last boot must be exactly
+  # those of the generated device cm lines, with their addresses and
+  # vectors. A boot whose fsck repairs a mounted file system reboots and
+  # prints its messages again, so only those after the last banner count.
+  def check_attach_lines(boot_output)
+    expected = guest_file("kernel-config").lines(chomp: true).map do |line|
+      unit, csr, vector = KERNEL_CONFIG_LINE.match(line)&.captures
+      raise Failed, "the generated kernel-config line #{line.inspect}" unless unit
+
+      [unit, Integer(csr, 16), Integer(vector, 16)]
+    end
+    banner = boot_output.rindex(KERNEL_BANNER)
+    raise Failed, "the boot printed no SunOS banner" unless banner
+
+    attached = boot_output[banner..].scan(ATTACH_LINE).map do |unit, address, vector|
+      [unit, Integer(address, 16), Integer(vector, 16)]
+    end
+    return if attached == expected
+
+    raise Failed, "the kernel attached #{attach_text(attached)}; expected " \
+                  "#{attach_text(expected)}"
+  end
+
+  def attach_text(units)
+    return "no unit" if units.empty?
+
+    units.map { |unit, address, vector| format("%s at 0x%x vec 0x%x", unit, address, vector) }
+         .join(", ")
+  end
+
+  # MAKEDEV.cm makes /dev/cm and /dev/cm00 once and /dev/cmiU and
+  # /dev/cmxU for each unit; each must be a character device of the
+  # driver's major.
+  def check_device_nodes(dialogue)
+    listing = dialogue.run_checked("ls -l /dev/cm*", "ls -l /dev/cm*")
+    nodes = listing.lines(chomp: true).map { |line| DEVICE_NODE.match(line)&.captures }
+    units = unit_names.map { |unit| unit.delete_prefix("cm") }
+    expected = %w[/dev/cm /dev/cm00] +
+               units.flat_map { |unit| ["/dev/cmi#{unit}", "/dev/cmx#{unit}"] }
+    return if nodes.all? && nodes.map(&:last).sort == expected.sort &&
+              nodes.all? { |major, _| major == CM_MAJOR.to_s }
+
+    raise Failed, "ls -l /dev/cm* printed #{shown_tail(listing)}; expected " \
+                  "#{expected.join(', ')}, character devices of major #{CM_MAJOR}"
+  end
+
+  # cmlist lists the machine the generated configuration describes.
+  def check_cmlist(dialogue)
+    listed = dialogue.run_checked("/usr/local/bin/cmlist", "cmlist")
+    name = Cm2fe::GuestConfig::MACHINE_NAME.upcase
+    return if listed.lines(chomp: true).include?(name)
+
+    raise Failed, "cmlist printed #{shown_tail(listed)}, not the machine #{name}"
+  end
+
+  # The last SHOWN_BYTES of what the guest printed, escaped, for a
+  # diagnostic.
+  def shown_tail(output)
+    Cm2fe.shown(output.byteslice(-SHOWN_BYTES..) || output)
+  end
+
+  # The configured units, cm0 first, from the generated units file.
+  def unit_names
+    guest_file("units").lines(chomp: true)
+  end
+
+  # The contents of the generated guest file name.
+  def guest_file(name)
+    @guest_files.files.find { |file| file.name == name }.contents
+  end
+
+  # ---- seal ------------------------------------------------------------------
+
+  def qemu_installation
+    dir = @request.qemu_dir || ENV.fetch("CM2_QEMU", "")
+    raise Failed, "no cm2-qemu installation: give -q or set CM2_QEMU" if dir.empty?
+
+    Cm2fe::Vector.locate_installation(dir)
+  rescue Cm2fe::Vector::Refused => e
+    raise Failed, e.message
+  end
+
+  # build-info: text for people, naming what the image was built from by
+  # name and SHA-256, and no host path (design-frontend.md section 5.4).
+  def write_build_info(installation)
+    config = Cm2fe::Config.read(@request.config_path)
+    lines = [
+      "cm2-mkimage #{cm2_revision}",
+      "cm2-qemu #{File.read(installation.revision).strip}",
+      "qemu-sha256 #{Digest::SHA256.file(installation.qemu).hexdigest}",
+      "firmware-sha256 #{Digest::SHA256.file(installation.firmware).hexdigest}",
+      "host-name #{@hostname}",
+      "machine #{config.machine_settings.map(&:flag).join(' ')}",
+      "units #{unit_names.join(' ')}",
+      "guest-config-sha256 #{@guest_files.sha256}",
+      *PINNED.map { |letter, pin| "input -#{letter} #{pin.sha256} #{pin.what}" },
+      "#{SYMBOL_FILE}-sha256 " \
+      "#{Digest::SHA256.file(File.join(@work, SYMBOL_FILE)).hexdigest}"
+    ]
+    File.write(File.join(@work, BUILD_INFO), lines.map { |line| "#{line}\n" }.join)
+  end
+
+  # The revision of the cm2 tree this tool runs from, as git names it,
+  # with "-dirty" when the tree has changes, or "unknown" outside a git
+  # checkout.
+  def cm2_revision
+    out = File.join(@work, "revision")
+    Cm2fe::Payload.run_tool("git", ["-C", MKIMAGE_DIR, "describe", "--always",
+                                   "--dirty", "--abbrev=40"],
+                            out: out, log: File::NULL)
+    File.read(out).strip
+  rescue Cm2fe::Payload::Failed
+    "unknown"
+  ensure
+    FileUtils.rm_f(out)
+  end
+
+  # Remove the runs' directories, the session, the exchange disk and the
+  # configuration's copy, and every log but the consoles' and the setup
+  # log, which name no host path (design-frontend.md section 5.4); the
+  # others hold the launcher's messages, which do. Make every file
+  # read-only.
+  def tidy_work_directory
+    STEPS.each { |step| FileUtils.rm_rf(run_dir_of(step.name)) }
+    [@session, @exchange_disk, File.join(@work, CONFIG_COPY)].each do |path|
+      FileUtils.rm_rf(path)
+    end
+    Dir.each_child(@logs) do |name|
+      path = File.join(@logs, name)
+      if KEPT_LOG.match?(name)
+        File.chmod(0o444, path)
+      else
+        File.delete(path)
+      end
+    end
+    [SYMBOL_FILE, BUILD_INFO].each { |name| File.chmod(0o444, File.join(@work, name)) }
+  end
+
+  # ---- launching -------------------------------------------------------------
+
+  # The run directory of the step named step.
+  def run_dir_of(step)
+    File.join(@work, "run-#{step}")
+  end
 
   # Run the launcher for the step named step with options, on the
   # session, connect to the console in the terminal state terminal, and
@@ -463,15 +934,15 @@ class Build
   # that still runs when the step ends, as after a failure, is stopped.
   def launch(step, options, terminal)
     deadline = Deadline.start(STEPS.find { |known| known.name == step }.limit_s)
-    run_dir = File.join(@work, "run-#{step}")
+    run_dir = run_dir_of(step)
     Dir.mkdir(run_dir, 0o700)
     qemu = @request.qemu_dir ? ["-q", @request.qemu_dir] : []
     launcher = LauncherRun.new(
       [*options, *qemu, "-S", @session, "-c", @request.config_path,
        "-w", run_dir],
-      log_path: File.join(@work, "#{step}.launcher.log"), run_dir: run_dir
+      log_path: File.join(@logs, "#{step}.launcher.log"), run_dir: run_dir
     )
-    transcript_path = File.join(@work, "#{step}.console.log")
+    transcript_path = File.join(@logs, "#{step}.console.log")
     Cm2fe::Files.create_exclusive(transcript_path) do |transcript|
       transcript.sync = true # so the log can be watched as the step runs
       socket = launcher.connect_console(deadline)
@@ -488,6 +959,8 @@ class Build
   ensure
     launcher&.stop
   end
+
+  # ---- install -------------------------------------------------------------
 
   # From the firmware prompt: boot the CD's MUNIX, label the disk with
   # format, let the installer copy the miniroot to swap, and boot the
@@ -554,12 +1027,14 @@ class Build
   end
 end
 
-# Make the work directory beside output, mode 0700; returns its path
-# and its random suffix, which the failed directory's name repeats.
+# Make the work directory beside output, mode 0700, with its logs
+# directory; returns its path and its random suffix, which the failed
+# directory's name repeats.
 def make_work_dir(output)
   suffix = SecureRandom.alphanumeric(6)
   work = "#{output}.work.#{suffix}"
   Dir.mkdir(work, 0o700)
+  Dir.mkdir(File.join(work, LOGS), 0o700)
   [work, suffix]
 rescue SystemCallError => e
   raise Failed, "cannot make #{Cm2fe.shown_path(work)}: " \
@@ -570,7 +1045,7 @@ end
 # tool or the console reports, and otherwise the error's class too.
 def failure_text(error)
   case error
-  when Failed, Cm2fe::Console::Error then error.message
+  when Failed, Cm2fe::Console::Error, Cm2fe::Payload::Failed then error.message
   when SystemCallError then Cm2fe.error_text(error)
   when SignalException then "interrupted by #{signal_name(error)}"
   else "#{error.class}: #{Cm2fe.escaped(error.message)}"
@@ -582,17 +1057,21 @@ end
 # exit status. Signals reach the steps at once, but wait while a failure
 # is reported and its directory renamed, so that a second Ctrl-C cannot
 # cut the report short; such a signal is raised once that is done.
-def build(request, hostname)
+def build(request)
   output = request.output
   work, suffix = make_work_dir(output)
-  builder = Build.new(request, hostname, work)
-  step = nil
+  step = "start"
   Thread.handle_interrupt(SignalException => :never) do
     Thread.handle_interrupt(SignalException => :immediate) do
+      request = keep_config(request, work)
+      builder = Build.new(request, configured_hostname(request.config_path), work)
       STEPS.each do |known|
         step = known.name
         say "#{step}: started"
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         builder.public_send(known.method)
+        elapsed_s = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+        say "#{step}: done in #{elapsed_s.round} s"
       end
       step = "finish"
       if exists?(output)
@@ -610,6 +1089,19 @@ def build(request, hostname)
   end
   say "done: #{Cm2fe.shown_path(output)}"
   0
+end
+
+# Copy the launcher configuration into the work directory, and return
+# the request with the copy in its place. Every step, the guest files and
+# the seal read the copy, so they all see the same configuration even if
+# the user's file changes during the build.
+def keep_config(request, work)
+  copy = File.join(work, CONFIG_COPY)
+  text = Cm2fe::Files.read_input(request.config_path, max_bytes: Cm2fe::Config::FILE_MAX_BYTES)
+  Cm2fe::Files.create_exclusive(copy) { |file| file.write(text) }
+  request.with(config_path: copy)
+rescue Cm2fe::Files::Refused => e
+  raise Failed, "-c #{e.message}"
 end
 
 # Give the work directory of a failed build the failed directory's name,
@@ -647,16 +1139,16 @@ def check_socket_paths(output)
 end
 
 def main(argv)
-  request = parse_arguments(argv)
+  request = absolute_paths(parse_arguments(argv))
   raise Failed, "#{Cm2fe.shown_path(request.output)} exists" \
     if exists?(request.output)
 
   check_socket_paths(request.output)
-  hostname = configured_hostname(request.config_path)
+  configured_hostname(request.config_path)
   request.inputs.each do |letter, path|
     check_input(letter, path, PINNED.fetch(letter))
   end
-  build(request, hostname)
+  build(request)
 rescue UsageError => e
   warn "cm2-mkimage: #{e.message}"
   warn USAGE
