@@ -656,7 +656,7 @@ file holds one concern:
 | `child.rb` | the signal handlers, their queue and pipe; every spawn the library makes; the wait for a short-lived child (sections 6.8, 10.5) |
 | `host.rb` | what differs between hosts: the durable flush and the socket path limit (section 13) |
 | `shown.rb` | `Cm2fe.escaped`, the one escape of untrusted bytes for a diagnostic, the result file and the control channel's free text (the backslash and every byte outside printable ASCII as `\xNN`), and the forms built on it: `Cm2fe.shown`, the escape between quotes, the quote escaped too; `shown_path`; and `error_text`, an error's message escaped |
-| `files.rb` | the library's file funnels (section 10.4): `Cm2fe::Files.open_input`, the one function that opens a file the launcher reads, without blocking and without taking a controlling terminal, refusing on the open descriptor anything but a regular file within the caller's size limit; `Files.create_exclusive`, the one function that creates a file; and `Files.publish`, which writes a whole file under a temporary name and then gives it its name |
+| `files.rb` | the library's file funnels (section 10.4): `Cm2fe::Files.open_input`, the one function that opens a file the launcher reads, without blocking and without taking a controlling terminal, refusing on the open descriptor anything but a regular file within the caller's size limit; `Files.create_exclusive`, the one function that creates a file other than an appended log; `Files.open_append`, which opens, and creates when it is missing, a log that host tools' diagnostics are appended to; and `Files.publish`, which writes a whole file under a temporary name and then gives it its name |
 | `console.rb` | `cm2-guest`'s console driver (section 6.10) |
 | `xchg.rb` | the exchange disk's writer and strict reader (sections 5.6, 10.2) |
 | `payload.rb` | the image builder's payload: which members of the three archives go to the guest, the reader of tape 1's SIMH image, the check of what was taken against the recipe's sizes and hashes, and the layout of the payload directory that `guest/setup.sh` installs from inside the guest (section 6.9) |
@@ -5279,6 +5279,20 @@ console through the run directory's socket.
   command's end; the driver returns the output before it and the status
   (research survey §12). The first command of a session is
   `exec /bin/sh`, because root's shell is `csh` (research-methods §6.4).
+- It types a shell command only at a prompt it has seen. The tty echoes
+  typed text at once, but the shell prints its prompt only when it is
+  ready for the next line, so on a loaded host a line typed after the
+  previous command's end can have the prompt printed into the middle of
+  its echo. The driver therefore remembers whether it has seen the
+  shell's prompt and sent nothing since, refuses a command without that,
+  and ends every command, and `exec /bin/sh`, by waiting for the prompt
+  that follows; a caller that types a line itself waits for the prompt
+  before its next command. Every send discards the output received
+  before it, so a prompt printed before a send cannot stand for the next
+  one. After a line the driver typed, the first `# ` at the start of a
+  line is the prompt, even with a console message after it in the same
+  read; a caller that waits with nothing typed, as at the end of a boot,
+  needs `# ` to be the last thing printed.
 
 The recipe's console scripts are data for this library: sequences of
 patterns to expect and lines to type.
@@ -7029,7 +7043,12 @@ still stop the publication. Before the file has its name a failure, or
 an interrupt check that raises, removes the temporary file. Each flush
 writes Ruby's own buffer before it asks the system for the durable one
 (`Host.flush_durable`), since neither `fsync` nor `F_FULLFSYNC` sees
-bytes Ruby still holds.
+bytes Ruby still holds. A log that several host tools of one step
+append to, as the image builder's are, is opened by `Files.open_append`
+with `O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY` and mode
+0600, which creates it when it is missing, never writes through a link,
+fails at once for a FIFO without a reader and refuses on the open
+descriptor anything but a regular file.
 
 The library opens no path another way, and starts no process outside
 `child.rb`. A test parses every other file of the library with Ripper

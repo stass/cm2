@@ -27,9 +27,14 @@
 # Host files go into the exchange disk with mode 0755 when executable and
 # 0644 otherwise (cm2-xchg), so the layout sets those bits: programs and
 # scripts executable, everything else not. setup.sh sets the final modes.
+#
+# Like every file of the library but files.rb and child.rb, this one
+# opens paths only through the file funnels and starts host tools only
+# through Child.spawn (design-frontend.md section 10.4).
 
 require "digest"
-require "fileutils"
+require_relative "child"
+require_relative "files"
 require_relative "shown"
 
 module Cm2fe
@@ -244,20 +249,44 @@ module Cm2fe
 
     # ---- checks of extracted files ---------------------------------------
 
-    # Check that path is a regular file of member's size and SHA-256.
+    # Check that path is a regular file, not a symbolic link, of member's
+    # size and SHA-256, hashing the descriptor whose size was checked.
     def self.check_member(path, member)
-      stat = File.lstat(path)
-      unless stat.file? && stat.size == member.bytes
-        raise Failed, "base program #{member.path}: not a regular file of " \
-                      "#{member.bytes} bytes"
+      sha256 = Files.open_input(path, max_bytes: member.bytes,
+                                      nofollow: true) do |file, stat|
+        raise Failed, wrong_member(member) unless stat.size == member.bytes
+
+        Files.sha256_open(file, path, max_bytes: member.bytes,
+                                      interrupt: -> {}).first
       end
-      return if Digest::SHA256.file(path).hexdigest == member.sha256
+      return if sha256 == member.sha256
 
       raise Failed, "base program #{member.path}: its SHA-256 is not the " \
                     "recipe's #{member.sha256}"
-    rescue Errno::ENOENT
-      raise Failed, "base program #{member.path}: not in the runtime file"
+    rescue Files::Refused => e
+      raise Failed, refused_member(member, e.open_error)
     end
+
+    # Why check_member refused member when the funnel did: a missing
+    # file, a symbolic link (ELOOP under O_NOFOLLOW), a file that is not
+    # regular or is too long, or another error of the open.
+    def self.refused_member(member, open_error)
+      case open_error
+      when Errno::ENOENT
+        "base program #{member.path}: not in the runtime file"
+      when nil, Errno::ELOOP
+        wrong_member(member)
+      else
+        "base program #{member.path}: cannot open: " \
+          "#{Cm2fe.error_text(open_error)}"
+      end
+    end
+    private_class_method :refused_member
+
+    def self.wrong_member(member)
+      "base program #{member.path}: not a regular file of #{member.bytes} bytes"
+    end
+    private_class_method :wrong_member
 
     # ---- the layout --------------------------------------------------------
 
@@ -289,58 +318,128 @@ module Cm2fe
     # Give every file under runtime_dir mode 0755 if it lies in one of
     # PROGRAM_DIRS and 0644 otherwise, and every directory 0755. ARC611
     # stores every member with mode 0777, so the archive's modes say
-    # nothing; the exchange disk carries only the executable bit.
+    # nothing; the exchange disk carries only the executable bit. The
+    # tree is walked with a list of the directories still to visit, not
+    # by recursion, so the archive's depth cannot exhaust the stack; a
+    # directory gets its mode before it is listed.
     def self.set_runtime_modes(runtime_dir)
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: runtime_dir).each do |relative|
-        next if File.basename(relative) == "."
-
-        path = File.join(runtime_dir, relative)
-        stat = File.lstat(path)
-        if stat.directory?
-          File.chmod(0o755, path)
-        elsif stat.file?
-          top = relative.split("/").first
-          File.chmod(PROGRAM_DIRS.include?(top) ? 0o755 : 0o644, path)
-        else
-          raise Failed, "the runtime tree holds #{Cm2fe.shown(relative)}, " \
-                        "neither a file nor a directory"
+      pending = [[]] # each directory to visit, as its path's components
+      until pending.empty?
+        directory = pending.pop
+        Dir.children(File.join(runtime_dir, *directory)).each do |name|
+          components = directory + [name]
+          path = File.join(runtime_dir, *components)
+          stat = File.lstat(path)
+          if stat.directory?
+            File.chmod(0o755, path)
+            pending << components
+          elsif stat.file?
+            program = PROGRAM_DIRS.include?(components.first)
+            File.chmod(program ? 0o755 : 0o644, path)
+          else
+            raise Failed, "the runtime tree holds " \
+                          "#{Cm2fe.shown(components.join('/'))}, neither a " \
+                          "file nor a directory"
+          end
         end
       end
     end
 
-    # Write each guest file of files (GuestConfig::GuestFile) into dir.
+    # Write each guest file of files (GuestConfig::GuestFile) into dir,
+    # a new directory, each a new file of mode 0644, set after the write
+    # since the umask may narrow it at the create.
     def self.write_guest_files(dir, files)
       Dir.mkdir(dir, 0o755)
       files.each do |file|
-        File.binwrite(File.join(dir, file.name), file.contents)
-        File.chmod(0o644, File.join(dir, file.name))
+        path = File.join(dir, file.name)
+        Files.create_exclusive(path, mode: 0o644) do |written|
+          written.write(file.contents)
+        end
+        File.chmod(0o644, path)
       end
     end
 
     # ---- host tools ---------------------------------------------------------
 
-    # Run program, found on PATH, with args and no shell; its standard
-    # output goes to out (a path or File::NULL), its standard error is
-    # appended to log. A program that cannot start or exits non-zero
-    # raises Failed. The child is killed and reaped if the wait is cut
-    # short, by a signal or otherwise.
+    # Run program, found on PATH, with args and no shell, by Child.spawn,
+    # in this tool's process group, so a signal from the terminal reaches
+    # it too. Its standard input is /dev/null; its standard output goes to
+    # out, File::NULL or a new file created by Files.create_exclusive;
+    # its standard error is appended to log, File::NULL or a file opened
+    # by Files.open_append. A program that cannot start or exits non-zero,
+    # and an output or log the funnels refuse, raise Failed. The child is
+    # killed and reaped if the wait is cut short, by a signal or
+    # otherwise.
     def self.run_tool(program, args, log:, out: File::NULL)
-      pid = Process.spawn([program, program], *args, in: File::NULL,
-                          out: [out, File::WRONLY | File::CREAT | File::TRUNC, 0o600],
-                          err: [log, File::WRONLY | File::CREAT | File::APPEND, 0o600])
-      _, status = Process.wait2(pid)
-      pid = nil
-      return if status.success?
+      with_appended_log(log) do |log_target|
+        with_new_output(out) do |out_target|
+          status = spawn_and_wait(program, args,
+                                  { 0 => [File::NULL, File::RDONLY],
+                                    1 => out_target, 2 => log_target })
+          return if status.success?
 
-      raise Failed, "#{program} #{args.first} failed (#{status}); its " \
-                    "diagnostics are in #{File.basename(log)}"
-    rescue SystemCallError => e
-      raise Failed, "cannot run #{program}: #{Cm2fe.error_text(e)}"
-    ensure
-      if pid
-        Process.kill("KILL", pid)
-        Process.wait(pid)
+          raise Failed, "#{Cm2fe.shown_path(program)} " \
+                        "#{Cm2fe.shown_path(args.first.to_s)} failed " \
+                        "(#{status}); its diagnostics are in " \
+                        "#{Cm2fe.shown_path(File.basename(log))}"
+        end
       end
     end
+
+    # Yield the target of a host tool's standard error: File::NULL as
+    # Child.spawn takes it, or log opened by Files.open_append, closed
+    # once the block ends.
+    def self.with_appended_log(log, &block)
+      return yield [File::NULL, File::WRONLY] if log == File::NULL
+
+      file =
+        begin
+          Files.open_append(log)
+        rescue Files::Refused => e
+          raise Failed, e.message
+        end
+      yield_and_close(file, &block)
+    end
+    private_class_method :with_appended_log
+
+    # Yield the target of a host tool's standard output: File::NULL as
+    # Child.spawn takes it, or out, a new file Files.create_exclusive
+    # makes, closed once the block ends.
+    def self.with_new_output(out, &block)
+      return yield [File::NULL, File::WRONLY] if out == File::NULL
+
+      file =
+        begin
+          Files.create_exclusive(out)
+        rescue SystemCallError => e
+          raise Failed, "cannot create #{Cm2fe.shown_path(out)}: " \
+                        "#{Cm2fe.error_text(e)}"
+        end
+      yield_and_close(file, &block)
+    end
+    private_class_method :with_new_output
+
+    def self.yield_and_close(file)
+      yield file
+    ensure
+      file.close
+    end
+    private_class_method :yield_and_close
+
+    # Spawn program with redirects and wait for it; returns its status.
+    # A wait cut short, by a signal or otherwise, kills and reaps the
+    # child (Child.end_child).
+    def self.spawn_and_wait(program, args, redirects)
+      pid = Child.spawn(program, args, redirects: redirects, pgroup: false)
+      _, status = Process.waitpid2(pid)
+      pid = nil
+      status
+    rescue SystemCallError => e
+      raise Failed, "cannot run #{Cm2fe.shown_path(program)}: " \
+                    "#{Cm2fe.error_text(e)}"
+    ensure
+      Child.end_child(pid) if pid
+    end
+    private_class_method :spawn_and_wait
   end
 end

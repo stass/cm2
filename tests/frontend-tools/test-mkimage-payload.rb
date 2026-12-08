@@ -235,6 +235,26 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
   error = raised(Failed) { Payload.run_tool("cm2-no-such-tool", [], log: File.join(dir, "tar.log")) }
   check("a host tool that cannot start is reported",
         error&.message&.start_with?("cannot run cm2-no-such-tool"), error.inspect)
+
+  listed = File.join(dir, "listed")
+  Payload.run_tool("tar", ["-tf", archive], out: listed, log: File::NULL)
+  check("a host tool's output goes to a new file of mode 0600",
+        File.read(listed).lines.size == 3 &&
+          (File.stat(listed).mode & 0o777) == 0o600)
+  error = raised(Failed) { Payload.run_tool("tar", ["-tf", archive], out: listed, log: File::NULL) }
+  check("an output file that exists is refused, and left as it was",
+        error&.message&.include?("cannot create") &&
+          File.read(listed).lines.size == 3, error.inspect)
+  log_link = File.join(dir, "log-link")
+  File.symlink(File.join(dir, "elsewhere.log"), log_link)
+  error = raised(Failed) { Payload.run_tool("tar", ["-tf", archive], log: log_link) }
+  check("a log that is a symbolic link is refused, and nothing is " \
+        "written through it",
+        error&.message&.include?("cannot open") &&
+          !File.exist?(File.join(dir, "elsewhere.log")), error.inspect)
+  error = raised(Failed) { Payload.check_member(File.join(base, "bin.sun4"), members[0]) }
+  check("a directory in a base program's place is refused",
+        error&.message&.include?("not a regular file"), error.inspect)
 end
 
 finish("test-mkimage-payload")

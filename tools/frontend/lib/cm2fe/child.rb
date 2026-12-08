@@ -178,7 +178,9 @@ module Cm2fe
       end
     end
 
-    # A child run_short leaves on an exception: killed and reaped.
+    # Kill and reap pid, a child whose wait was cut short, as run_short's
+    # is by an exception: one that has already exited or been reaped is
+    # no error.
     def self.end_child(pid)
       Process.kill("KILL", pid)
     rescue Errno::ESRCH
@@ -190,7 +192,6 @@ module Cm2fe
         nil
       end
     end
-    private_class_method :end_child
 
     def self.reap(pid)
       _, status = Process.waitpid2(pid, Process::WNOHANG)

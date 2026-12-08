@@ -182,7 +182,7 @@ def run_lisp_steps(console, deadline)
           "expected #{step.output.inspect}")
   end
   console.type_line(QUIT_BAND, timeout: deadline.seconds_left)
-  console.expect(SHELL_PROMPT, timeout: deadline.seconds_left)
+  console.wait_for_prompt(timeout: deadline.seconds_left)
 end
 
 # At the single-user shell, with the file systems mounted: describe the

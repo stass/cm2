@@ -17,6 +17,9 @@
 # create_exclusive, which never opens an existing file and never follows
 # a symbolic link. publish writes a whole file under a temporary name and
 # then gives it its name, so a reader sees all of it or none of it.
+# open_append opens a log a host tool's diagnostics are appended to,
+# creating it if it is missing, never through a symbolic link, and
+# refuses anything but a regular file.
 #
 # A test parses every other file of the library and fails if it opens a
 # path any other way.
@@ -28,12 +31,12 @@ require_relative "shown"
 
 module Cm2fe
   module Files
-    # A file the funnel will not read. The message names the path,
-    # escaped, and the rule. open_error is the SystemCallError of a
-    # failed open, such as Errno::ENOENT for a missing file, and nil when
-    # the file opened and a check on it refused it. Its own message holds
-    # the path unescaped, so a caller tests its class and prints it, if at
-    # all, only through Cm2fe.error_text.
+    # A file the funnel will not read or append to. The message names
+    # the path, escaped, and the rule. open_error is the SystemCallError
+    # of a failed open, such as Errno::ENOENT for a missing file, and nil
+    # when the file opened and a check on it refused it. Its own message
+    # holds the path unescaped, so a caller tests its class and prints
+    # it, if at all, only through Cm2fe.error_text.
     class Refused < StandardError
       attr_reader :open_error
 
@@ -194,6 +197,41 @@ module Cm2fe
       flags = File::CREAT | File::EXCL | File::NOFOLLOW | File::BINARY |
               access
       File.open(path, flags, mode, &block)
+    end
+
+    # Open path to append to, as a log is, creating it with mode (0600 by
+    # default) when it does not exist, never through a symbolic link. The
+    # open takes O_NONBLOCK, so it fails at once for a FIFO without a
+    # reader, and O_NOCTTY; anything but a regular file is refused on the
+    # open descriptor before a byte is written. Writes to a regular file
+    # ignore O_NONBLOCK, so a child given the file as its standard error
+    # writes as it would to any file. With a block, yield the file and
+    # close it, also when the block raises; without one, return it open.
+    # Raises Refused, with nothing left open.
+    def self.open_append(path, mode: FILE_MODE)
+      flags = File::WRONLY | File::APPEND | File::CREAT | File::NOFOLLOW |
+              File::NONBLOCK | File::NOCTTY | File::BINARY
+      begin
+        file = File.open(path, flags, mode)
+      rescue SystemCallError => e
+        raise Refused.new("#{Cm2fe.shown_path(path)}: cannot open: " \
+                          "#{Cm2fe.error_text(e)}", open_error: e)
+      end
+      begin
+        unless file.stat.file?
+          raise Refused, "#{Cm2fe.shown_path(path)}: not a regular file"
+        end
+      rescue StandardError
+        file.close
+        raise
+      end
+      return file unless block_given?
+
+      begin
+        yield file
+      ensure
+        file.close
+      end
     end
 
     # Write text as the file name in dir: under a temporary name in dir,

@@ -159,10 +159,6 @@ CMATTACH = "/usr/local/bin/cmattach"
 CMLIST = "/usr/local/bin/cmlist"
 CM_CONFIGURATION_FILE = "/cm/configuration/configuration.lisp"
 
-# The single-user root shell's prompt: SunOS asks for no password and
-# starts /bin/sh (historical/qemu/runs/coldboot-spike-1, console.log).
-SHELL_PROMPT = /\n# \z/
-
 # The dispatch cycle at whose entry a completed cold boot leaves address
 # 13 (manual section 16.4, step 8).
 COLDBOOT_DISPATCH = 15
@@ -335,7 +331,8 @@ TAB_STAND_IN = "|"
 
 # Type text at the shell as a here-document into the guest file path,
 # all of it within deadline, a step the caller shares, or else a step of
-# its own bounded by COMMAND_LIMIT_S, and wait for the shell's prompt.
+# its own bounded by COMMAND_LIMIT_S, and wait for the shell's prompt
+# (Console#wait_for_prompt), so that a run_command may follow.
 # Each line waits for the shell's secondary prompt, so typing never runs
 # ahead of the guest. The text must be printable ASCII, as the console
 # types it, and hold no line equal to the terminator; the generator's
@@ -358,7 +355,7 @@ def type_file(console, path, text, deadline: nil, tabs: false)
     console.expect(/> \z/, timeout: deadline.seconds_left)
   end
   console.type_line("CM2EOF", timeout: deadline.seconds_left)
-  console.expect(SHELL_PROMPT, timeout: deadline.seconds_left)
+  console.wait_for_prompt(timeout: deadline.seconds_left)
 end
 
 # Halt the guest, within the bound limit_s; SunOS then powers the
@@ -401,7 +398,10 @@ def single_user_run(scratch, session, name:, config_path:, extra:,
     if socket
       console = Cm2fe::Console.new(socket, transcript: StringIO.new(transcript),
                                            terminal: Cm2fe::Console::SUNOS)
-      console.expect(SHELL_PROMPT, timeout: time_bound(BOOT_LIMIT_S))
+      # Single-user SunOS asks for no password and starts /bin/sh, whose
+      # prompt is root's (historical/qemu/runs/coldboot-spike-1,
+      # console.log).
+      console.wait_for_prompt(timeout: time_bound(BOOT_LIMIT_S))
       yield console if mount_file_systems(console, name)
       halt(console, halt_limit_s)
       console.check_transcript

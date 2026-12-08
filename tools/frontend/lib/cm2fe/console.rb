@@ -24,10 +24,11 @@
 # expression match, so a pattern that backtracks badly on hostile output
 # cannot stall the driver.
 #
-# Typing. type_line first discards all output, the window and whatever is
-# still queued on the socket (logging it), so an echo can only match what
-# the guest prints after the line is typed (and run_command knows its
-# output starts after the echo). It sends the line in chunks of CHUNK_BYTES
+# Typing. Every send, of a line or of keys, first discards all output,
+# the window and whatever is still queued on the socket (logging it), so
+# nothing the guest printed before a send can match after it: an echo
+# matches only what the guest prints after the line is typed, and
+# run_command knows its output starts after the echo. It sends the line in chunks of CHUNK_BYTES
 # and waits for the guest to echo each chunk before sending the next, so
 # the guest's input buffers never overflow, then sends the terminator. The
 # terminal's state sets the longest line and the terminator: the firmware
@@ -45,6 +46,20 @@
 # holds `@@cm2:""N:` instead, so it cannot match (research survey section
 # 12). Root's login shell is csh, so a session's first command is
 # exec_shell, which replaces it with /bin/sh (research-methods section 6.4).
+#
+# A command is typed only at a prompt the console has seen. The tty
+# echoes what is typed at once, but the shell prints its prompt only when
+# it is ready for the next line, which on a loaded host can be well after
+# the line before has ended; a line typed in between has the prompt
+# printed into the middle of its echo, which then never matches. So the
+# console remembers whether it has seen the shell's prompt and sent
+# nothing since: seeing the prompt sets that, and the send that every
+# byte goes through clears it, together with the output received before
+# it, so a prompt seen before a send never counts after it. run_command
+# refuses to type a command without it. run_command and exec_shell end
+# by waiting for the prompt that follows, so a sequence of them never
+# types early; a caller that types a line itself calls wait_for_prompt
+# before its next run_command.
 
 require "socket"
 require_relative "shown"
@@ -104,6 +119,17 @@ module Cm2fe
     # A line or key that can be typed: printable ASCII.
     TYPABLE = /\A[ -~]*\z/
 
+    # The Bourne shell's prompt for root, "# ", at the start of a line:
+    # at the start of the window, as just after the marker line
+    # run_command consumes, or after a line feed. After a line the
+    # console typed, the shell's first such text is its prompt, which a
+    # console message may follow in the same read; a caller that waits
+    # with nothing typed, as at the end of a boot, needs the prompt to be
+    # the last thing printed (PROMPT_LAST), so that boot output cannot
+    # stand in for it.
+    PROMPT_AFTER_LINE = /(?:\A|\n)# /
+    PROMPT_LAST = /(?:\A|\n)# \z/
+
     attr_accessor :terminal
 
     # Connect to the console socket at socket_path. With a block, yield the
@@ -146,6 +172,7 @@ module Cm2fe
       @held_back = String.new(encoding: Encoding::BINARY)
       @terminal = terminal
       @command_count = 0
+      @at_prompt = false
     end
 
     def close
@@ -193,9 +220,8 @@ module Cm2fe
     end
 
     # Type line at the terminal: each chunk, then its echo, then the
-    # terminator. Discards all output first, the window and whatever is
-    # still queued on the socket, so whatever the guest printed before is
-    # gone. Raises Error for a line that is too long or not printable
+    # terminator. Each send discards all output first (send_bytes), so
+    # whatever the guest printed before is gone. Raises Error for a line that is too long or not printable
     # ASCII, before anything is sent.
     def type_line(line, timeout:)
       check_typable(line)
@@ -205,7 +231,6 @@ module Cm2fe
       end
 
       deadline = now + timeout
-      discard_output(deadline)
       (0...line.bytesize).step(CHUNK_BYTES) do |chunk_offset|
         chunk = line.b.byteslice(chunk_offset, CHUNK_BYTES)
         send_bytes(chunk, deadline)
@@ -215,7 +240,8 @@ module Cm2fe
     end
 
     # Send keys, printable ASCII, with no terminator and no wait for an
-    # echo, as a menu that takes single keys expects.
+    # echo, as a menu that takes single keys expects. Discards all output
+    # first, as every send does.
     def send_keys(keys, timeout:)
       check_typable(keys)
       send_bytes(keys.b, now + timeout)
@@ -248,23 +274,41 @@ module Cm2fe
       raise Closed, "the console closed"
     end
 
-    # Run command in the guest's Bourne shell and return its output and
-    # exit status as a CommandResult.
+    # Wait for the Bourne shell's prompt, as expect does, and remember
+    # that it has been seen, so that run_command may type. The prompt
+    # must be the last thing the guest has printed (PROMPT_LAST).
+    def wait_for_prompt(timeout:)
+      await_prompt(PROMPT_LAST, timeout)
+    end
+
+    # Run command in the guest's Bourne shell, at the prompt the console
+    # has seen, and return its output and exit status as a CommandResult
+    # once the shell's next prompt has come. Raises Error, before anything
+    # is typed, when the console has not seen the prompt or has sent
+    # anything since.
     def run_command(command, timeout:)
+      unless @at_prompt
+        raise Error, "a command typed before the console saw the shell's " \
+                     "prompt for it"
+      end
+
       deadline = now + timeout
       @command_count += 1
       number = @command_count
       type_line("#{command}; echo @@cm2:\"\"#{number}:$?", timeout:)
       found = expect(/@@cm2:#{number}:(\d{1,3})\n/, timeout: deadline - now)
+      await_prompt(PROMPT_AFTER_LINE, deadline - now)
       CommandResult.new(output: found.before.delete_prefix("\n"),
                         status: Integer(found.match_data[1], 10))
     end
 
-    # Replace root's login shell, csh, with /bin/sh, and wait until the
-    # Bourne shell runs a command.
+    # Replace root's login shell, csh, with /bin/sh, typed at the csh
+    # prompt the caller has waited for, and wait until the Bourne shell
+    # has printed its prompt and run a command.
     def exec_shell(timeout:)
       deadline = now + timeout
       type_line("exec /bin/sh", timeout:)
+      await_prompt(PROMPT_AFTER_LINE, deadline - now)
       result = run_command(":", timeout: deadline - now)
       return if result.status.zero?
 
@@ -272,6 +316,13 @@ module Cm2fe
     end
 
     private
+
+    # Wait for the shell's prompt, matched by pattern, and remember that
+    # it has been seen.
+    def await_prompt(pattern, timeout)
+      expect(pattern, timeout:)
+      @at_prompt = true
+    end
 
     def now
       Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -381,8 +432,14 @@ module Cm2fe
 
     # Write bytes to the console by deadline, as the guest accepts them.
     # The deadline is checked before every write, so a guest that takes a
-    # byte at a time cannot stretch the send past it.
+    # byte at a time cannot stretch the send past it. Every byte sent goes
+    # through here, so here the output received so far is discarded and
+    # the prompt seen stops counting: once anything is typed, the shell's
+    # next prompt has yet to come, and only what the guest prints after
+    # the send can show it.
     def send_bytes(bytes, deadline)
+      discard_output(deadline)
+      @at_prompt = false
       pending = bytes
       until pending.empty?
         remaining = deadline - now

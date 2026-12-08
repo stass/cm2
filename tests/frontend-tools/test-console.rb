@@ -5,8 +5,9 @@
 # Tests for the console driver (tools/frontend/lib/cm2fe/console.rb),
 # against a stand-in for the guest on the other end of a socket pair: the
 # cleaning of what the guest prints, expectations and their timeouts,
-# typing with echo, shell commands with their status marker, the match
-# window's bound and the transcript's cap.
+# typing with echo, shell commands with their status marker, typed only
+# at a prompt the console has seen, the match window's bound and the
+# transcript's cap.
 #
 #     ruby tests/frontend-tools/test-console.rb
 
@@ -476,6 +477,164 @@ check("run_command refuses a command whose line would be too long",
       error&.message&.include?("at most 200"), error&.message)
 console.close
 guest.close
+
+# ---- Typing only at the shell's prompt ------------------------------------
+
+# A stand-in for SunOS's tty and the shell behind it, each on a thread of
+# its own. The tty echoes every byte as it arrives, echo_delay apart, as
+# a terminal does whatever the shell is doing. The shell takes each line,
+# prints its reply at once and its prompt "# " prompt_delay later, as a
+# loaded guest does. A byte that arrives after a line has ended and
+# before the shell's next prompt is typed ahead of the prompt, and goes
+# to typed_early; its echo can come out on either side of the prompt.
+class TtyGuest
+  def initialize(io, echo_delay:, prompt_delay:, &reply)
+    @io = io
+    @echo_delay = echo_delay
+    @prompt_delay = prompt_delay
+    @reply = reply
+    @lock = Mutex.new
+    @at_prompt = true
+    @typed_early = String.new(encoding: Encoding::BINARY)
+    @lines = Queue.new
+    @tty = Thread.new { serve_tty }
+    @shell = Thread.new { serve_shell }
+  end
+
+  def typed_early
+    @lock.synchronize { @typed_early.dup }
+  end
+
+  def close
+    @lines << :close
+    @shell.join
+    @io.close unless @io.closed?
+    @tty.join
+  end
+
+  private
+
+  def write(bytes)
+    @lock.synchronize { @io.write(bytes) }
+  rescue IOError, Errno::EPIPE, Errno::ECONNRESET
+    nil
+  end
+
+  def serve_tty
+    line = String.new(encoding: Encoding::BINARY)
+    loop do
+      @io.readpartial(4096).each_char do |char|
+        @lock.synchronize { @typed_early << char unless @at_prompt }
+        sleep @echo_delay
+        if char == "\n"
+          write("\r\n")
+          @lock.synchronize { @at_prompt = false }
+          @lines << line.dup
+          line.clear
+        else
+          write(char)
+          line << char
+        end
+      end
+    end
+  rescue EOFError, IOError, Errno::ECONNRESET
+    nil
+  end
+
+  # The shell is ready for its next line before its prompt goes out, so
+  # a host that types only after the prompt is never early.
+  def serve_shell
+    while (line = @lines.pop) != :close
+      reply = @reply.call(line)
+      write(reply) if reply
+      sleep @prompt_delay
+      @lock.synchronize { @at_prompt = true }
+      write("# ")
+    end
+  end
+end
+
+# The shell's reply to a line of run_command's form, without its prompt;
+# nothing for exec /bin/sh.
+def tty_shell_reply(line)
+  command, number = line.match(/\A(.*); echo @@cm2:""(\d+):\$\?\z/)&.captures
+  return nil unless command
+
+  output, status = SHELL_COMMANDS.fetch(command, ["sh: #{command}: not found\r\n", 1])
+  "#{output}@@cm2:#{number}:#{status}\r\n"
+end
+
+# The prompt comes 0.05 s after a line ends and each echo takes 0.01 s,
+# so a line typed at once is still echoing when the prompt comes out, as
+# the console showed under load: "\n:; e# cho @@cm2:...".
+host_io, guest_io = UNIXSocket.pair
+guest = TtyGuest.new(guest_io, echo_delay: 0.01, prompt_delay: 0.05) do |line|
+  tty_shell_reply(line)
+end
+console = Console.new(host_io, transcript: StringIO.new, terminal: Console::SUNOS)
+results = []
+error = raised(Console::Error) do
+  console.exec_shell(timeout: time_bound(5))
+  2.times { results << console.run_command("ls /", timeout: time_bound(5)) }
+end
+check("with a late prompt, exec_shell and run_command type each command " \
+      "only after the shell's prompt for it",
+      error.nil? && guest.typed_early.empty? &&
+        results.map(&:output) == ["bin\netc\n"] * 2,
+      error&.message || "typed early: #{guest.typed_early.inspect}")
+console.close
+guest.close
+
+# A command typed anywhere but at a prompt the console has seen is
+# refused before a byte is sent: on a new console, and after a line the
+# caller typed itself, until the caller has waited for the prompt.
+prompting_shell = lambda do |line|
+  line == "exec /bin/sh" ? "# " : "#{tty_shell_reply(line)}# "
+end
+with_console(answer: prompting_shell) do |console, guest, _transcript|
+  error = raised(Console::Error) { console.run_command("ls /", timeout: time_bound(2)) }
+  check("run_command on a new console is refused, with nothing typed",
+        error&.message&.include?("prompt") && guest.received.empty?,
+        error&.message)
+  console.exec_shell(timeout: time_bound(5))
+  console.type_line("cd /", timeout: time_bound(5))
+  sent = guest.received.bytesize
+  error = raised(Console::Error) { console.run_command("ls /", timeout: time_bound(2)) }
+  check("run_command after a line the caller typed is refused, with " \
+        "nothing typed", error&.message&.include?("prompt") &&
+                         guest.received.bytesize == sent, error&.message)
+  console.wait_for_prompt(timeout: time_bound(5))
+  result = console.run_command("ls /", timeout: time_bound(5))
+  check("run_command once the caller has waited for the prompt runs",
+        result.output == "bin\netc\n" && result.status.zero?, result.inspect)
+end
+
+# A prompt the console received before a send does not count after it:
+# here "# " is in the window, unconsumed, when a key goes out.
+with_console do |console, guest, _transcript|
+  guest.print("ready\n# ")
+  console.expect(/ready/, timeout: time_bound(2))
+  console.send_keys("q", timeout: time_bound(2))
+  error = raised(Console::Timeout) { console.wait_for_prompt(timeout: 0.3) }
+  check("a prompt received before a send is not taken for the next one",
+        !error.nil?, "the old prompt was matched")
+end
+
+# A console message in the same read as the prompt that follows a command
+# (a kernel's "le0: No carrier", say) does not hide the prompt.
+noisy_shell = lambda do |line|
+  late = "# \r\nle0: No carrier - transceiver cable problem?\r\n"
+  line == "exec /bin/sh" ? late : "#{tty_shell_reply(line)}#{late}"
+end
+with_console(answer: noisy_shell) do |console, _guest, _transcript|
+  error = raised(Console::Error) do
+    console.exec_shell(timeout: time_bound(5))
+    result = console.run_command("ls /", timeout: time_bound(5))
+    raise Console::Error, result.inspect unless result.output == "bin\netc\n"
+  end
+  check("a console message right after the prompt does not hide it",
+        error.nil?, error&.message)
+end
 
 # ---- The transcript's cap -----------------------------------------------
 

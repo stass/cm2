@@ -1067,6 +1067,29 @@ Dir.mktmpdir("launcher-parts-test") do |scratch|
         raised(SystemCallError) { Files.create_exclusive(dangling) { nil } } &&
         !File.exist?(File.join(scratch, "nowhere")))
 
+  appended = File.join(scratch, "appended")
+  Files.open_append(appended) { |file| file.write("one\n") }
+  Files.open_append(appended) { |file| file.write("two\n") }
+  check("open_append creates a file of mode 0600, then appends to it",
+        File.read(appended) == "one\ntwo\n" &&
+        (File.stat(appended).mode & 0o777) == 0o600)
+  refused = raised(Files::Refused) { Files.open_append(dangling) { nil } }
+  check("open_append never opens through a symbolic link",
+        refused&.open_error.is_a?(SystemCallError) &&
+        !File.exist?(File.join(scratch, "nowhere")), refused.inspect)
+  fifo = File.join(scratch, "log-fifo")
+  File.mkfifo(fifo)
+  refused = Timeout.timeout(time_bound(5)) do
+    raised(Files::Refused) { Files.open_append(fifo) { nil } }
+  end
+  check("open_append refuses a FIFO without a reader at once",
+        !refused.nil?, refused.inspect)
+  refused = raised(Files::Refused) { Files.open_append(scratch) { nil } }
+  check("open_append refuses a directory", !refused.nil?, refused.inspect)
+  refused = raised(Files::Refused) { Files.open_append("/dev/null") { nil } }
+  check("open_append refuses a device, naming the rule",
+        refused&.message&.include?("not a regular file"), refused.inspect)
+
   Files.publish(scratch, "published", "first\n", replace: false)
   Files.publish(scratch, "published", "second\n", replace: true)
   check("publish writes a file and, with replace, replaces it",
