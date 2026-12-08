@@ -215,8 +215,8 @@ historical documents and recovered software, not by our preferences.
   The why-and-when belongs in commit messages, which are read in temporal
   context. Research records are the exception: they are dated by design.
 * **Source files are ASCII-only.** This covers `.c`, `.h`, build files, shell
-  and Ruby scripts, and the reStructuredText of the vme-remote specification;
-  `make check` fails on any byte > 0x7f. Markdown prose is exempt.
+  and Ruby scripts; `make check` fails on any byte > 0x7f. Markdown prose is
+  exempt.
 
 ## Tests and sanitizers
 
@@ -318,13 +318,12 @@ historical documents and recovered software, not by our preferences.
     `tools/book/build-book.rb`. It cites the manual's sources and links to
     the manual for detail; the manual is the reference.
   * [docs/style.md](docs/style.md) is the code style guide.
-  * [docs/vme-remote.rst](docs/vme-remote.rst) is the normative
-    specification of the vme-remote protocol between QEMU's `vme-remote`
-    device and cm2-emu. QEMU carries a byte-identical copy as
-    `docs/interop/vme-remote.rst`, so the file is licensed
-    GPL-2.0-or-later, the one GPL file in cm2's tree; no cm2 code derives
-    from its text. A protocol change edits it first, and the design docs
-    and both implementations follow it.
+  * The vme-remote specification, cm2-qemu's `docs/interop/vme-remote.rst`,
+    is the normative specification of the protocol between QEMU's
+    `vme-remote` device and cm2-emu. It lives only in the cm2-qemu
+    repository (GPL-2.0-or-later, as QEMU's documentation); cm2 carries no
+    copy, and no cm2 code derives from its text. A protocol change edits
+    it first, and the design docs and both implementations follow it.
   * [TODO.md](TODO.md) is the index of open work outside the roadmap.
   * [docs/research-methods.md](docs/research-methods.md) describes how the
     recovered material is examined: the rules, the research tools in

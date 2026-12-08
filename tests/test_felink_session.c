@@ -1231,8 +1231,8 @@ test_hello_refusals(test_context_t *context)
 			    (unsigned int)cases[i].field);
 			/*
 			 * Status 1 names the machine's highest minor, status
-			 * 2 the lower of the two (vme-remote.rst,
-			 * HELLO_REPLY). The codec has checked that the rest
+			 * 2 the lower of the two (cm2-qemu
+			 * docs/interop/vme-remote.rst, HELLO_REPLY). The codec has checked that the rest
 			 * is zero.
 			 */
 			if (cases[i].status == FELINK_REFUSED_MAJOR ||
@@ -2040,11 +2040,11 @@ test_posted_under_minor_zero(test_context_t *context)
 }
 
 /*
- * The protocol's time range (docs/vme-remote.rst, Frames): HELLO's start,
- * every stamp and BYE's clock are below 2^62. A stream that starts just
- * below it serves a reset at its start and ends cleanly with a BYE there;
- * a BYE at 2^62 is malformed and closes felink with no answer; and a
- * HELLO that starts at 2^62 is malformed, so the session ends without a
+ * The protocol's time range (cm2-qemu docs/interop/vme-remote.rst, Frames):
+ * HELLO's start, every stamp and BYE's clock are below 2^62. A stream that
+ * starts just below it serves a reset at its start and ends cleanly with a
+ * BYE there; a BYE at 2^62 is malformed and closes felink with no answer; and
+ * a HELLO that starts at 2^62 is malformed, so the session ends without a
  * stream and without an answer.
  */
 static void

@@ -814,46 +814,45 @@ history records them.
   after such an instruction and gives the access the CPU's attributes.
 - **[Medium] cm2-qemu: vme-remote's exchange survives a load** (cm2-qemu
   patch 7, `hw/vme/vme-remote.c`; `docs/design-frontend.md` §§5.8, 6.4,
-  11.5; `docs/vme-remote.rst` *Resuming*). The device migrates its
-  exchange and applies it after a load with no check, so a snapshot from
-  a QEMU with a larger quantum, or a crafted one, trips the assertions
-  in `vme_remote_send`, `vme_remote_bus_reset` and
+  11.5; cm2-qemu `docs/interop/vme-remote.rst` *Resuming*). The device
+  migrates its exchange and applies it after a load with no check, so a
+  snapshot from a QEMU with a larger quantum, or a crafted one, trips the
+  assertions in `vme_remote_send`, `vme_remote_bus_reset` and
   `vme_remote_set_levels`, a host abort; and after a `loadvm` the
-  rolled-back guest talks to a live FEBI, where a cycle stamped before
-  the live last completion breaks the bus's completion check (patch 5,
-  `vme_bus_check_completion`), another abort. Rebuild it as the design
-  gives it, so that no load but `xen-load-devices-state` reaches a live
-  exchange: (1) the states awaiting, attached and ended, with an empty
-  image, every read 0, until a HELLO_REPLY accepts; (2) in `inmigrate`,
-  no HELLO until the VM first starts, and then HELLO with RESUME and
-  `start_ns` the migrated last reply when a migrated PAUSE is pending,
-  or a closed connection; (3) a reset hold phase that forgets the
-  migrated facts and ends the exchange for `RESET_TYPE_SNAPSHOT_LOAD`;
-  (4) migrate only `VMSTATE_VME_SLAVE` and a `VMSTATE_WITH_TMP` copy of
-  the PAUSE flag and the last reply, which the post-load keeps only
-  while the exchange awaits, and drop the migrated exchange, its timers
-  and `pending_at`; (5) at every start of the VM, a device that is not
-  attached drives no level; (6) the send function stamps a cycle with
-  its start on the bus and closes the connection without a frame for a
-  cycle that starts before the last completion. The section keeps
-  version 1 and its layout is re-pinned in place, since no cm2-qemu
-  release has shipped vme-remote (design-frontend §5.8). Tests
-  `remote-resume` and `remote-loadvm`.
-- **[Low] cm2-qemu: the VME bus and vme-remote keep their times in
-  range** (cm2-qemu patches 5 and 7, `hw/vme/vme-bus.c`,
-  `hw/vme/vme-remote.c`; `docs/design-frontend.md` §§5.8, 6.1, 6.4,
-  11.5; `docs/vme-remote.rst` *Frames*, *Time rules*). Nothing bounds
-  the bus's times: a clock or busy-until time that a crafted snapshot
-  sets near 2^63 makes the bus's start plus its period overflow, signed
-  overflow in our own code, and vme-remote admits any quantum. In patch
-  5, add `VME_TIME_LIMIT` (2^62) and `VME_PERIOD_MAX` (2^60): a cycle
-  that would start at or past the limit ends with `VME_BERR` at `now`,
-  reaching no slave and leaving `busy_until`, a bus reset there calls no
-  slave, and `vme_bus_init()` asserts the period's range. In patch 7,
-  realize refuses a `quantum-ns` above 2^60, and the send function
-  closes the connection without a frame instead of sending a stamp of
-  2^62 or later. Tests `vme-time-limit`, vme-remote's qtest at the end of
-  the time range, and `remote-time-limit`.
+  rolled-back guest talks to a live FEBI, where a cycle stamped before the
+  live last completion breaks the bus's completion check (patch 5,
+  `vme_bus_check_completion`), another abort. Rebuild it as the design gives
+  it, so that no load but `xen-load-devices-state` reaches a live exchange:
+  (1) the states awaiting, attached and ended, with an empty image, every
+  read 0, until a HELLO_REPLY accepts; (2) in `inmigrate`, no HELLO until
+  the VM first starts, and then HELLO with RESUME and `start_ns` the
+  migrated last reply when a migrated PAUSE is pending, or a closed
+  connection; (3) a reset hold phase that forgets the migrated facts and
+  ends the exchange for `RESET_TYPE_SNAPSHOT_LOAD`; (4) migrate only
+  `VMSTATE_VME_SLAVE` and a `VMSTATE_WITH_TMP` copy of the PAUSE flag and
+  the last reply, which the post-load keeps only while the exchange awaits,
+  and drop the migrated exchange, its timers and `pending_at`; (5) at every
+  start of the VM, a device that is not attached drives no level; (6) the
+  send function stamps a cycle with its start on the bus and closes the
+  connection without a frame for a cycle that starts before the last
+  completion. The section keeps version 1 and its layout is re-pinned in
+  place, since no cm2-qemu release has shipped vme-remote (design-frontend
+  §5.8). Tests `remote-resume` and `remote-loadvm`.
+- **[Low] cm2-qemu: the VME bus and vme-remote keep their times in range**
+  (cm2-qemu patches 5 and 7, `hw/vme/vme-bus.c`, `hw/vme/vme-remote.c`;
+  `docs/design-frontend.md` §§5.8, 6.1, 6.4, 11.5; cm2-qemu
+  `docs/interop/vme-remote.rst` *Frames*, *Time rules*). Nothing bounds the
+  bus's times: a clock or busy-until time that a crafted snapshot sets near
+  2^63 makes the bus's start plus its period overflow, signed overflow in
+  our own code, and vme-remote admits any quantum. In patch 5, add
+  `VME_TIME_LIMIT` (2^62) and `VME_PERIOD_MAX` (2^60): a cycle that would
+  start at or past the limit ends with `VME_BERR` at `now`, reaching no
+  slave and leaving `busy_until`, a bus reset there calls no slave, and
+  `vme_bus_init()` asserts the period's range. In patch 7, realize refuses a
+  `quantum-ns` above 2^60, and the send function closes the connection
+  without a frame instead of sending a stamp of 2^62 or later. Tests
+  `vme-time-limit`, vme-remote's qtest at the end of the time range, and
+  `remote-time-limit`.
 - **[Medium] Machine: a stepped slot costs more on a machine of more
   sequencers, so a guest beside an idle gang runs slower**
   (`src/seq/seq_slot.c` `seq_slot()`, `src/core/machine.c`
@@ -1033,16 +1032,16 @@ history records them.
   the design and the rule.
 - **[Low] Front end: a stream may begin past the time bound**
   (`src/frontend/funnel.c`, `fe_begin()`; `src/felink/session.c`,
-  `accept_hello()`; `docs/design-frontend.md` §6.5 step 3). The design
-  says a stream whose start breaks the time bound does not begin, but
-  `fe_begin()` checks the start against `FE_TIME_MAX` alone. Accesses
-  and yields keep the bound, so such a stream can only end in a protocol
-  error at its first request. The session cannot meet one: the codec
-  refuses a HELLO whose start is 2^62 or later, or whose quantum or bus
-  timeout passes 2^60, as malformed (`vme-remote.rst` *Frames*), which
-  keeps every start it passes within the bound. The native API and
-  replay can: check the start in `fe_begin()`, and refuse such a
-  recording header in replay.
+  `accept_hello()`; `docs/design-frontend.md` §6.5 step 3). The design says
+  a stream whose start breaks the time bound does not begin, but
+  `fe_begin()` checks the start against `FE_TIME_MAX` alone. Accesses and
+  yields keep the bound, so such a stream can only end in a protocol error
+  at its first request. The session cannot meet one: the codec refuses a
+  HELLO whose start is 2^62 or later, or whose quantum or bus timeout passes
+  2^60, as malformed (cm2-qemu `docs/interop/vme-remote.rst` *Frames*),
+  which keeps every start it passes within the bound. The native API and
+  replay can: check the start in `fe_begin()`, and refuse such a recording
+  header in replay.
 - **[Low] Sequencer: a checked word that loads a bound register compares
   against the bound it replaces** (`src/seq/seq_step.c` `load_maddr()`;
   `docs/design-sequencer.md` §6.7; research survey §38, finding 6). The
@@ -1342,21 +1341,20 @@ history records them.
   the real Paris and microcode, labelled as our code generation.
   Deferred by the project owner; design first (`docs/design-*.md`).
 - **[Medium] Front end: overlapped yields, design held** (branch
-  `held-overlapped-yields-design`; `docs/vme-remote.rst`,
-  `docs/design-frontend.md` §6.5). A drafted design lets QEMU and
-  cm2-emu run at once: cm2 answers a yield at once with the interrupt
-  levels at the last completion and catches up while the guest runs on,
-  so what the machine raises reaches the guest one delivery point later
-  (worst case 2.2 ms instead of 1.2 ms); a yield carrying PAUSE stays
-  exact, a recording header byte names the mode, and `-Y` restores exact
-  yields. Overlap hides only the smaller of the two sides' costs, and
-  beside the idle display cm2's cost per quantum is 3 to 9 times QEMU's
-  (estimates: 10 to 38% of host time saved at 16 ns per guest
-  instruction, 3 to 13% at 64 ns). Held by the project owner until the
-  idle-scan work shows how much idle cost is left; once built, the
-  default is overlapped, with `-Y` for exact. Then re-estimate, check
-  TMC's software (diagnostics, *Lisp) against the extra delay, and land
-  the design first.
+  `held-overlapped-yields-design`; cm2-qemu `docs/interop/vme-remote.rst`,
+  `docs/design-frontend.md` §6.5). A drafted design lets QEMU and cm2-emu
+  run at once: cm2 answers a yield at once with the interrupt levels at the
+  last completion and catches up while the guest runs on, so what the
+  machine raises reaches the guest one delivery point later (worst case 2.2
+  ms instead of 1.2 ms); a yield carrying PAUSE stays exact, a recording
+  header byte names the mode, and `-Y` restores exact yields. Overlap hides
+  only the smaller of the two sides' costs, and beside the idle display
+  cm2's cost per quantum is 3 to 9 times QEMU's (estimates: 10 to 38% of
+  host time saved at 16 ns per guest instruction, 3 to 13% at 64 ns). Held
+  by the project owner until the idle-scan work shows how much idle cost is
+  left; once built, the default is overlapped, with `-Y` for exact. Then
+  re-estimate, check TMC's software (diagnostics, *Lisp) against the extra
+  delay, and land the design first.
 - **[Medium] Front end: the guest network's remaining parts**
   (`tools/frontend/cm2`, `tests/frontend-tools/test-launcher-network.rb`,
   `test-launcher-x11.rb`, `README.md`; `docs/design-frontend.md` §6.14,
@@ -1581,63 +1579,62 @@ history records them.
   `src/seq/`. Decide once the `cm2-bench` microword workloads exist, from
   numbers on an idle host.
 - **[Medium] cm2-qemu: vme-remote for upstream** (cm2-qemu patch 7:
-  `hw/vme/vme-remote.c`, its Kconfig and meson entries, `build.sh`, the
-  test server and tests; `docs/design-frontend.md` §§6.4, 7.4, 11.5, 15;
-  `docs/vme-remote.rst`). Committed in cm2-qemu only, never pushed, on
-  top of 81df728, which sends `instruction_ns` and caps BYE. (1) A
-  `chardev` property in place of `fd`: realize refuses a character
-  device that is not a socket or is not connected; the frontend
-  registers an event handler and no read handler, and the handler ends
-  the exchange at the first `CHR_EVENT_CLOSED`, so a reconnecting or
-  listening character device carries no second exchange, and calls
-  nothing of the character device, since QEMU sends the event with the
-  character device's write lock held and `qemu_chr_fe_disconnect()` from
-  the handler would deadlock; the send function uses
-  `qemu_chr_fe_write_all()` and `qemu_chr_fe_read_all()`; and BYE is one
-  `qemu_chr_fe_write()`, which drops the non-blocking toggle and the
-  `MSG_DONTWAIT` note. (2) A reference to the character device, taken at
-  realize, so BYE goes out after `qemu_cleanup()`. (3) Realize admits
-  the qtest accelerator, with `instruction_ns` 0, and the yield timer
-  sets PAUSABLE only on the CPU's own thread, never from qtest's
-  `clock_step` on the main thread. (4) The framing of `vme-remote.rst`,
-  which `cm2-emu` speaks (magic `VMER`, the 296-byte HELLO_REPLY with
-  `field` at offset 21, refusals of status 1 or 2, the time range below
-  2^62), with RESUME as bit 3 of HELLO's flags; a status-1 refusal of
-  any major, read only up to `field`, whose realize error reports the
-  server's major and minor; realize's refusal of a
-  `base` that is not a multiple of 4; the realize error naming a refused
-  field; no BYE when its clock would be 2^62 or later; and a PAUSE that
-  withholds yields alone, so that a bus reset during it ends it and
-  sends its RESET at once (`reset_withheld` goes; tests `remote-pause`
-  and `remote-pause-reset`). (5) The version string `QEMU` and
-  `QEMU_FULL_VERSION`, cut at 48 bytes with `?` for a byte outside
-  printable ASCII; drop `CM2_QEMU_REVISION`, and have `build.sh`
-  configure `--with-pkgversion="cm2-qemu REVISION"`. (6) Add
-  `docs/interop/vme-remote.rst`, a byte-identical copy of cm2's
-  `docs/vme-remote.rst`, to `docs/interop/index.rst`; the device page
+  `hw/vme/vme-remote.c`, its Kconfig and meson entries, `build.sh`, the test
+  server and tests; `docs/design-frontend.md` §§6.4, 7.4, 11.5, 15; cm2-qemu
+  `docs/interop/vme-remote.rst`). Committed in cm2-qemu only, never pushed,
+  on top of 81df728, which sends `instruction_ns` and caps BYE. (1) A
+  `chardev` property in place of `fd`: realize refuses a character device
+  that is not a socket or is not connected; the frontend registers an event
+  handler and no read handler, and the handler ends the exchange at the
+  first `CHR_EVENT_CLOSED`, so a reconnecting or listening character device
+  carries no second exchange, and calls nothing of the character device,
+  since QEMU sends the event with the character device's write lock held and
+  `qemu_chr_fe_disconnect()` from the handler would deadlock; the send
+  function uses `qemu_chr_fe_write_all()` and `qemu_chr_fe_read_all()`; and
+  BYE is one `qemu_chr_fe_write()`, which drops the non-blocking toggle and
+  the `MSG_DONTWAIT` note. (2) A reference to the character device, taken at
+  realize, so BYE goes out after `qemu_cleanup()`. (3) Realize admits the
+  qtest accelerator, with `instruction_ns` 0, and the yield timer sets
+  PAUSABLE only on the CPU's own thread, never from qtest's `clock_step` on
+  the main thread. (4) The framing of cm2-qemu's
+  `docs/interop/vme-remote.rst`, which `cm2-emu` speaks (magic `VMER`, the
+  296-byte HELLO_REPLY with `field` at offset 21, refusals of status 1 or 2,
+  the time range below 2^62), with RESUME as bit 3 of HELLO's flags; a
+  status-1 refusal of any major, read only up to `field`, whose realize
+  error reports the server's major and minor; realize's refusal of a `base`
+  that is not a multiple of 4; the realize error naming a refused field; no
+  BYE when its clock would be 2^62 or later; and a PAUSE that withholds
+  yields alone, so that a bus reset during it ends it and sends its RESET at
+  once (`reset_withheld` goes; tests `remote-pause` and
+  `remote-pause-reset`). (5) The version string `QEMU` and
+  `QEMU_FULL_VERSION`, cut at 48 bytes with `?` for a byte outside printable
+  ASCII; drop `CM2_QEMU_REVISION`, and have `build.sh` configure
+  `--with-pkgversion="cm2-qemu REVISION"`. (6) Add
+  `docs/interop/vme-remote.rst`, the protocol's specification, to
+  `docs/interop/index.rst`; the device page
   `docs/system/devices/vme-remote.rst`; `tests/qtest/vme-remote-test.c`,
   whose server runs on a thread of the test; and a `MAINTAINERS` entry
-  naming Stanislav Sedov; install the copy as
-  `share/cm2-qemu/vme-remote.rst`. (7) Update tests `remote-refusal`,
-  `remote-hello-rules`, `remote-hello-version`, `remote-eof` and
-  `remote-bye`, and run `scripts/checkpatch.pl`, `make check` and the
-  documentation build. (8) The README names the vme-remote protocol and
-  `docs/interop/vme-remote.rst`, not felink 1.1. The RFC itself waits
-  for changes 5 and 6 to merge (`docs/design-frontend.md` §15).
-- **[Low] cm2-qemu: two reply rules for the next round** (cm2-qemu patch
-  7, `vme_remote_take_hello_reply()` and the REPLY check, test
-  `remote-hello-rules`; `docs/vme-remote.rst` *HELLO_REPLY*, *Flags*,
-  *Pausing*). (1) `vme_remote_take_hello_reply()` returns before its
-  version checks on a refusal, so it accepts a status-2 refusal whose
-  minor is above HELLO's, and a status-1 refusal that reports major 1;
-  both break the HELLO_REPLY table and are invalid replies. Check them
-  on every status, with a case of each in `remote-hello-rules`. (2) A
-  REPLY to a PAUSABLE YIELD may carry PAUSE and DISCONNECT together,
-  which ask for opposite things: QEMU ends the exchange and never
-  pauses. Forbid the pair as a field rule of REPLY in
-  `docs/vme-remote.rst`, in both copies, have `cm2-emu`'s codec refuse
-  it (the funnel never builds it), and have QEMU reject it with DETACH
-  reason 1.
+  naming Stanislav Sedov; install the specification, so that a reader sees
+  the protocol the installation speaks, as `share/cm2-qemu/vme-remote.rst`.
+  (7) Update tests `remote-refusal`, `remote-hello-rules`,
+  `remote-hello-version`, `remote-eof` and `remote-bye`, and run
+  `scripts/checkpatch.pl`, `make check` and the documentation build. (8) The
+  README names the vme-remote protocol and `docs/interop/vme-remote.rst`,
+  not felink 1.1. The RFC itself waits for changes 5 and 6 to merge
+  (`docs/design-frontend.md` §15).
+- **[Low] cm2-qemu: two reply rules for the next round** (cm2-qemu patch 7,
+  `vme_remote_take_hello_reply()` and the REPLY check, test
+  `remote-hello-rules`; cm2-qemu `docs/interop/vme-remote.rst`
+  *HELLO_REPLY*, *Flags*, *Pausing*). (1) `vme_remote_take_hello_reply()`
+  returns before its version checks on a refusal, so it accepts a status-2
+  refusal whose minor is above HELLO's, and a status-1 refusal that reports
+  major 1; both break the HELLO_REPLY table and are invalid replies. Check
+  them on every status, with a case of each in `remote-hello-rules`. (2) A
+  REPLY to a PAUSABLE YIELD may carry PAUSE and DISCONNECT together, which
+  ask for opposite things: QEMU ends the exchange and never pauses. Forbid
+  the pair as a field rule of REPLY in `docs/interop/vme-remote.rst` in
+  cm2-qemu, have `cm2-emu`'s codec refuse it (the funnel never builds it),
+  and have QEMU reject it with DETACH reason 1.
 - **[Low] QEMU: send the two standalone icount fixes upstream** (QEMU
   `accel/tcg/icount-common.c` `icount_configure`; `system/cpu-timers.c`
   `timer/icount`; `docs/design-frontend.md` §§6.4, 15, 17.1, decisions
@@ -1784,3 +1781,8 @@ history records them.
   directly. Make them internal to `sprint.c`, reachable only through the
   hooks and `sprint_create_initialized()`, with the tests and
   `fuzz_sprint` going through the hooks.
+- **[Low] Front end: write the firmware-level tests** (`tests/frontend-fw/`;
+  `docs/design-frontend.md` §11.3). `make check-frontend-fw` runs the
+  tests that `tests/frontend-fw/test-*.rb` holds, and none is written yet:
+  `fw-read`, `fw-stall`, `fw-timeout`, `fw-febi-timeout`, `fw-async`,
+  `fw-iack`, `fw-disconnect`, `fw-detach`, `fw-interrupt` and `fw-replay`.

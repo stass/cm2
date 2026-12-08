@@ -3,8 +3,8 @@
 #
 # Frames of the vme-remote protocol, which felink carries, for the
 # launcher tests' fake peers: fixed-size little-endian frames, a 16-byte
-# header (magic "VMER", type, flags, length, sequence number) and a
-# payload whose size the type fixes, laid out as docs/vme-remote.rst
+# header (magic "VMER", type, flags, length, sequence number) and a payload
+# whose size the type fixes, laid out as cm2-qemu docs/interop/vme-remote.rst
 # gives them. Only the fields the fakes use are named; every other field
 # is written zero.
 

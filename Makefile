@@ -829,20 +829,17 @@ check-panel: $(PANEL_FEED)
 # The firmware-level end-to-end suite (docs/design-frontend.md 11.3),
 # tests/frontend-fw/test-*.rb. It needs the cm2-qemu installation that
 # CM2_QEMU names and no proprietary input, and each test skips, with a
-# message, when CM2_QEMU is unset. fw-spec, the comparison of the
-# installation's copy of docs/vme-remote.rst with cm2's, runs first, so a
-# cm2 and a cm2-qemu that disagree on the protocol's text fail before any
-# other test of the suite runs. make check, which takes no external input
-# (design-frontend.md 11.2), does not run the suite.
-FRONTEND_FW_FIRST := tests/frontend-fw/test-fw-spec.rb
-FRONTEND_FW_TESTS := $(FRONTEND_FW_FIRST) $(filter-out $(FRONTEND_FW_FIRST), \
-		    $(sort $(wildcard tests/frontend-fw/test-*.rb)))
+# message, when CM2_QEMU is unset. make check, which takes no external
+# input (design-frontend.md 11.2), does not run the suite.
+FRONTEND_FW_TESTS := $(sort $(wildcard tests/frontend-fw/test-*.rb))
 RUN_FRONTEND_FW_TEST = sh tests/ruby-test.sh check-frontend-fw
 
 check-frontend-fw:
 	@for test in $(FRONTEND_FW_TESTS); do \
 		$(RUN_FRONTEND_FW_TEST) $$test || exit 1; \
-	done; echo "check-frontend-fw: ok"
+	done; if test -z "$(FRONTEND_FW_TESTS)"; then \
+		echo "check-frontend-fw: no tests"; else \
+		echo "check-frontend-fw: ok"; fi
 
 # No file cm2 tracks has the content of a file in the historical checkout
 # (CM2_HISTORICAL_DIR, or else the .research link's target), cm2's index

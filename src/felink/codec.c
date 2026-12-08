@@ -12,7 +12,7 @@
  * both directions.
  *
  * Offsets below are from the start of the frame, header included, as the
- * tables of docs/vme-remote.rst give them.
+ * tables of cm2-qemu docs/interop/vme-remote.rst give them.
  */
 
 #include <stdbool.h>
@@ -805,8 +805,8 @@ check_period(const char *field, uint64_t period_ns, cm2_error_t *error)
 }
 
 /*
- * A time in the protocol's range (docs/vme-remote.rst, Frames): a stamp,
- * HELLO's start or BYE's clock, each below 2^62.
+ * A time in the protocol's range (cm2-qemu docs/interop/vme-remote.rst,
+ * Frames): a stamp, HELLO's start or BYE's clock, each below 2^62.
  */
 static cm2_status_t
 check_protocol_time(const char *type, const char *field, uint64_t time_ns,

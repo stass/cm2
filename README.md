@@ -317,9 +317,6 @@ has the details.
 ## License
 
 BSD 2-Clause; see [LICENSE](LICENSE). Third-party code under
-`third_party/` keeps its own license (design §2.2). One file is the
-exception: [docs/vme-remote.rst](docs/vme-remote.rst), the
-specification of the protocol between QEMU and the emulator, is
-GPL-2.0-or-later, so that QEMU can carry it as its documentation; cm2's
-code implements the protocol and does not derive from the text (design
-§2.1).
+`third_party/` keeps its own license (design §2.2). The specification
+of the protocol between QEMU and the emulator lives in the cm2-qemu
+repository (`docs/interop/vme-remote.rst`), not in cm2 (design §2.1).

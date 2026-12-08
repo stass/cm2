@@ -443,11 +443,11 @@ below are that document's):
   patch set's fixes to the SPARC CPU and the clock (MXCC stream
   registers, synchronous fault reporting, deterministic guest writes to
   the RTC) (§6.1 to §6.4, §15);
-- the vme-remote protocol 1.1 over felink, specified in
-  `docs/vme-remote.rst`, and cm2's contract funnel, the one entry point
-  for every front-end access, with the protocol's codec and session and
-  the control channel through which a launcher drives the session (§5.2,
-  §5.9, §6.5);
+- the vme-remote protocol 1.1 over felink, specified in cm2-qemu's
+  `docs/interop/vme-remote.rst`, and cm2's contract funnel, the one entry
+  point for every front-end access, with the protocol's codec and session
+  and the control channel through which a launcher drives the session
+  (§5.2, §5.9, §6.5);
 - compute, then hold: cm2 gives each cycle's completion time and the 600MP
   interface holds the guest CPU until it, a write only until the one-deep
   write buffer accepts it, while vme-remote keeps QEMU's global lock

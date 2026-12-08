@@ -6,10 +6,8 @@
 # dot and whose first line starts with "#!", such as the front-end
 # commands and the panel viewer), state schema, Datalog rules file, test
 # case file, the import table tests/imports.txt, JavaScript, HTML or CSS
-# file (the panel's page, the book's sources) or reStructuredText file
-# (the vme-remote specification, whose copy in QEMU must stay
-# byte-identical through every tool) in the tree contains a byte above
-# 0x7f, and name each offending line. Markdown and other prose are
+# file (the panel's page, the book's sources) in the tree contains a byte
+# above 0x7f, and name each offending line. Markdown and other prose are
 # exempt, and so is the vendored three.js release, kept as released.
 #
 # The HTML pattern reaches more than the panel's page, by intent: the
@@ -41,7 +39,7 @@ is_checked() {
 	third_party/threejs/*)
 		return 1 ;;
 	*.c | *.h | *.inc | *.mk | *.sh | *.rb | *.schema | *.dl | *.cases | \
-	    *.rst | *.js | *.html | *.css | Makefile | */Makefile | \
+	    *.js | *.html | *.css | Makefile | */Makefile | \
 	    tests/imports.txt)
 		return 0 ;;
 	esac

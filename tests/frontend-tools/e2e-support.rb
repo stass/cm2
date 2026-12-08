@@ -9,9 +9,9 @@
 # disk into a session, the replay of a run's recording, and the report
 # of a failed run's console.
 #
-# CM2_QEMU names the installation, of a cm2-qemu whose vme-remote speaks
-# the protocol as docs/vme-remote.rst gives it and takes its character
-# device through its chardev property (cm2-qemu patch 7,
+# CM2_QEMU names the installation, of a cm2-qemu whose vme-remote speaks the
+# protocol as cm2-qemu docs/interop/vme-remote.rst gives it and takes its
+# character device through its chardev property (cm2-qemu patch 7,
 # design-frontend.md section 15); an earlier one refuses the launcher's
 # vector or fails at HELLO. Each test skips itself when CM2_QEMU is
 # unset. The machine is the cm2-emu that CM2_EMU

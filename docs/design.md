@@ -217,13 +217,13 @@ hash (`design-frontend.md` §5.3; `design-snapshot.md` §5.4).
 
 - **License.** cm2's own code and documents are under the BSD 2-Clause
   license (`LICENSE`); source files carry an SPDX identifier
-  (`BSD-2-Clause`). Vendored code keeps its own license. One document is
-  the exception: the vme-remote protocol's specification,
-  [`vme-remote.rst`](vme-remote.rst), is GPL-2.0-or-later, the license
-  QEMU gives a file that names no other, so that QEMU can carry it as
-  its own documentation (section 10.3). It is the one GPL file in cm2's
-  tree. cm2's code implements the protocol and does not derive from the
-  text: no code or table is generated from it.
+  (`BSD-2-Clause`). Vendored code keeps its own license. The vme-remote
+  protocol's specification, cm2-qemu's `docs/interop/vme-remote.rst`, is
+  GPL-2.0-or-later, the license QEMU gives a file that names no other,
+  so that QEMU can carry it as its own documentation (section 10.3); it
+  lives only in the cm2-qemu repository, and cm2's tree has no GPL file.
+  cm2's code implements the protocol and does not derive from the text:
+  no code or table is generated from it.
 - **C17.** No hand-written C++ anywhere in the tree. Public headers under
   `include/cm2/` are strict C11 and includable from C++.
 - **Scripts** are POSIX `sh` (no bash extensions) or Ruby 3.2 or later with
@@ -579,7 +579,7 @@ machine state (decision D30).
 | seq | `src/seq/` | sequencer (microcontroller) and its control store; the microword decoder and the formation of each section's bundle record (`design-microword.md`) | §8, §9 |
 | febi | `src/febi/` | FEBI register block, HBUS, Nexus | §3.3, §10 |
 | frontend | `src/frontend/` | the front-end contract: the one entry point for front-end accesses and yields (time order and bounds, the bus timer, delivery, posting, the end of a run), recording and replay | §16 |
-| felink | `src/felink/` | the machine's side of the forwarding protocol, the vme-remote protocol ([`vme-remote.rst`](vme-remote.rst)): the codec, and the session that serves one client on an inherited descriptor, with its control channel to the program that runs the machine, the machine's snapshot at a requested delivery point and the resuming of a restored stream at its HELLO (`design-frontend.md` §6.5; `design-snapshot.md`) | §10, §16 |
+| felink | `src/felink/` | the machine's side of the forwarding protocol, the vme-remote protocol (cm2-qemu's `docs/interop/vme-remote.rst`): the codec, and the session that serves one client on an inherited descriptor, with its control channel to the program that runs the machine, the machine's snapshot at a requested delivery point and the resuming of a restored stream at its HELLO (`design-frontend.md` §6.5; `design-snapshot.md`) | §10, §16 |
 | launcher | `tools/frontend/` (Ruby) | the `cm2` command, outside the machine: it reads the launcher configuration, starts QEMU, `cm2-emu` and the front-panel viewer and connects them; images, sessions, the guest clock, the guest's generated configuration files, the per-user key, QMP and paired snapshots; the image builder, the console harness and the exchange disk (`design-frontend.md` §3.4) | §16 |
 | sunos | `src/sunos/` | SPARC user-mode CPU, SunOS 4.1 processes and system calls, virtual filesystem, `/dev/cm` (user-mode front end) | §16, §17 |
 | load | `src/load/` | parsers for `.cs`, `.mis`, `.ilb`, trap tables, `paris-64-ucode.s`, configuration; a.out for the user-mode route (§10.4) | §15 |
@@ -1609,21 +1609,23 @@ native API call, and it records the stream there (`design-frontend.md`):
   host transfer path (manual §10.1; `design-febi.md` §1.2), so the
   protocol carries only the front end's cycles.
 - **Licensing boundary.** The forwarding protocol, the vme-remote
-  protocol, is specified in [`vme-remote.rst`](vme-remote.rst), which
-  names nothing of the CM-2, so that it can go upstream with the QEMU
-  device that speaks it. The specification is GPL-2.0-or-later, the
-  license QEMU gives a file that names no other, and the one exception to
-  cm2's license (section 2.1); cm2's code implements the protocol and does
-  not derive from the text. The QEMU patches implement it too; the files
-  they add are GPL-2.0-or-later, as QEMU takes new code (QEMU `LICENSE`,
-  point 2), QEMU as a whole stays GPL-2.0, and the patches live in their
-  own repository. The patch that adds the forwarding slave carries a
-  byte-identical copy of the specification as QEMU documentation, which
-  a firmware-level test compares with cm2's (`design-frontend.md` §§5.2,
-  15). cm2 is never linked into QEMU and no QEMU code enters cm2: QEMU
-  and `cm2-emu` share only the protocol, and the `cm2` launcher, which
-  starts them both, drives QEMU's own QMP monitor as a client in a run
-  that takes or restores a paired snapshot (`design-snapshot.md` §6.8).
+  protocol, is specified in cm2-qemu's `docs/interop/vme-remote.rst`
+  (the vme-remote specification), which names nothing of the CM-2, so
+  that it can go upstream with the QEMU device that speaks it. The
+  specification is GPL-2.0-or-later, the license QEMU gives a file that
+  names no other, and it lives only in the cm2-qemu repository (section
+  2.1), so that there is one text with nothing to keep equal and cm2's
+  tree, BSD-2-Clause throughout, holds no GPL file; cm2's code
+  implements the protocol and does not derive from the text. The QEMU
+  patches implement it too; the files they add are GPL-2.0-or-later, as
+  QEMU takes new code (QEMU `LICENSE`, point 2), QEMU as a whole stays
+  GPL-2.0, and the patches live in their own repository. The patch that
+  adds the forwarding slave adds the specification as QEMU documentation
+  (`design-frontend.md` §§5.2, 15). cm2 is never linked into QEMU and no
+  QEMU code enters cm2: QEMU and `cm2-emu` share only the protocol, and
+  the `cm2` launcher, which starts them both, drives QEMU's own QMP
+  monitor as a client in a run that takes or restores a paired snapshot
+  (`design-snapshot.md` §6.8).
 - **Time.** QEMU's virtual clock is the front end's modeled time, and every
   access reaches cm2 stamped with it. QEMU runs with instruction counting
   at a fixed rate (`-icount shift=N,sleep=off,align=off`): each guest
@@ -1685,7 +1687,7 @@ native API call, and it records the stream there (`design-frontend.md`):
 
 `design-frontend.md` specifies the VME bus and interface models, the
 forwarding slave, the forwarding protocol, whose normative text is
-[`vme-remote.rst`](vme-remote.rst), `cm2-emu`'s felink server
+cm2-qemu's `docs/interop/vme-remote.rst`, `cm2-emu`'s felink server
 and its control channel, the firmware and the `cm2` launcher, including
 how messages are framed so that a stray byte cannot desynchronize the two
 sides, and what happens when any of the processes dies or stops answering
@@ -2097,7 +2099,6 @@ implemented:
 | [`design-febi.md`](design-febi.md) | FEBI registers, HBUS, the Nexus for one sequencer, configuration format, the disconnected image, cycles the bus timer aborts |
 | [`design-partitions.md`](design-partitions.md) | machines of several sequencers: the route R0 derives, host operations on whole groups, the member that answers a read and the quarter tag, the gang's FIFO invariant and `gang-skew`, the combined error and global, the clocked mask, section placement, register 2 per sequencer and several FEBI units |
 | [`design-frontend.md`](design-frontend.md) | the front-end contract's entry point and recorded access streams; then the full-system route chosen at plan gate FE: the VME bus and interface models, the forwarding slave and protocol, `cm2-emu`'s felink server and its control channel, the `cm2` launcher, the firmware, the guest image builder and the guest's configuration files, file exchange, the optional guest network for X, the guest clock, console-driven tests and interactive sessions; and, only if the fallback is ever built, the user-mode route's open decisions (sections 10.4, 10.5) |
-| [`vme-remote.rst`](vme-remote.rst) | the vme-remote protocol between QEMU's forwarding VME slave, its client, and the program that models the slave, its server: frames, time rules, pausing, posting, the disconnected image, the end of an exchange, versioning; normative, written for upstream QEMU, which carries a byte-identical copy (`design-frontend.md` §5.2); GPL-2.0-or-later, the one GPL file in cm2's tree (section 2.1) |
 | [`design-panel.md`](design-panel.md) | the front-panel lights as observation-only array state, with each light's exact lit-cycle total; observers at delivery points and the inspection handle; pacing to host time; the viewer process, its one-way channel, HTTP server and three.js page, which draws the cabinet with its glowing lights in a machine room with the DataVault |
 | [`design-panel-page.md`](design-panel-page.md) | the front panel's page around the view: its layers and drawer, the effective clock as a large number, the run statistics, their catalogue and the counters behind them, MFLOPS among them, the microcode glimpses and the macroinstruction feed named from the user's symbol file, and where the evidence goes |
 | [`design-sprint-fpu.md`](design-sprint-fpu.md) | SPRINT and its node's FPU as one array part: SPRINT's operations, devices, transposers, registers, check bits, error and global outputs and indirect addressing; control per section and data per node, settled by the section clock; sharding and narrowed error marks; the transfer fast paths; the part's interface to the FPU models; the cold-boot subset (section 6) |

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: BSD-2-Clause */
 
 /*
- * The felink codec: the frames of the vme-remote protocol, version 1.1,
- * that cross felink, the socket pair between QEMU's vme-remote device and
- * cm2. docs/vme-remote.rst is the protocol's normative specification; in
- * its terms QEMU is the client and cm2 the server.
+ * The felink codec: the frames of the vme-remote protocol, version 1.1, that
+ * cross felink, the socket pair between QEMU's vme-remote device and cm2.
+ * cm2-qemu docs/interop/vme-remote.rst is the protocol's normative
+ * specification; in its terms QEMU is the client and cm2 the server.
  *
  * Every frame is a 16-byte header followed by a payload whose size the
  * frame type fixes, all integers little-endian:

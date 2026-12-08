@@ -376,7 +376,7 @@ def recording_exists
 end
 
 # A HELLO with another quantum: refused with status 2 naming field 48
-# (vme-remote.rst, HELLO_REPLY), the field and both values in ended,
+# (cm2-qemu docs/interop/vme-remote.rst, HELLO_REPLY), the field and both values in ended,
 # exit status 1.
 def refused_hello
   serve = Serve.new("refused")

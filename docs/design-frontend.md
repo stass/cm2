@@ -66,19 +66,18 @@ Decisions every reader must know:
   an RFC once they are merged, and cm2-qemu carries it as a patch
   meanwhile (sections 6.1 to 6.4, 15; decision Q3, section 17.2).
 - **A protocol for any VME slave: vme-remote.** Fixed-size little-endian
-  frames on a QEMU socket character device, which the launcher opens on
-  an inherited socket pair, felink. QEMU speaks first and cm2 only
-  answers, so interrupt state changes only at delivery points, in reply
-  order. Each reply carries the completion time and the
-  interrupt-request levels. Every stamp and completion lies within the
-  bounds of invariant I1, which both sides check, so no frame can drive
-  the machine far ahead. The protocol's specification,
-  `docs/vme-remote.rst`, is normative and names nothing of cm2; the QEMU
-  patch that adds the device carries a byte-identical copy, which a test
-  compares (sections 5.2, 6.4). A client that counts no instructions,
-  such as a native host program, reports an instruction time of 0 in
-  HELLO and is accepted (section 6.6; decision M15, section 17.2). An
-  exchange does not outlive the QEMU state it belongs to: a snapshot
+  frames on a QEMU socket character device, which the launcher opens on an
+  inherited socket pair, felink. QEMU speaks first and cm2 only answers,
+  so interrupt state changes only at delivery points, in reply order. Each
+  reply carries the completion time and the interrupt-request levels.
+  Every stamp and completion lies within the bounds of invariant I1, which
+  both sides check, so no frame can drive the machine far ahead. The
+  protocol's specification, cm2-qemu's `docs/interop/vme-remote.rst`, is
+  normative, cited below as `vme-remote.rst`, and names nothing of cm2; it
+  lives only in cm2-qemu (sections 5.2, 6.4). A client that counts no
+  instructions, such as a native host program, reports an instruction time
+  of 0 in HELLO and is accepted (section 6.6; decision M15, section 17.2).
+  An exchange does not outlive the QEMU state it belongs to: a snapshot
   load inside QEMU ends it, and only `cm2 restore`'s paired restore goes
   on from a saved one, with a HELLO that says so (section 6.4;
   `design-snapshot.md` §6.5). The one exception is QMP's
@@ -174,7 +173,7 @@ verifies the whole control store through it.
 
 This document specifies the contract's implementation in cm2, the VME bus
 and interface models, the forwarding slave and its protocol, whose
-normative text is [`vme-remote.rst`](vme-remote.rst),
+normative text is cm2-qemu's `docs/interop/vme-remote.rst`,
 `cm2-emu`'s felink server and its control channel, the `cm2`
 launcher, the firmware, the guest image builder and the guest's
 configuration files, file exchange, the guest clock, console-driven tests,
@@ -225,7 +224,7 @@ how a restore resumes the exchange).
   reports, one line each (section 5.9).
 - **vme-remote protocol** and **felink:** the protocol that QEMU's
   `vme-remote` device speaks to the program that models its slave,
-  specified in [`vme-remote.rst`](vme-remote.rst), in whose terms the
+  specified in cm2-qemu's `docs/interop/vme-remote.rst`, in whose terms the
   device is the *client* and that program, here `cm2-emu serve`, the
   *server*; and cm2's link that carries it: the socket pair between
   QEMU and `cm2-emu`, and `cm2-emu`'s side of it, the codec and the
@@ -567,7 +566,6 @@ FEBI whose CM side is disconnected and runs on (section 6.4).
 | Piece | Location | Language |
 |---|---|---|
 | contract funnel, recording, replay | cm2, `src/frontend/` | C17 |
-| the vme-remote protocol's specification, normative; a byte-identical copy is in cm2-qemu's patch 7 (section 5.2) | cm2, `docs/vme-remote.rst` | reStructuredText, ASCII |
 | felink codec and session, the control channel | cm2, `src/felink/` | C17 |
 | the emulator's program `cm2-emu`: `boot`, `serve`, `replay`, `config` (section 7.1) | cm2, `tools/cm2-emu/` | C17 |
 | SIGPIPE suppression, the check that an inherited descriptor is a stream socket | cm2, `src/platform/` | C17 |
@@ -577,7 +575,7 @@ FEBI whose CM side is disconnected and runs on (section 6.4).
 | scripts that run inside SunOS | cm2, `tools/frontend/guest/` | Bourne shell, the SunOS 4.1.4 `/bin/sh` subset |
 | test programs that run inside SunOS, built there | cm2, `tests/data/guest-programs/` | any language the guest builds and runs: K&R C for SunOS's `cc`, CM Fortran, *Lisp, the shell |
 | VME bus, test slave, 600MP VME interface, SPARC fault reporting, MMU-bypass ASI accesses, guest clock writes, MXCC fix | cm2-qemu patches, written for upstream QEMU | C, QEMU's style |
-| `vme-remote`, with its qtest, its device page and the copy of the protocol's specification | cm2-qemu patch 7, written for upstream QEMU and offered as an RFC once changes 5 and 6 are merged (section 15) | C, QEMU's style; reStructuredText |
+| `vme-remote`, with its qtest, its device page and the protocol's specification, `docs/interop/vme-remote.rst` | cm2-qemu patch 7, written for upstream QEMU and offered as an RFC once changes 5 and 6 are merged (section 15) | C, QEMU's style; reStructuredText |
 | the patched OpenBIOS and its build (section 6.13) | cm2-qemu | C, Forth, POSIX `sh` |
 | research tools | `research/qemu/` | as they are |
 
@@ -1262,7 +1260,7 @@ route for a paired snapshot's machine half (`design-snapshot.md` §5.4).
 
 QEMU and `cm2-emu` speak the vme-remote protocol, version 1.1, over
 felink, the socket pair between them (section 6.8). Its specification,
-[`vme-remote.rst`](vme-remote.rst), is normative: it gives the frames,
+cm2-qemu's `docs/interop/vme-remote.rst`, is normative: it gives the frames,
 their fields and rules, the time rules, pausing, posting, the
 disconnected image, the ways an exchange ends and versioning, and it
 names nothing of cm2. In its terms QEMU's `vme-remote` device is the
@@ -1270,27 +1268,28 @@ names nothing of cm2. In its terms QEMU's `vme-remote` device is the
 server adds as cm2: how it checks HELLO against the machine, where the
 contents of its replies come from, and which part of `cm2-emu` applies
 each rule. This document cites the specification's sections by title,
-as `vme-remote.rst` *Time rules*.
+as `vme-remote.rst` *Time rules*, the specification's file name without
+its directory.
 
-**One text, two copies.** The specification is reStructuredText, because
+**One text, one repository.** The specification is reStructuredText, because
 QEMU's documentation is (QEMU `docs/conf.py`, `source_suffix`), and it
 is licensed GPL-2.0-or-later, the license QEMU gives every file that
 names no other (QEMU `LICENSE`, point 2), so that QEMU can carry it as
 its documentation; its SPDX line and its copyright line are part of the
-text. It is the one GPL file in cm2's tree (design §2.1). cm2's code
-implements the protocol and does not derive from the text: no code or
-table is generated from it. It is ASCII only, so that no tool on either
-side rewrites a byte. The cm2-qemu patch that adds `vme-remote` (section
-15, change 7) carries a byte-identical copy as QEMU's
-`docs/interop/vme-remote.rst`, and the cm2-qemu installation holds that
-copy as `share/cm2-qemu/vme-remote.rst` (section 7.4). Test `fw-spec`
-(section 11.3) compares the installed copy with cm2's byte for byte, so
-a cm2 and a cm2-qemu that disagree on the text fail before any other
-firmware-level test runs. A protocol change is made to cm2's file and
-copied into the patch, in one change of each repository; an edit that
-QEMU's review asks for comes back to cm2's file the same way. No other
-document restates a frame layout: this document, `design-febi.md` and
-the code cite the specification.
+text. The text lives only in the cm2-qemu repository, as QEMU's
+`docs/interop/vme-remote.rst`, added by the patch that adds
+`vme-remote` (section 15, change 7); cm2's tree holds no copy and no
+GPL file (design §2.1). cm2's code implements the protocol and does not
+derive from the text: no code or table is generated from it. A protocol
+change is made to the specification in cm2-qemu first, and `cm2-emu` and
+the QEMU device follow it. No other document restates a frame layout:
+this document, `design-febi.md` and the code cite the specification.
+
+Keeping the text only in cm2-qemu leaves one text and nothing to keep
+equal, and cm2's tree, all BSD-2-Clause, holds no GPL file. A reader of
+cm2 reaches the text in the cm2-qemu repository (branch `cm2`,
+`docs/interop/vme-remote.rst`) or in an installation's
+`share/cm2-qemu/vme-remote.rst` (section 7.4).
 
 **HELLO against the machine.** The session accepts a HELLO only if it
 describes the machine that `cm2-emu serve` built:
@@ -6438,7 +6437,8 @@ and unclaimed or refused cycles are logged under `-d guest_errors`.
 **The cm2-qemu installation** is a directory holding
 `bin/qemu-system-sparc`, `bin/qemu-img`, `share/cm2-qemu/openbios-sparc32`,
 `share/cm2-qemu/REVISION` (the cm2-qemu commit) and
-`share/cm2-qemu/vme-remote.rst`, the patched tree's
+`share/cm2-qemu/vme-remote.rst`, the text of the protocol that the
+installation speaks, for a reader, the patched tree's
 `docs/interop/vme-remote.rst` (section 5.2). cm2-qemu's build script
 builds `qemu-img` from the same patched tree as `qemu-system-sparc`,
 installs that layout with either firmware configuration (section 6.13),
@@ -7276,7 +7276,7 @@ hand them to a child.
 | N2 | the fuzz targets, and the property tests of the launcher's parsers and of the exchange-disk reader (section 11.6); the image header, key, input funnel and report reader tests (section 11.2); `make check-asan` and `make check-ubsan` |
 | N3 | benchmarks `fe-loopback`, `fe-forth-loop` and `fe-coldboot`; plan gate FR, `fe-frame-time` and `fe-monitor-latency` (sections 12.3, 12.4) |
 | N4 | the suite on the Linux port, including the launcher's descriptor test |
-| N5 | each upstream change passes QEMU's or OpenBIOS's own checks (QEMU's `scripts/checkpatch.pl`, `make check`, the documentation build) in cm2-qemu before it is posted; `fw-spec` keeps the specification's two copies equal (section 11.3) |
+| N5 | each upstream change passes QEMU's or OpenBIOS's own checks (QEMU's `scripts/checkpatch.pl`, `make check`, the documentation build) in cm2-qemu before it is posted |
 | N6 | repository separation; the check for proprietary material before every commit (`CLAUDE.md`) |
 | N7 | the readability review before every commit (`CLAUDE.md`) |
 
@@ -7824,10 +7824,6 @@ map-pages`, as measured in research survey §12), and exercises cm2's
 FEBI model, with a test configuration, through the whole path
 (interface, bus, vme-remote, felink, session, funnel) and the launcher:
 
-- `fw-spec`: the installation's `share/cm2-qemu/vme-remote.rst` equals
-  `docs/vme-remote.rst` byte for byte (section 5.2); a difference fails
-  with both paths and the first line that differs. It runs first and
-  starts no process.
 - `fw-read`: register reads return the FEBI model's values, and
   consecutive reads are spaced by the Forth loop's instruction time.
 - `fw-stall`: with HBUS enabled, time-limit code 0 (CSR bits 3:0) and
@@ -8584,14 +8580,13 @@ docker runs natively on x86-64 Linux.
 
 ## 14. Dependencies
 
-No library is added to `cm2-emu`, and the protocol's specification adds
-no tool: cm2 only compares its bytes with the installed copy (section
-5.2), and QEMU's documentation build renders it in cm2-qemu, where N5's
-checks run. The front end's dependencies are the rows below, which
-design §2.2's tables carry: QEMU with the libslirp it links, the two
-firmware configurations and Ruby's `openssl` extension among the
-dependencies, and the patched
-firmware's build tools among the development tools.
+No library is added to `cm2-emu`, and the protocol's specification adds no
+tool: cm2 holds no copy of it (section 5.2), and QEMU's documentation
+build renders it in cm2-qemu, where N5's checks run. The front end's
+dependencies are the rows below, which design §2.2's tables carry: QEMU
+with the libslirp it links, the two firmware configurations and Ruby's
+`openssl` extension among the dependencies, and the patched firmware's
+build tools among the development tools.
 
 | Dependency | Purpose | License | How it is used |
 |---|---|---|---|
@@ -8650,8 +8645,8 @@ count and bias (decisions M18, M19, section 17.2).
 **What change 7 holds.** It adds, beside `hw/vme/vme-remote.c` and its
 build and Kconfig entries:
 
-- `docs/interop/vme-remote.rst`, the byte-identical copy of cm2's
-  `docs/vme-remote.rst` (section 5.2), GPL-2.0-or-later with the SPDX
+- `docs/interop/vme-remote.rst`, the protocol's specification, the one
+  normative text (section 5.2), GPL-2.0-or-later with the SPDX
   line that QEMU's `docs/interop/vfio-user.rst` carries, listed in
   `docs/interop/index.rst` as every interop document is;
 - `docs/system/devices/vme-remote.rst`, the device's page: its
@@ -8803,8 +8798,8 @@ Acceptance arguments:
 | BYE from a shutdown notifier, which needs no reference to the character device | QEMU runs shutdown notifiers when its main loop takes the shutdown request, before `qemu_cleanup()` stops the CPUs, and with `-action shutdown=pause` does not exit at all (QEMU `system/runstate.c:856-860, 897-911`), so the guest could run on, and its clock pass BYE's, after BYE; exits that bypass `qemu_cleanup()` would send none. The exit notifier runs after the CPUs have stopped, on every exit through `exit()` (section 6.4) |
 | no BYE at all | every run would end with its clock unclean, and a session's next run would start one allowance ahead, a day later in guest time (section 6.7) |
 | one HELLO_REPLY status per kind of mismatch: the window, its modifiers and the quantum; the instruction time; the bus timer | a list that grows with every parameter and holds cm2's checks, not a generic server's; one status with the refused field's offset names any field, the flags included, and needs no code for a field a later version adds |
-| the specification generated from this document's Markdown, or cut from a section of it | a converter to write and keep exact, for a text that changes rarely; one reStructuredText file and a byte comparison need neither, and this document cites the file instead of holding a second copy |
-| the specification kept only in QEMU's tree, in the patch, with cm2 citing it | cm2 defines the protocol and serves it, yet its normative text would live in another repository, which a reader of cm2 reaches only through cm2-qemu and which changes only when QEMU's review accepts a change; with the text in cm2's tree, a protocol change is one change of cm2's that the patch copies, and `fw-spec` compares the two (section 5.2) |
+| cm2 keeps a byte-identical copy of the specification, and a test compares the copy with cm2-qemu's | a GPL file in cm2's tree, and two copies to keep equal, with a test and a change of each repository for every protocol edit; one text in cm2-qemu, which the code and documents cite, needs neither (section 5.2) |
+| the specification generated from this document's Markdown, or cut from a section of it | a converter to write and keep exact, for a text that changes rarely; one reStructuredText file in cm2-qemu needs neither, and this document cites the file instead of holding a second copy |
 | keeping the exchange across a load inside QEMU: migrating the exchange's facts, checking them in a post-load table, and checking them against QEMU's clock and bus at the VM's start, before each frame and at exit | its correctness would rest on lists that nothing shows complete: the table's rows, the places the check runs, and the ways a load leaves the facts at odds with the clock (a load that fails part way, a stream without the device's state, the load's own reset, another rate). Ending the exchange in a load's reset leaves a load nothing to reach, and a restore that goes on says so in a HELLO the server checks (section 6.4, *Snapshots and loads*; decision M20) |
 | an exchange identity in HELLO, such as a random session tag or a hash of both saved halves, that proves a restored client pairs with the server's half | more protocol for what the launcher's key already vouches for in cm2, and for what RESUME and `start_ns` already catch by mistake, a fresh client meeting a resuming server or the reverse; a server that needs more keeps it in its own saved state (`vme-remote.rst` *Resuming*) |
 | withholding a bus reset during a PAUSE in a stopped VM, so that a `system_reset` typed during an attempt costs no pair | a second withheld frame, whose time would travel with the PAUSE, for an attempt that the user can simply repeat; with a reset ending the PAUSE like any other frame, the attempt's check refuses the pair (section 6.4, *How the PAUSE ends*; decision M21) |
@@ -8917,7 +8912,6 @@ without the BQL (section 15).
 | `hw/vme` is not accepted upstream | medium | cm2-qemu rebases its patches per QEMU release | small changes, qtests, changes 1 to 4 independent; decision Q3 accepts the cost |
 | upstream declines vme-remote, or asks for another transport | medium | cm2-qemu carries patch 7 on every rebase, as it does until the RFC is answered; another transport changes the device and one line of the launcher's vector, not the protocol or cm2 | the RFC asks before the device is polished; the device is small, generic and specified, with a qtest; the protocol needs only a byte stream (section 15) |
 | review rejects the device's reference to its character device | low | BYE needs another path | the `SocketAddress` alternative owns its socket (section 16.2); a run without BYE ends with its clock unclean, which is safe (section 6.7) |
-| the specification's two copies drift apart | low | cm2 and QEMU document different protocols | `fw-spec` compares them whenever the firmware-level tests run; a change lands in both, in one change of each repository (section 5.2) |
 | a user types `loadvm` in QEMU's monitor during a run | low | the exchange ends: the FEBI is disconnected for the rest of the run, which ends `lost` | the behavior the design states (section 6.4, *Snapshots and loads*; decision M20), test `remote-loadvm`; a run that goes on from a saved state is `cm2 restore`'s |
 | QEMU does not validate the snapshot streams it loads, so a crafted one can abort QEMU or make its devices misbehave before vme-remote acts: for example, QEMU loads a `timer/icount/warp_timer` subsection into a QEMU running `sleep=off`, whose warp timer does not exist, and trips an assertion (QEMU `system/cpu-timers.c:143-147, 163-173`; `accel/tcg/icount-common.c:452-456`; `migration/vmstate.c:342-345, 798-850`); a crafted icount shift, instruction count or clock bias overflows QEMU's own clock arithmetic (`accel/tcg/icount-common.c:123-127, 156-159`); and a clock or a bus busy-until time far past the migrated last reply, below the bus's time limit, makes a resumed vme-remote send one valid yield per quantum up to it | low | QEMU aborts, or stalls, on a crafted snapshot | `cm2 restore` loads only key-vouched halves (`design-snapshot.md` invariant SN7); a `loadvm` through the monitor is the user's own action, and it ends the exchange before it loads (section 6.4); the shift's range check and a check of the loaded count and bias belong in QEMU's loader, in one fix written for the project owner to send upstream (decisions M18, M19; `TODO.md`); hardening QEMU's loaders is otherwise QEMU's. The bus cannot refuse a far busy-until time by a range relative to the clock, since none holds in every run: a `system_reset` that cuts a hold short leaves the busy-until time ahead of the clock, and each later cycle that a reset cuts short pushes it further (section 6.3, *Reset during a hold*); it refuses only times at its absolute limit (section 6.1) |
 | the character device's 100 us steps on a full send buffer slow bursts of posted writes | low | posting saves less host time than its round trips would cost | `fe-forth-loop`'s posted loop measures it (section 12.4); a larger send buffer on QEMU's end of the pair, which the launcher can set before the spawn, or the `SocketAddress` alternative (section 16.2) removes the steps |
@@ -9240,13 +9234,12 @@ things about offering vme-remote upstream:
 - *The maintainer.* Stanislav Sedov is the maintainer in the
   `MAINTAINERS` entry for the device and its two documents (section
   15).
-- *The specification's license.* `docs/vme-remote.rst` is
+- *The specification's license.* `docs/interop/vme-remote.rst` is
   GPL-2.0-or-later, the license QEMU gives every file that names no
   other (QEMU `LICENSE`), and carries the copyright line
   "Copyright (c) 2026, Stanislav Sedov", in the form of cm2's
-  `LICENSE`; both copies are byte-identical, these lines included. QEMU
-  then carries the text as its own documentation, with no license of
-  its own to argue for. It is the one GPL file in cm2's tree: cm2's
+  `LICENSE`. QEMU carries the text as its own documentation, with no
+  license of its own to argue for. It is not in cm2's tree: cm2's
   code implements the protocol and does not derive from the text, and
   nothing in cm2 is generated from it (design §2.1, §10.3).
 - *QEMU's instruction-counting checks.* The fixes for the two gaps that
@@ -9255,9 +9248,9 @@ things about offering vme-remote upstream:
   unchecked (section 6.4), are standalone patches that the project owner
   sends upstream separately, outside cm2-qemu's numbered series (section
   15).
-- *The specification's role.* `docs/vme-remote.rst` is one of the
-  project's documents with a role of its own, the protocol's normative
-  text, which the list of document roles in `CLAUDE.md` records.
+- *The specification's role.* `docs/interop/vme-remote.rst` is the
+  protocol's normative text, which the list of document roles in
+  `CLAUDE.md` records.
 
 **M19. QEMU checks a loaded instruction count and bias.** The
 standalone patch that refuses a loaded icount shift out of range
@@ -9624,8 +9617,9 @@ decision settles:
   Guide*, part 800-6738-11, rev. A, August 1992; pp. 4-5, 8, 13-15, 26,
   31-33, 46-48. Read from
   <https://archive.org/download/SPARCDocs/VME_800-6738-11-new.pdf>.
-- "`vme-remote.rst`" is [vme-remote.rst](vme-remote.rst), the vme-remote
-  protocol's specification, cited by section title (section 5.2).
+- "`vme-remote.rst`" is cm2-qemu's `docs/interop/vme-remote.rst`, the
+  vme-remote protocol's specification, cited by section title (section
+  5.2).
 - Manual tags ARC61, ARC611, ARC612 and RN611 are defined in
   [cm2-manual.md](cm2-manual.md); "research survey §n" is
   [research-survey.md](research-survey.md), "research-methods §n" is

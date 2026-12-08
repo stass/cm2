@@ -1,12 +1,11 @@
 /* SPDX-License-Identifier: BSD-2-Clause */
 
 /*
- * felink codec tests: every frame type round-trips through encode and
- * decode with the magic, sizes and offsets of docs/vme-remote.rst, and
- * every framing and field rule rejects its case, at and just beyond each
- * boundary, naming the field. Cases start from a valid frame encoded by
- * the codec and change one byte or one field, so each case breaks one
- * rule.
+ * felink codec tests: every frame type round-trips through encode and decode
+ * with the magic, sizes and offsets of cm2-qemu docs/interop/vme-remote.rst,
+ * and every framing and field rule rejects its case, at and just beyond each
+ * boundary, naming the field. Cases start from a valid frame encoded by the
+ * codec and change one byte or one field, so each case breaks one rule.
  */
 
 #include <stdbool.h>
@@ -299,10 +298,10 @@ check_field_cases(test_context_t *context, const felink_frame_t *valid,
 }
 
 /*
- * The layout of docs/vme-remote.rst, read from the encoded bytes, so that
- * an offset the encoder and the decoder share wrongly still fails: the
- * magic, each type's size, HELLO's flags in the header, and HELLO_REPLY's
- * fields.
+ * The layout of cm2-qemu docs/interop/vme-remote.rst, read from the encoded
+ * bytes, so that an offset the encoder and the decoder share wrongly still
+ * fails: the magic, each type's size, HELLO's flags in the header, and
+ * HELLO_REPLY's fields.
  */
 static void
 test_layout(test_context_t *context)

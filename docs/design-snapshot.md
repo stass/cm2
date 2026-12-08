@@ -241,7 +241,8 @@ What other documents leave to this one:
 - **PAUSE** and **PAUSABLE:** the vme-remote protocol's reply flag by
   which the machine asks QEMU to stop its VM at a yield, and the yield
   flag by which QEMU says that it can stop there without running another
-  instruction (`vme-remote.rst` *Pausing*; `design-frontend.md` §6.4).
+  instruction (cm2-qemu `docs/interop/vme-remote.rst` *Pausing*;
+  `design-frontend.md` §6.4).
 - **B, H** and **A:** the guest clock's base, the seconds since 1970 at
   which the guest's clock reads virtual time 0; a session's high-water
   mark, an upper bound on every time the guest can have written to its

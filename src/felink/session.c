@@ -630,16 +630,17 @@ handle_frame(session_t *session, const felink_frame_t *frame)
 }
 
 /*
- * HELLO, first and once, in the order of docs/vme-remote.rst, Validation.
- * The codec has checked the header and, for major 1, every field's rule.
- * Another major is refused with status 1 before any other field counts.
- * Then each value the machine must accept is compared in offset order, and
- * the first that differs is refused with status 2 naming its offset: the
- * flags, which are zero for a session started without a restored stream
- * (RESUME comes with -r); the window and its address modifiers, which the
- * configuration gives; the bus timer serve was started with; and the
- * quantum the cost model gives. The start time is the machine's to check
- * only when it resumes a stream, so any valid one is accepted here.
+ * HELLO, first and once, in the order of cm2-qemu
+ * docs/interop/vme-remote.rst, Validation. The codec has checked the header
+ * and, for major 1, every field's rule. Another major is refused with status
+ * 1 before any other field counts. Then each value the machine must accept is
+ * compared in offset order, and the first that differs is refused with status
+ * 2 naming its offset: the flags, which are zero for a session started
+ * without a restored stream (RESUME comes with -r); the window and its
+ * address modifiers, which the configuration gives; the bus timer serve was
+ * started with; and the quantum the cost model gives. The start time is the
+ * machine's to check only when it resumes a stream, so any valid one is
+ * accepted here.
  *
  * Any instruction time is accepted, 0 included, which a front end that
  * counts no instructions reports. The rate belongs to the front-end

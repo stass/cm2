@@ -67,7 +67,7 @@ remain labelled even when cold boot succeeds (evidence map §10).
 This document follows design D7, D9, D12, D15, D16, D18, D19, D20, D25 and
 D26. The front end owns the VME master, its timer, CPU holds, write
 buffer, the forwarding protocol's framing
-([`vme-remote.rst`](vme-remote.rst)) and guest interrupt delivery
+(cm2-qemu's `docs/interop/vme-remote.rst`) and guest interrupt delivery
 (`design-frontend.md` §§5.2, 6.1-6.5). The FEBI is its slave. The manual
 states there is no DMA on the host transfer path (manual §10.1, through
 OS88 p. 3); this model originates no VME master cycles.
@@ -1517,11 +1517,11 @@ through `febi_r0()`, which merges R0's provenance (§8.2).
 
 The image is generated from the configuration at session start. It fits
 the forwarding protocol's image format: up to sixteen ordered
-mask/match/value entries and a default word (`vme-remote.rst` *The
-disconnected image*; `design-frontend.md` §5.2). Its entries
-mask offsets within a 64 KB block, so the same entries answer in every
-unit's block (`design-partitions.md` §6.13). No EEPROM or other
-historical data is transmitted in the image.
+mask/match/value entries and a default word (cm2-qemu
+`docs/interop/vme-remote.rst` *The disconnected image*;
+`design-frontend.md` §5.2). Its entries mask offsets within a 64 KB block,
+so the same entries answer in every unit's block (`design-partitions.md`
+§6.13). No EEPROM or other historical data is transmitted in the image.
 
 **Inference `febi-disconnected-image`.** The default read word is zero.
 Two entries override it, using offsets relative to the complete window:
