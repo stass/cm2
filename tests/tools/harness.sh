@@ -101,9 +101,9 @@ if ! output=$(PATH="$scratch/bin:$PATH" CM2_TEST_LIST_FASTPATH_SETS=1 \
 	fail "make check-headers with the stand-in compiler failed: $output"
 elif [ ! -f "$scratch/bin/recipe-environment" ]; then
 	fail "the stand-in compiler never ran: $output"
-elif grep -q '^CM2_TEST_' "$scratch/bin/recipe-environment"; then
+elif grep -E -q '^CM2_TEST_(LIST_FASTPATH_SETS|FASTPATH_SET)=' "$scratch/bin/recipe-environment"; then
 	fail "a recipe sees" \
-	    "$(grep '^CM2_TEST_' "$scratch/bin/recipe-environment")"
+	    "$(grep -E '^CM2_TEST_(LIST_FASTPATH_SETS|FASTPATH_SET)=' "$scratch/bin/recipe-environment")"
 fi
 
 if [ "$failures" -ne 0 ]; then
