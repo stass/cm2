@@ -1446,9 +1446,7 @@ history records them.
   there too, and scenario `network`'s leg that restores with `-N` a paired
   snapshot taken without it, which come with `cm2-launcher restore` (the
   snapshots item above); (2) the two scenarios on the image `cm2-mkimage`
-  builds, whose setup step 9 configures the network; (3) scenario `x11`
-  against XQuartz set up as `README.md` says, which checks those steps and
-  §10.6's account of what an X server listening on TCP exposes.
+  builds, whose setup step 9 configures the network.
 - **[Medium] Front panel: the manual checks of the lit picture**
   (`tools/panel/web/scene.js`; `docs/design-panel.md` §§6.11, 11.7,
   16.2). The page of §6.11 is built and its automatic tests pass. The
