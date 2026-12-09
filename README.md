@@ -1,5 +1,7 @@
 # cm2
 
+![The front panel's view of an emulated 65,536-processor CM-2 with four sequencers](docs/images/front-panel-64k.webp)
+
 cm2 is a software model of the Thinking Machines CM-2 that runs Thinking
 Machines' own microcode and front-end software on a modern host. It is
 written in C17, with tools and tests in C, POSIX `sh` and Ruby.
