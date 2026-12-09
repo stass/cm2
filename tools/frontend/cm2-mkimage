@@ -15,12 +15,13 @@
 #   -c config     the launcher configuration (tools/frontend/conf/): the
 #                 machine the image is configured for, and the guest's
 #                 host name
-#   -m mediadir   the directory that holds the inputs (MEDIA): the SunOS
-#                 4.1.4 CD image, the Internet Archive dump (research
-#                 survey section 10), and Bitsavers' cmss61.zip,
-#                 cmss611.zip and cmss612.zip, the CM system software;
-#                 and, optional, the tapes of C*, CM Graphics and Prism
-#                 and the third-party programs' files
+#   -m mediadir   the directory that holds the inputs (MEDIA, the table
+#                 of lib/cm2fe/media.rb): the SunOS 4.1.4 CD image, the
+#                 Internet Archive dump (research survey section 10),
+#                 and Bitsavers' cmss61.zip, cmss611.zip and cmss612.zip,
+#                 the CM system software; and, optional, the tapes of C*,
+#                 CM Graphics and Prism and the third-party programs'
+#                 files. "cm2-fetch mediadir" downloads them all
 #   -o imagedir   the directory to make, which must not exist
 #   -q qemudir    the cm2-qemu installation (default: $CM2_QEMU)
 #
@@ -29,7 +30,8 @@
 # links followed, and takes each file of an input's size whose SHA-256 is
 # that input's; it ignores every other entry, with a line that says why.
 # An input the build needs that the directory lacks is refused, with its
-# file name, size, SHA-256 and where to get it, before any step starts;
+# file name, size, SHA-256 and address and the cm2-fetch command that
+# downloads it, before any step starts;
 # an optional one is left out, and the summary the build prints at its
 # end and build-info say so. Each input is read once, copied into
 # WORK/inputs as it is hashed, and the build reads only the copies, so a
@@ -106,12 +108,14 @@ require "cm2fe/emu"
 require "cm2fe/files"
 require "cm2fe/guest_config"
 require "cm2fe/host"
+require "cm2fe/media"
 require "cm2fe/payload"
 require "cm2fe/shown"
 require "cm2fe/vector"
 
 LAUNCHER = File.join(MKIMAGE_DIR, "cm2")
 XCHG = File.join(MKIMAGE_DIR, "cm2-xchg")
+FETCH = File.join(MKIMAGE_DIR, "cm2-fetch")
 SETUP_SCRIPT = File.join(MKIMAGE_DIR, "guest", "setup.sh")
 
 # Arguments that match no form of the usage; the message, when there is
@@ -134,159 +138,8 @@ USAGE = <<~TEXT
   usage: cm2-mkimage [-q qemudir] -c config -m mediadir -o imagedir
 TEXT
 
-# One input the builder takes from the media directory: its name in the
-# work directory and build-info; the file name it is published under;
-# what it is, and what the image gains from it; its size in bytes and
-# SHA-256; whether the build needs it, or leaves out what it installs
-# when it is missing; where to get it; and the SHA-256s of known other
-# copies of its size, each with the reason it is refused.
-Medium = Data.define(:name, :file, :what, :installs, :bytes, :sha256,
-                     :required, :source, :known_bad)
-
-# The optional medium of the third-party program file named name
-# (Payload::EXAMPLES): what it is, and the file name, size and SHA-256
-# its author publishes it with at source.
-def example_medium(name:, what:, file:, bytes:, sha256:, source:)
-  dir = File.join(Cm2fe::Payload::EXAMPLES_HOME, Cm2fe::Payload::EXAMPLES.fetch(name))
-  Medium.new(name: name, file: file, what: what, installs: "#{what}, in #{dir}",
-             bytes: bytes, sha256: sha256, required: false, source: source, known_bad: {})
-end
-
-# Where the third-party programs are published (research survey section
-# 66 names each file this table pins): ANU's exercises in a GitHub
-# repository, at the pinned commit; UIC's sieve on its author's course
-# pages; the rest in CMU's AI repository and SCANDAL project.
-ANU_EXERCISES = "https://raw.githubusercontent.com/autcrock/ConnectionMachine2Exercises/" \
-                "3894c1a7eaba5bafa2cea624ded3ceeba6608ba6"
-UIC_PAGES = "https://homepages.math.uic.edu/~hanson"
-CMU_AI = "https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai"
-CMU_STARLISP = "#{CMU_AI}/lang/lisp/impl/starlisp"
-CMU_NESL = "https://www.cs.cmu.edu/afs/cs.cmu.edu/project/scandal/public/code/nesl"
-
-# The inputs. The CD's hashes are research survey section 10's; the
-# archives' are those of microcode-provenance.md's archive table
-# (research survey sections 11 and 12), each fetched from Bitsavers'
-# bits/ThinkingMachines/CM2/ (research survey sections 1 and 12).
-MEDIA = [
-  Medium.new(
-    name: "sunos-cd", file: "solaris112sparc.iso",
-    what: "the SunOS 4.1.4 CD image, the Internet Archive dump",
-    installs: "SunOS 4.1.4",
-    bytes: 329_297_920,
-    sha256: "559c8455918029ffdaaf9890caf9f791c3a3604d2f2158793751b770593c0a3c",
-    required: true,
-    source: "the Internet Archive, item solaris112sparc",
-    known_bad: {
-      "7b9b092a63bf5dde9f09eea25614c6da58e5c065758a8c24b96be1574bcaa0c8" =>
-        "is the WinWorld image of the SunOS 4.1.4 CD, which lost 139 " \
-        "sectors: its Versatec category does not extract and no sun4m " \
-        "kernel links (research survey section 10); use the Internet " \
-        "Archive dump"
-    }
-  ),
-  Medium.new(
-    name: "cmss61", file: "cmss61.zip", what: "the CMSS 6.1 base tapes",
-    installs: "the base release's programs and headers, the Lisp bands " \
-              "and TMC's /cm tree and examples",
-    bytes: 296_751_809,
-    sha256: "ddf21d8b1671fbb4735a88f1bc3411e9cf019be00808cd6e8247e8c63ea7739a",
-    required: true, source: "Bitsavers, bits/ThinkingMachines/CM2/cmss61.zip",
-    known_bad: {}
-  ),
-  Medium.new(
-    name: "cmss611", file: "cmss611.zip", what: "CMOST 6.1.1",
-    installs: "the runtime and its updates to the /cm tree",
-    bytes: 60_615_199,
-    sha256: "85ca0e104342fcacda988acad8a2625997ddd231223b2534671c715cee9553f1",
-    required: true, source: "Bitsavers, bits/ThinkingMachines/CM2/cmss611.zip",
-    known_bad: {}
-  ),
-  Medium.new(
-    name: "cmss612", file: "cmss612.zip", what: "the CMOST 6.1.2 tape",
-    installs: "the CM driver",
-    bytes: 124_283_886,
-    sha256: "bdd2e67f227938a89426c84011eb501a4f78b9e453b062d85f43b3b9af71ab54",
-    required: true, source: "Bitsavers, bits/ThinkingMachines/CM2/cmss612.zip",
-    known_bad: {}
-  ),
-  # The optional tapes' zips, each fetched from Bitsavers' mirror at
-  # bitsavers.trailing-edge.com (bitsavers.org refuses automated
-  # fetches); their hashes are historical/archive/tmc-more/SOURCE.txt's
-  # (research survey section 66).
-  Medium.new(
-    name: "cstar603", file: "cstar603.zip", what: "the C* 6.0.3 tape",
-    installs: "C* 6.0.3",
-    bytes: 2_615_366,
-    sha256: "97de0fa62ecda96ad2d5751ad8a80a19031a9e1b501d5469b108a887c7710044",
-    required: false,
-    source: "Bitsavers, http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/cstar603.zip",
-    known_bad: {}
-  ),
-  Medium.new(
-    name: "graphics20", file: "graphics20.zip", what: "the CM Graphics 2.0 tape",
-    installs: "CM Graphics 2.0: the CMSR library and the cmdisplay programs",
-    bytes: 18_754_737,
-    sha256: "5004d0636ba03ab6e376accb9e79be65a7d36876aeca033959149a8cba1f430b",
-    required: false,
-    source: "Bitsavers, http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/graphics20.zip",
-    known_bad: {}
-  ),
-  Medium.new(
-    name: "prism12", file: "prism12.zip", what: "the Prism 1.2 tape",
-    installs: "Prism 1.2",
-    bytes: 7_875_701,
-    sha256: "13e65cfbace1d3bed20be26f144eca11a5a12d184162125587963b60b7a447e9",
-    required: false,
-    source: "Bitsavers, http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/prism12.zip",
-    known_bad: {}
-  ),
-  # The third-party programs, each file as its author's site serves it;
-  # their hashes are those that historical/sources records for them.
-  example_medium(name: "anu-ex1", what: "ANU's C* exercise 1",
-                 file: "EX1.CSTAR", bytes: 703,
-                 sha256: "8a1f9b56380a8380242c66b72dbf83c07ff6b3f49ef676e27f04df2b254da144",
-                 source: "#{ANU_EXERCISES}/EX1.CSTAR"),
-  example_medium(name: "anu-ex2", what: "ANU's C* exercise 2",
-                 file: "EX2.CSTAR", bytes: 488,
-                 sha256: "161aa6af86163bd9a4a550e41e981e5506e90eca1372e6fdc1f7e64a62e403f4",
-                 source: "#{ANU_EXERCISES}/EX2.CSTAR"),
-  example_medium(name: "anu-ex3", what: "ANU's C* exercise 3",
-                 file: "EX3.CSTAR", bytes: 899,
-                 sha256: "a0a5ef3ecc3e76724d959514c3101bc74aba46d88c00a6d030eab36eaf21dd61",
-                 source: "#{ANU_EXERCISES}/EX3.CSTAR"),
-  example_medium(name: "anu-ex8", what: "ANU's C* exercise 8",
-                 file: "EX8.CSTAR", bytes: 1_603,
-                 sha256: "4e5b29c91bae5663f97edd52486466a9709ba4cf42846389779bd3f67b239172",
-                 source: "#{ANU_EXERCISES}/EX8.CSTAR"),
-  example_medium(name: "uic-primes", what: "UIC's C* prime sieve",
-                 file: "primes.cs", bytes: 1_994,
-                 sha256: "82710249b8720e53874b994ea429b2959fdaa9675a2c7103c16a9440fe57b636",
-                 source: "#{UIC_PAGES}/primes.cs"),
-  example_medium(name: "uic-primes-out", what: "UIC's C* prime sieve's output on a CM-5",
-                 file: "primes-cs.out", bytes: 1_714,
-                 sha256: "01eb18ad27234fb8eec5f2b5fb8dcaa51c1cf8ac424f98b321d5a776444b5959",
-                 source: "#{UIC_PAGES}/primes-cs.out"),
-  example_medium(name: "paragenesis", what: "PARAGENESIS, a genetic algorithm in C*",
-                 file: "paragene.tgz", bytes: 76_732,
-                 sha256: "a5671aacd6f5884c38d82d71143ddbfe458a1d0822b480fc98c06150a54b7129",
-                 source: "#{CMU_AI}/areas/genetic/ga/systems/paragene/paragene.tgz"),
-  example_medium(name: "starsim", what: "TMC's *Lisp simulator F19 with its examples",
-                 file: "starsim.tgz", bytes: 343_334,
-                 sha256: "0f87d791ab1ca5e9b007692a0ed30d593f87764aeef50d9645a0cf06871c5f61",
-                 source: "#{CMU_STARLISP}/starsim.tgz"),
-  example_medium(name: "starlisp-ts-guide", what: "TMC's *Lisp Timesharing User's Guide",
-                 file: "usrguide.txt", bytes: 9_799,
-                 sha256: "77c9cd30481b6f6b93a572faf212b9a42660053994e83d827d55848052bec632",
-                 source: "#{CMU_STARLISP}/usrguide.txt"),
-  example_medium(name: "starlisp-tutorial", what: "ANU's CM-5 *Lisp tutorial",
-                 file: "tutorial.tgz", bytes: 101_626,
-                 sha256: "1233069de11d3ae67d9a01dd19125ec16f7f1c66492e61133ae1b897f252d381",
-                 source: "#{CMU_STARLISP}/tutorial/tutorial.tgz"),
-  example_medium(name: "nesl", what: "NESL 3.1 with CVL, its vector library, in sources",
-                 file: "nesl.tar.gz", bytes: 623_511,
-                 sha256: "713f50c877151732ac2cfc2f85035657fdd9bd2d91ca3ecba4544f8eb4aa6895",
-                 source: "#{CMU_NESL}/nesl.tar.gz")
-].freeze
+# The inputs, the one table cm2-fetch downloads too (lib/cm2fe/media.rb).
+MEDIA = Cm2fe::Media::MEDIA
 
 # The stage that lays out each optional medium's package in the payload,
 # a method of Build, by the medium's name. The prepare step runs a stage
@@ -518,7 +371,7 @@ def take_media(dir, inputs_dir, media = MEDIA)
       say "#{shown}: #{medium.what}"
     else
       FileUtils.rm_f(copy)
-      say "ignoring #{shown}: #{unmatched_text(medium, sha256)}"
+      say "ignoring #{shown}: #{medium.unmatched_text(sha256)}"
     end
   rescue Unreadable => e
     say "ignoring #{shown}: #{e.message}"
@@ -553,28 +406,22 @@ def sized_media(dir, media)
   end
 end
 
-# Why a file of medium's size is not medium, given its SHA-256: the
-# reason a known other copy is refused, or the two hashes.
-def unmatched_text(medium, sha256)
-  medium.known_bad.fetch(sha256) do
-    "#{medium.bytes} bytes, the size of #{medium.what}, but SHA-256 " \
-      "#{sha256}, not its #{medium.sha256}"
-  end
-end
-
 # Refuse the build unless present holds every required medium of media,
 # naming each one the media directory dir lacks: its file name, what it
-# is, its size and SHA-256, and where to get it.
+# is, its size and SHA-256, and its address; and the cm2-fetch command
+# that downloads them into dir.
 def require_media(dir, media, present)
   missing = media.select(&:required).reject { |medium| present.include?(medium) }
   return if missing.empty?
 
   lines = missing.map do |medium|
     "  #{medium.file}, #{medium.what}: #{medium.bytes} bytes, SHA-256 " \
-      "#{medium.sha256}; from #{medium.source}"
+      "#{medium.sha256}; from #{medium.url}"
   end
   raise Failed, "-m #{Cm2fe.shown_path(dir)} lacks the inputs the build " \
-                "needs:\n#{lines.join("\n")}"
+                "needs:\n#{lines.join("\n")}\n" \
+                "#{Cm2fe.shown_path(FETCH)} -b #{Cm2fe.shown_path(dir)} " \
+                "downloads them (without -b, the optional media too)"
 end
 
 # The summary of what the build installs: one line for each medium, what
@@ -586,7 +433,7 @@ def media_summary(inputs, media = MEDIA)
       "installed from #{medium.file}: #{medium.installs}"
     else
       "not installed: #{medium.installs}, from #{medium.file}, which the " \
-        "media directory lacks; it comes from #{medium.source}"
+        "media directory lacks; it comes from #{medium.url}"
     end
   end
 end

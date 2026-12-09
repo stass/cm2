@@ -154,10 +154,13 @@ end
 
 # A medium of the test's own: a file of contents, published as file.
 def test_medium(name, file, contents, required:, known_bad: {})
-  Medium.new(name: name, file: file, what: "the test's #{name}",
-             installs: "the test's #{name} software", bytes: contents.bytesize,
-             sha256: Digest::SHA256.hexdigest(contents), required: required,
-             source: "the test", known_bad: known_bad)
+  Cm2fe::Media::Medium.new(name: name, file: file, what: "the test's #{name}",
+                           installs: "the test's #{name} software",
+                           bytes: contents.bytesize,
+                           sha256: Digest::SHA256.hexdigest(contents),
+                           required: required,
+                           url: "https://media.invalid/#{file}",
+                           known_bad: known_bad)
 end
 
 # take_media over media in dir, copying into a new inputs directory:
@@ -224,7 +227,8 @@ Dir.mktmpdir("mkimage-media-") do |tmp|
             ["installed from cd.iso: the test's cd software",
              "installed from base.zip: the test's base software",
              "not installed: the test's extra software, from extra.zip, " \
-             "which the media directory lacks; it comes from the test"],
+             "which the media directory lacks; it comes from " \
+             "https://media.invalid/extra.zip"],
         media_summary(found, media).inspect)
 
   # A second copy, an optional input, a known bad copy beside the good
@@ -254,17 +258,21 @@ Dir.mktmpdir("mkimage-media-") do |tmp|
         printed)
 
   # A required input missing: refused before anything is copied, naming
-  # its file, size, hash and source.
+  # its file, size, hash and address, and the cm2-fetch command.
   dir = File.join(root, "three")
   Dir.mkdir(dir)
   FileUtils.cp(File.join(originals, "cd.iso"), dir)
   error, printed, inputs = take_test_media(dir, media)
   check("a missing required input is refused before anything is copied, " \
-        "with its file name, size, SHA-256 and source",
+        "with its file name, size, SHA-256 and address, and the cm2-fetch " \
+        "command that downloads it",
         error.is_a?(Failed) &&
           error.message == "-m #{dir} lacks the inputs the build needs:\n" \
                            "  base.zip, the test's base: #{base.bytes} bytes, " \
-                           "SHA-256 #{base.sha256}; from the test" &&
+                           "SHA-256 #{base.sha256}; from " \
+                           "https://media.invalid/base.zip\n" \
+                           "#{FETCH} -b #{dir} downloads them (without -b, " \
+                           "the optional media too)" &&
           Dir.children(inputs).empty? && !printed.include?("cd.iso: "),
         [error, printed])
 
@@ -305,7 +313,7 @@ Dir.mktmpdir("mkimage-media-") do |tmp|
                           "No such file or directory",
         error.inspect)
 
-  check("the tool's table names each input's file, size, hash and source, " \
+  check("the table names each input's file, size, hash and address, " \
         "needs the CD and the three archives, and has a stage for each " \
         "optional tape and an example directory for each third-party file",
         MEDIA.select(&:required).map(&:name) == %w[sunos-cd cmss61 cmss611 cmss612] &&
@@ -332,11 +340,11 @@ check("a step cannot read a medium the table does not mark required",
 # The third-party programs: each file of the table goes to its own
 # path, under its published name, and comes from an https address.
 example_media = MEDIA.select { |medium| Cm2fe::Payload::EXAMPLES.key?(medium.name) }
-check("each third-party file has its own path and an https source",
+check("each third-party file has its own path and an https address",
       example_media.map { |medium| [Cm2fe::Payload::EXAMPLES[medium.name], medium.file] }
                    .uniq.size == example_media.size &&
         example_media.all? do |medium|
-          medium.source.start_with?("https://") && medium.source.end_with?("/#{medium.file}")
+          medium.url.start_with?("https://") && medium.url.end_with?("/#{medium.file}")
         end)
 
 # add_example: a file is copied under its published name, an archive
@@ -477,12 +485,16 @@ Dir.mktmpdir("mkimage-", "/tmp") do |tmp|
   end
   err, = run_mkimage(dir, "-c", CONFIG, "-o", output, "-m", media)
   check("the refusal names each input the build needs, with its file, " \
-        "size, SHA-256 and source, and no optional one",
+        "size, SHA-256 and address, and no optional one",
         MEDIA.all? do |medium|
           err.include?("  #{medium.file}, #{medium.what}: #{medium.bytes} " \
-                       "bytes, SHA-256 #{medium.sha256}; from #{medium.source}\n") ==
+                       "bytes, SHA-256 #{medium.sha256}; from #{medium.url}\n") ==
             medium.required
         end, err)
+  check("the refusal ends with the cm2-fetch command that downloads them",
+        err.end_with?("\n#{FETCH} -b #{media} downloads them (without -b, " \
+                      "the optional media too)\n"),
+        err)
 
   Dir.mkdir(output)
   err, status = run_mkimage(dir, "-c", CONFIG, "-o", output, "-m", media)

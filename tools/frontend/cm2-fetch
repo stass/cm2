@@ -1,0 +1,173 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# cm2-fetch downloads the media cm2-mkimage builds the guest image from
+# (design-frontend.md section 6.9) into one directory, each under its
+# file name, for "cm2-mkimage -m dir".
+#
+# usage: cm2-fetch [-bL] dir
+#
+#   -L    list what would be fetched, with sizes and addresses, and fetch
+#         nothing
+#   -b    only the base media the build needs: the SunOS 4.1.4 CD image and
+#         the three CMSS archives
+#   dir   the media directory; made if it does not exist
+#
+# The media are the table of lib/cm2fe/media.rb, the one list cm2-mkimage
+# reads too: each medium's file name, size, SHA-256 and https address.
+# A file already in dir under a medium's name is checked, by size and
+# SHA-256: one that is the medium is named and kept; one that is not is
+# reported and left alone, never overwritten, and the medium is not
+# fetched. Then a line gives the total to fetch, and every other medium
+# is downloaded by curl over https, after a line that gives its file
+# name, size and address. A download is stored under the medium's name
+# only if its size and SHA-256 match, and is otherwise removed, with the
+# reason (lib/cm2fe/fetch.rb). A run that is interrupted, or fails,
+# leaves no partial file under a medium's name, so running the tool
+# again fetches what is still missing. The directory is meant to be the
+# user's own: in one other users can write, a file could be swapped in
+# after its check, which cm2-mkimage, hashing every input again, would
+# still refuse.
+#
+# Exit status: 0 when dir holds every medium the build needs (with -b or
+# without; an optional medium that could not be fetched is reported but
+# does not fail the run) and always with -L; 1 otherwise.
+
+# Fail clearly under an old Ruby, such as macOS's /usr/bin/ruby 2.6. The
+# guard runs only if the old Ruby can parse this file, so the file uses no
+# syntax newer than Ruby 2.6; the library it loads needs 3.2.
+if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 2]).negative?
+  warn "cm2-fetch: needs Ruby 3.2 or later (this is #{RUBY_VERSION})"
+  exit 1
+end
+
+# The library comes from beside this script, found through its real path,
+# never from the current directory or a data directory.
+$LOAD_PATH.unshift(File.join(File.dirname(File.realpath(__FILE__)), "lib"))
+require "cm2fe/fetch"
+require "cm2fe/media"
+
+# Arguments that match no form of the usage; the message says what is
+# wrong.
+class UsageError < StandardError
+end
+
+USAGE = <<~TEXT
+  usage: cm2-fetch [-bL] dir
+TEXT
+
+# What the command line asks for: the media directory, whether to list
+# only (-L), and whether to take the base media alone (-b).
+Request = Data.define(:dir, :list_only, :required_only)
+
+# The request of argv: flags, alone or grouped, until "--", "-" or the
+# first operand; then the one operand, the directory.
+def parse_arguments(argv)
+  flags = []
+  operands = argv.dup
+  while operands.first&.start_with?("-") && operands.first != "-"
+    argument = operands.shift
+    break if argument == "--"
+
+    argument.b[1..].each_char do |letter|
+      raise UsageError, "unknown option -#{Cm2fe.escaped(letter)}" unless "bL".include?(letter)
+
+      flags << letter
+    end
+  end
+  raise UsageError, "one directory is needed" unless operands.size == 1
+  raise UsageError, "the directory has no name" if operands.first.empty?
+
+  Request.new(dir: operands.first, list_only: flags.include?("L"),
+              required_only: flags.include?("b"))
+end
+
+def say(message)
+  warn "cm2-fetch: #{message}"
+end
+
+# A count of files, for the total line.
+def files_text(count)
+  count == 1 ? "1 file" : "#{count} files"
+end
+
+# What dir holds under each of media's names (Fetch.examine), by medium;
+# every medium is absent when dir does not exist.
+def examine_media(dir, media)
+  media.to_h do |medium|
+    found = if File.directory?(dir)
+              Cm2fe::Fetch.examine(dir, medium)
+            else
+              Cm2fe::Fetch::Found.new(state: :absent, problem: nil)
+            end
+    [medium, found]
+  end
+end
+
+# Name each medium already present, and report each wrong file under a
+# medium's name, which is left alone.
+def report_found(found_by_medium)
+  found_by_medium.each do |medium, found|
+    case found.state
+    when :present then puts "#{medium.file}: present"
+    when :wrong then say "leaving #{medium.file} alone: #{found.problem}"
+    end
+  end
+end
+
+# Download each of missing into dir, after a line that names it; returns
+# those now present.
+def fetch_media(dir, missing)
+  missing.select do |medium|
+    puts "#{medium.file}, #{medium.bytes} bytes, #{medium.what}, from #{medium.url}"
+    $stdout.flush
+    problem = Cm2fe::Fetch.download(dir, medium)
+    say "#{medium.file}: #{problem}" if problem
+    problem.nil?
+  end
+end
+
+def main(argv, media = Cm2fe::Media::MEDIA)
+  request = parse_arguments(argv)
+  dir = File.absolute_path(request.dir)
+  wanted = request.required_only ? media.select(&:required) : media
+  Dir.mkdir(dir) unless request.list_only || File.directory?(dir)
+  found_by_medium = examine_media(dir, wanted)
+  report_found(found_by_medium)
+  present = wanted.select { |medium| found_by_medium[medium].state == :present }
+  missing = wanted.select { |medium| found_by_medium[medium].state == :absent }
+
+  if missing.empty?
+    puts "nothing to fetch"
+  else
+    puts "#{request.list_only ? 'would fetch' : 'fetching'} " \
+         "#{files_text(missing.size)}, #{missing.sum(&:bytes)} bytes"
+  end
+  if request.list_only
+    missing.each do |medium|
+      puts "#{medium.file}, #{medium.bytes} bytes, #{medium.what}, from #{medium.url}"
+    end
+    return 0
+  end
+
+  present += fetch_media(dir, missing)
+  lacking = wanted.select(&:required) - present
+  return 0 if lacking.empty?
+
+  say "#{Cm2fe.shown_path(dir)} lacks the media the build needs: " \
+      "#{lacking.map(&:file).join(', ')}"
+  1
+rescue UsageError => e
+  say e.message
+  warn USAGE
+  1
+rescue SystemCallError => e
+  say "#{Cm2fe.shown_path(dir)}: #{Cm2fe.error_text(e)}"
+  1
+rescue SignalException => e
+  say "interrupted by SIG#{Signal.signame(e.signo)}"
+  1
+end
+
+exit main(ARGV) if $PROGRAM_NAME == __FILE__

@@ -660,6 +660,8 @@ file holds one concern:
 | `console.rb` | `cm2-guest`'s console driver (section 6.10) |
 | `xchg.rb` | the exchange disk's writer and strict reader (sections 5.6, 10.2) |
 | `payload.rb` | the image builder's payload: which members of the three archives go to the guest, the reader of tape 1's SIMH image, the check of what was taken against the recipe's sizes and hashes, and the layout of the payload directory that `guest/setup.sh` installs from inside the guest (section 6.9) |
+| `media.rb` | the image's media: each file's name, size, SHA-256, whether the build needs it, and its download address, the one table `cm2-mkimage` and `cm2-fetch` read (section 6.9) |
+| `fetch.rb` | `cm2-fetch`'s check of a file under a medium's name and its download of a medium through `curl` into a temporary file that takes the name only when its bytes match (section 6.9) |
 
 **The control module.** The report reader keeps its facts from the
 reports and the requests alone (section 6.8, *Reports*):
@@ -4731,9 +4733,11 @@ descriptor 4, and is free once that child has gone (host measurements
 media. It runs every boot through `cm2 run`, so the image is built on the
 machine definition that later runs it. The tool is
 `tools/frontend/cm2-mkimage`; the library module
-`tools/frontend/lib/cm2fe/payload.rb` holds the recipe's members, pins
-and tape reader, and `tools/frontend/guest/setup.sh` is the script it
-runs in the guest.
+`tools/frontend/lib/cm2fe/media.rb` holds the table of its inputs,
+`payload.rb` the recipe's members, pins and tape reader, and
+`tools/frontend/guest/setup.sh` is the script it runs in the guest.
+`tools/frontend/cm2-fetch` downloads the inputs (*Fetching the media*,
+below).
 
 **Inputs.** The builder takes its inputs from a media directory
 (`-m`); the launcher configuration is its only other input (`-c`).
@@ -4744,7 +4748,7 @@ runs in the guest.
 | ARC61 | `cmss61.zip` | 296,751,809 bytes, `ddf21d8b...` (research survey §11, §41) | Bitsavers, `bits/ThinkingMachines/CM2/` | from tape 1: the 41 base programs and 31 base headers of its runtime file, its `cm-required` tree and its examples; from tape 2: the Lisp bands and the `cm-optional` tree (below) |
 | ARC611 | `cmss611.zip` | 60,615,199 bytes, `85ca0e10...` (research survey §11) | Bitsavers, `bits/ThinkingMachines/CM2/` | the runtime tree `cmss611/extracted/cm-runtime-6104/` (research survey §3.2), and from it the driver's `sys/cm_acct.c` and the symbol file `microcode-cm2/paris-ucode.mis`; its `cm-required` and `cm-optional` trees, which update the base release's |
 | ARC612 | `cmss612.zip` | 124,283,886 bytes, `bdd2e67f...` (research survey §12) | Bitsavers, `bits/ThinkingMachines/CM2/` | the driver kit in `cmss612/extract/cm-runtime-6104/sys/`: `cm.c`, `cmreg.h`, `cmsoft.h`, `cmioctl.h`, `cmacct.h`, `nexus-code.h`, `attach.h`, `files.cm`, `MAKEDEV.cm`, `sun4-4.1.2/kern_exit.o.sun4m`, and two blocks of `sun4-4.1.2/conf.c` (below) |
-| C* 6.0.3 tape | `cstar603.zip` | 2,615,366 bytes, `97de0fa6...` (research survey §66) | Bitsavers' mirror, `http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` | optional: C* (*The optional packages*, below) |
+| C* 6.0.3 tape | `cstar603.zip` | 2,615,366 bytes, `97de0fa6...` (research survey §66) | Bitsavers' mirror, `https://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` | optional: C* (*The optional packages*, below) |
 | CM Graphics 2.0 tape | `graphics20.zip` | 18,754,737 bytes, `5004d063...` (research survey §66) | the same | optional: the CMSR library and the cmdisplay programs (below) |
 | Prism 1.2 tape | `prism12.zip` | 7,875,701 bytes, `13e65cfb...` | the same | optional: Prism (below) |
 | ANU's C\* exercises | `EX1.CSTAR`, `EX2.CSTAR`, `EX3.CSTAR`, `EX8.CSTAR` | 703, 488, 899 and 1,603 bytes, `8a1f9b56...`, `161aa6af...`, `a0a5ef3e...`, `4e5b29c9...` (research survey §66) | GitHub, repository `autcrock/ConnectionMachine2Exercises` at commit `3894c1a7...` | optional: the third-party programs (below) |
@@ -4756,18 +4760,25 @@ runs in the guest.
 | launcher configuration | `-c` | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
 
 The CD image and the three CMSS archives are required; the three
-optional tapes' zips and the third-party programs' files are optional. The table in the tool marks each
-medium required or optional. The steps read only required media, through one
+optional tapes' zips and the third-party programs' files are optional. The table of `media.rb`
+marks each medium required or optional and gives the exact https
+address it is downloaded from; it is the one list of the media, which
+`cm2-mkimage` and `cm2-fetch` both read. The steps read only required media, through one
 accessor that refuses any other, so a missing optional medium cannot
 break them: an optional medium is installed by a stage of its own that
 runs only when the directory holds it, and when it does not, the build's
 summary and `build-info` name what was left out. The optional media's
 hashes are those of the archive's record of the files it fetched
-(`historical/archive/tmc-more/SOURCE.txt`); Bitsavers' own site refuses
-automated fetches, its mirror serves the same files. The third-party
+(`historical/archive/tmc-more/SOURCE.txt`). Bitsavers' own site refuses
+automated fetches, so the table gives its mirror at
+`bitsavers.trailing-edge.com`, which serves the same files, for the
+CMSS archives and the optional tapes alike. The CD's address is that of
+the file the Internet Archive's metadata for the item
+(`https://archive.org/metadata/solaris112sparc`) lists, which is
+published under a longer name than `solaris112sparc.iso`. The third-party
 files' hashes are those of the records of `historical/sources/`, one
 directory per program, and each site serves those bytes at the address
-the tool's table gives (CMU's AI repository is
+the table gives (CMU's AI repository is
 `https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/`, its SCANDAL
 project `https://www.cs.cmu.edu/afs/cs.cmu.edu/`, ANU's exercises are
 served raw from GitHub at the commit).
@@ -4780,7 +4791,8 @@ directory, a dangling link, is ignored with one line that says why. No
 two media have one size.
 If a required medium has no candidate, the build is refused before
 anything is copied, with each missing medium's file name, size, SHA-256
-and where to get it. Each candidate is then read once: its bytes are
+and address, and the `cm2-fetch` command that downloads it into the
+media directory. Each candidate is then read once: its bytes are
 hashed as they are copied into `WORK/inputs/`, under the medium's name,
 and every later step reads only the copy, so a file changed or replaced
 after its check cannot reach the image. A copy whose hash is not its
@@ -4802,6 +4814,51 @@ the builder itself reads only the one format no host tool reads, the
 SIMH tape image, and checks what it takes against the recipe. QEMU reads
 the CD's copy. A symbolic link in the media directory is safe to follow
 because only the copy, whose bytes were hashed, is ever used.
+
+**Fetching the media.** `cm2-fetch [-bL] dir` (section 7.3) downloads
+the media into a media directory, each under its file name of the
+table; `-b` takes the base (required) media alone, and `-L` lists what would
+be fetched, with sizes and addresses, and fetches nothing. It checks,
+by size and SHA-256, a file already in the directory under a medium's
+name: one that is the medium is kept and not fetched again; one that is
+not is reported, with the reason a known other copy is refused or with
+both hashes, and left alone, never overwritten, since it is the user's
+file. A line then gives the total to fetch, and every other medium is
+downloaded after a line that gives its file name, size and address. A
+download is untrusted data until its bytes are checked. `curl` fetches
+it, started through `Child.spawn` with an argument vector; it reads no
+`.curlrc` (`-q`), fails on an HTTP error (`--fail`), follows redirects
+over https only (`--location`, `--proto =https`, `--proto-redir
+=https`), gives up on a stalled connection, and stops at the medium's
+size (`--max-filesize`, which an older `curl` than 8.4 applies only to
+a size the server announces; the size check below catches the rest).
+Its standard output is a new temporary file in the directory, created
+by `Files.create_exclusive` under a dot-name. A failed download is
+tried again, up to three times in all, each time into the emptied file:
+`curl`'s own `--retry` would append the second try to the first, since
+it cannot truncate a descriptor it was given. Once `curl` succeeds, the
+size and SHA-256 are checked on the same open descriptor, and only a
+match is flushed and takes the medium's name, by `link(2)`, which fails
+rather than replace a file that took the name meanwhile; on a file
+system without hard links the file is renamed once the name is checked
+free. The temporary name is removed however the download ends, a Ctrl-C
+included, which reaches `curl` through the process group; so no partial
+file is ever under a medium's name, and a rerun fetches exactly what is
+still missing. The tool exits 1 when a required medium is still missing
+at the end, and 0 otherwise: an optional medium that could not be
+fetched is reported and does not fail the run, as the build leaves its
+package out. The media directory is the user's own; in one other users
+can write, a file could be swapped in between its check and its naming,
+which `cm2-mkimage` still refuses, since the integrity of what the build
+installs never rests on the transport: it hashes every input again as
+it copies it. `curl`'s progress and diagnostics reach the terminal as
+`curl` writes them, the one output of the front-end tools not escaped
+by `Cm2fe.shown`; with `--fail`, `curl` prints no text of the server's.
+`curl` is used rather than Ruby's `Net::HTTP`, which follows no
+redirect by itself: the Internet Archive answers with a redirect to the
+server that holds the item, and `curl` follows redirects under one
+protocol rule, with stall detection and a progress bar, without code of
+cm2's own.
 
 ARC612 lacks `cm_acct.c`, which its `files.cm` lists. The builder takes
 it from ARC611's copy of the same kit, as the kernel of research survey
@@ -6824,12 +6881,17 @@ stream has begun (`design-sequencer.md` §7.3).
 ### 7.3 Tools
 
 ```text
+cm2-fetch [-bL] mediadir
 cm2-mkimage [-q qemudir] -c config -m mediadir -o imagedir
 cm2-guest [-k] [-o resultdir] [-q qemudir] -c config -g imagedir scenario
 cm2-xchg pack [-B size] -o disk file ...
 cm2-xchg unpack disk outdir
 ```
 
+`cm2-fetch` downloads the media into a media directory (section 6.9):
+`-L` lists what it would fetch and fetches nothing, and `-b` takes the
+required media alone; it exits 1 when a required medium is still
+missing at the end.
 `cm2-mkimage` builds an image (section 6.9): `-m` names the media
 directory, which holds the SunOS CD image and the CMSS archives under
 any names, each known by its pinned size and SHA-256; from the runtime's
@@ -6851,17 +6913,20 @@ directory, `-n` one fast path off, `-O` a snapshot to write, `-o` the
 output, `-P` the front panel (a port for the launcher, an inherited
 descriptor for `cm2-emu`), `-R` pacing, `-q` the cm2-qemu installation,
 `-r` a snapshot to restore from, `-y` the symbol file whose names the
-front panel shows (`design-panel.md` §7.4). `-E` and `-U` are
+front panel shows (`design-panel.md` §7.4), and, in `cm2-fetch`, `-b` the
+base media alone and `-L` a listing without fetching. `-E` and `-U` are
 `cm2-emu serve`'s own, `-1` is `cm2 run`'s, `-N`, the guest network, is
 `cm2 run`'s and `cm2 restore`'s, and no other tool gives them a meaning.
-`-s` is the one letter with two meanings: one setting of the cm2
+One letter has two meanings. `-s` is one setting of the cm2
 configuration in `cm2-emu` (section 5.7), and a symbol file in the
 native tools `cm2-dis` and `cm2-bench`; no command takes both (decision
 M16, section 17.2). A symbol file therefore has two letters, `-y` in
 `cm2` and `cm2-emu`, whose `-s` is a setting, and `-s` in the native
-tools. The tools are Ruby scripts using only the standard
+tools.
+The tools are Ruby scripts using only the standard
 library, and they load code only from `tools/frontend/lib/`, never from
-a data directory. `cm2-mkimage` and `cm2-guest` run `cm2` and `qemu-img`
+a data directory. `cm2-fetch` runs `curl`.
+`cm2-mkimage` and `cm2-guest` run `cm2` and `qemu-img`
 and use the launcher's library, through which the builder generates the
 guest files (section 6.9); `cm2-mkimage` also runs `cm2-xchg`, the
 host's `unzip`, `tar` and `gzip` on the pinned archives, `cm2-emu config`, and

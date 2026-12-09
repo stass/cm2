@@ -124,10 +124,25 @@ hash, as on a real CM-2; the `-I` switch of the tools refuses it instead.
 ## Building an image
 
 `tools/frontend/cm2-mkimage` builds the image of the full-system front
-end, the disk `cm2 run -g` boots, from your own copies of the
-installation media. Put them, or symbolic links to them, in one
-directory; the builder knows each by its size and SHA-256, not by its
-name:
+end, the disk `cm2 run -g` boots, from the installation media. First
+download them into one directory, here `media`:
+
+```sh
+tools/frontend/cm2-fetch media
+```
+
+It fetches the 18 files below, about 840 MB, with `curl` over https,
+and keeps each only when its size and SHA-256 are the pinned ones; a
+file of the wrong bytes is removed, with the reason. A file already in
+the directory under its name is checked, not fetched again, so running
+it again after a failure or a Ctrl-C fetches what is still missing.
+`-b` fetches only the four base files the build needs, and `-L` lists what
+would be fetched, with sizes and addresses, without fetching. It exits
+non-zero when a file the build needs is still missing.
+
+If you have copies of the media already, put them, or symbolic links to
+them, in the directory instead; the builder knows each by its size and
+SHA-256, not by its name:
 
 | Published as | What it is | Where to get it |
 |---|---|---|
@@ -135,7 +150,7 @@ name:
 | `cmss61.zip` | the CM System Software 6.1 base tapes, 296,751,809 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
 | `cmss611.zip` | CMOST 6.1.1, 60,615,199 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
 | `cmss612.zip` | the CMOST 6.1.2 tape, 124,283,886 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
-| `cstar603.zip` | optional: the C* 6.0.3 tape, 2,615,366 bytes | Bitsavers' mirror, `http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` |
+| `cstar603.zip` | optional: the C* 6.0.3 tape, 2,615,366 bytes | Bitsavers' mirror, `https://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` |
 | `graphics20.zip` | optional: the CM Graphics 2.0 tape, 18,754,737 bytes | the same |
 | `prism12.zip` | optional: the Prism 1.2 tape, 7,875,701 bytes | the same |
 | `EX1.CSTAR`, `EX2.CSTAR`, `EX3.CSTAR`, `EX8.CSTAR` | optional: ANU's C* exercises, 703, 488, 899 and 1,603 bytes | `https://raw.githubusercontent.com/autcrock/ConnectionMachine2Exercises/3894c1a7eaba5bafa2cea624ded3ceeba6608ba6/` |
@@ -145,18 +160,22 @@ name:
 | `tutorial.tgz` | optional: ANU's CM-5 *Lisp tutorial, 101,626 bytes | the same, `tutorial/` |
 | `nesl.tar.gz` | optional: NESL 3.1 with CVL, 623,511 bytes | `https://www.cs.cmu.edu/afs/cs.cmu.edu/project/scandal/public/code/nesl/` |
 
-Without an optional file the build leaves its package out and says so.
+`cm2-fetch` stores the CD image as `solaris112sparc.iso`; the Internet
+Archive publishes it under a longer name. The exact address of every
+file is in `tools/frontend/lib/cm2fe/media.rb`. Without an optional
+file the build leaves its package out and says so.
 
 With `CM2_QEMU` naming the cm2-qemu installation and `cm2-emu` built:
 
 ```sh
 tools/frontend/cm2-mkimage -c tools/frontend/conf/cm2-8k.conf \
-    -m MEDIADIR -o IMAGEDIR
+    -m media -o IMAGEDIR
 ```
 
 The builder prints each file it takes and each it ignores, with the
 reason. When an input is missing it stops before it starts, naming the
-file, its size, its SHA-256 and where to get it. When the build ends it
+file, its size, its SHA-256 and its address, and the `cm2-fetch`
+command that downloads it. When the build ends it
 prints what it installed, and `IMAGEDIR/build-info` records the same.
 The build needs about 1.5 GB beside the image while it runs.
 

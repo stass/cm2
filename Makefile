@@ -791,6 +791,10 @@ check-research:
 # listener on the host with cm2 run -N, and fails to without it;
 # test-launcher-x11.rb, with CM2_TEST_X11_DISPLAY naming an X server on
 # the host as well, runs OpenWindows's xdpyinfo against it.
+# test-fetch.rb runs cm2-fetch over synthetic media with a stand-in curl,
+# without the network: good, short, long, altered and known bad
+# downloads, files already present, -n, -r, a rerun and an interrupted
+# download.
 # test-mkimage.rb checks cm2-mkimage's command line and media directory
 # with crafted files, and test-mkimage-payload.rb its payload library:
 # the tape reader, the base members' checks, the conf.c blocks and the

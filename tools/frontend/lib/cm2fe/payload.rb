@@ -442,7 +442,7 @@ module Cm2fe
 
     # The third-party programs (design-frontend.md section 6.9): the
     # directory under EXAMPLES_HOME of each, by the name of its optional
-    # medium in cm2-mkimage's table. A program's files go, as their
+    # medium in the media table (media.rb). A program's files go, as their
     # author published them, into its directory: a file under its
     # published name, an archive (EXAMPLE_ARCHIVES) extracted. Nothing is
     # built.
