@@ -273,8 +273,11 @@ CMSR program links with `-lcmsr-cs -lX11`, as `julia.cs` says:
 
 ```sh
 cs -o julia /home/cs/examples/julia.cs -lcmsr-cs -lX11
-DISPLAY=host:1 ./julia
+setenv DISPLAY host:1
+./julia
 ```
+
+(root's login shell is csh; in sh, `DISPLAY=host:1 ./julia`.)
 
 At its menu type `D`, the X display in `DISPLAY`; after a few minutes
 the picture appears, and Return ends the program. `cmdisplay-cbars` and
