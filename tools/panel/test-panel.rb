@@ -2528,7 +2528,8 @@ end
 
 # The page's numbers, web/stats.js, run by test-stats.js under
 # JavaScriptCore's shell, where no DOM exists: the speed and its caption,
-# rates, shares and derived values, the feed's merge and the formats.
+# rates, shares and derived values, the groups shown, the feed's merge
+# and the formats.
 def check_stats
   unless File.executable?(JSC)
     puts "skip: the page's numbers: no JavaScriptCore shell at #{JSC}"
@@ -2543,8 +2544,9 @@ def check_stats
     result
   end
   check("stats: stats.js gives the speed, its caption, rates, shares, " \
-        "derived values, the feed and the formats the page shows",
-        ended && output == "ok 40\n",
+        "derived values, the groups shown, the feed and the formats the " \
+        "page shows",
+        ended && output == "ok 45\n",
         ended ? output : "no end within #{time_bound(30)} s: #{output.inspect}")
 end
 

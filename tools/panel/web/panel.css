@@ -294,8 +294,6 @@ button:focus-visible {
 .machine-card {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
 	padding: 6px 16px;
 	border-top: 1px solid var(--line);
 }
@@ -310,21 +308,6 @@ button:focus-visible {
 
 .mc-time {
 	color: var(--text);
-}
-
-.evidence-link {
-	white-space: nowrap;
-	color: var(--muted);
-	padding: 2px 4px;
-}
-
-.evidence-link:hover {
-	color: var(--text);
-}
-
-.evidence-go {
-	margin-left: 10px;
-	color: var(--accent);
 }
 
 /* ---- Meters -------------------------------------------------------- */
@@ -495,26 +478,6 @@ meter::-moz-meter-bar {
 	margin: 10px 0;
 }
 
-.readings {
-	margin: 0;
-	padding-left: 1.1rem;
-}
-
-.readings li {
-	margin-bottom: 8px;
-}
-
-.reading-name {
-	font-weight: 600;
-}
-
-.reading-label {
-	font-size: 10px;
-	letter-spacing: 0.1em;
-	text-transform: uppercase;
-	color: #e0a040;
-}
-
 .glimpse {
 	margin: 14px 0;
 	padding-bottom: 10px;
@@ -676,11 +639,7 @@ meter::-moz-meter-bar {
 		border-right: 0;
 	}
 
-	.machine-figures {
-		display: none;
-	}
-
 	.machine-card {
-		justify-content: flex-end;
+		display: none;
 	}
 }

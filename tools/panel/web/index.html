@@ -32,8 +32,8 @@
 </div>
 <div class="buttons">
 <button id="drawer-button" class="icon" type="button" aria-expanded="false"
- aria-controls="drawer" title="Details: machine, activity, microcode,
-evidence and diagnostics">&#9432;</button>
+ aria-controls="drawer" title="Details: machine, activity, microcode
+and diagnostics">&#9432;</button>
 <button id="view-button" class="icon" type="button" aria-expanded="false"
  aria-controls="viewpop" title="View settings">&#9881;</button>
 </div>
@@ -60,8 +60,6 @@ panel's lamps do.</p>
  aria-selected="false">Activity</button>
 <button type="button" role="tab" id="tab-microcode"
  aria-controls="panel-microcode" aria-selected="false">Microcode</button>
-<button type="button" role="tab" id="tab-evidence" aria-controls="panel-evidence"
- aria-selected="false">Evidence</button>
 <button type="button" role="tab" id="tab-diagnostics"
  aria-controls="panel-diagnostics" aria-selected="false">Diagnostics</button>
 </div>
@@ -93,14 +91,11 @@ sequencer. One Paris call sends none, one or several, and an IMP runs inside
 one EXECUTE-IMP. Each glimpse brings up to the last eight; the others are
 counted, not shown.</p>
 </section>
-<section id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence"
- hidden>
-<h2>Readings not established</h2>
-<ul id="readings" class="readings"></ul>
-<h3>Layout knobs (unknown)</h3>
-<dl id="knobs" class="pairs"></dl>
-<h3>The run's evidence</h3>
-<table id="evidence-figures" class="figures"></table>
+<section id="panel-diagnostics" role="tabpanel"
+ aria-labelledby="tab-diagnostics" hidden>
+<dl id="diagnostics" class="pairs"></dl>
+<h3>The emulator</h3>
+<table id="emulator-figures" class="figures"></table>
 <h3>Where the figures come from</h3>
 <dl class="pairs">
 <dt>no tag</dt><dd>the modeled machine's own state</dd>
@@ -110,15 +105,6 @@ off</dd>
 <dt><span class="tag">emulator</span></dt><dd>a figure about cm2
 itself</dd>
 </dl>
-<p class="note">The room, the DataVault, the display and the front end are
-decoration and show nothing of the machine; only the lights and the Status
-panel's lamps do.</p>
-</section>
-<section id="panel-diagnostics" role="tabpanel"
- aria-labelledby="tab-diagnostics" hidden>
-<dl id="diagnostics" class="pairs"></dl>
-<h3>The emulator</h3>
-<table id="emulator-figures" class="figures"></table>
 </section>
 </div>
 </aside>
@@ -127,7 +113,6 @@ panel's lamps do.</p>
 <div id="cards" class="cards"></div>
 <div class="machine-card">
 <p id="machine-figures" class="machine-figures"></p>
-<button id="evidence-link" class="evidence-link" type="button"></button>
 </div>
 </footer>
 </body>

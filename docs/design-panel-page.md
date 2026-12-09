@@ -5,16 +5,17 @@ cabinet in three dimensions with its lights glowing, and around it what
 the machine is and how the run goes. This document specifies that page:
 its layout around the view, the speed shown as a large number in
 megahertz, the run statistics and machine signals it shows, a glimpse
-of the word at each sequencer's micro-address register, a feed of the
-macroinstructions each sequencer starts, and where the evidence the
-picture rests on goes. The key idea has two halves. The view fills the
-window, and everything else is either a thin layer over its edges or one
+of the word at each sequencer's micro-address register, and a feed of
+the macroinstructions each sequencer starts. The key idea has two
+halves. The view fills the window, and everything else is either a thin
+layer over its edges or one
 click away in a drawer. And `cm2-emu` sends what it knows as one
 self-describing statistics record, a catalogue sent once and a
 statistics sample four times a second, whose counts of modeled work are
-taken where that work commits, so the page renders a statistic it has
-no code for and every such count is the same with every fast path on
-and off. [design-panel.md](design-panel.md) specifies the channel,
+taken where that work commits, so the page renders a statistic of a
+shown group it has no code for and every such count is the same with
+every fast path on and off. [design-panel.md](design-panel.md)
+specifies the channel,
 `model.json`, the viewer and the inspection functions that carry the
 data; this document specifies what the data means, where it comes from
 inside the machine, and how the page shows it.
@@ -23,8 +24,8 @@ Decisions every reader must know:
 
 - **The view is the page.** The 3D view fills the window. A translucent
   top bar names the machine and holds the speed; a bottom strip holds
-  one card per sequencer and one for the machine; a drawer with five
-  tabs (Machine, Activity, Microcode, Evidence, Diagnostics) opens over
+  one card per sequencer and one for the machine; a drawer with four
+  tabs (Machine, Activity, Microcode, Diagnostics) opens over
   the right edge. No panel stands permanently beside the view (section
   6.1).
 - **The large number is the effective clock**: the CM-2's clock rate
@@ -71,9 +72,12 @@ Decisions every reader must know:
 - **The page's messages are channel version 2 and `model.json` format
   5.** The framebuffer's tiles extend them as version 3 and format 6
   (`design-panel.md` §8).
-- **The evidence stays one click away**: the strip always shows how many
-  readings are not established, and its link opens the Evidence tab,
-  which lists them all (section 6.7).
+- **The page shows no evidence.** The readings that are not
+  established and the layout knobs live in `design-panel.md` §5.2 and
+  in `model.json`, and the channel carries the catalogue's group
+  *evidence* (inferences exercised, warnings) like every other group;
+  the page lists none of them and uses no entry of that group anywhere,
+  chosen by its group, not by its name (section 6.7).
 - **A visualization, not an instrument.** The page is a view of a hobby
   emulator, so it keeps only the guarantees the machine needs: counts
   that no fast path changes, no host misbehaviour from guest values, and
@@ -109,8 +113,8 @@ the screen somewhere. Anyway, rethink the UI".
   then at a glance what the machine is, whether it runs, how fast, and
   what it is doing.
 - **An enthusiast or a maintainer** wants the machine's full identity,
-  the microcode, the evidence behind the picture and the run's
-  diagnostics, and accepts a click to reach them.
+  the microcode and the run's diagnostics, and accepts a click to reach
+  them.
 
 The layout serves the first without hiding anything from the second.
 
@@ -333,11 +337,11 @@ requirements F5, F14 and F15. Each fact has one home:
 | R5 | Show what the machine does: modeled time, microcycles a second, MFLOPS, the array's busy share, and for each section its MFLOPS, the share of its cycles by opcode and by part used, its strobes, and the lights' mean duty (sections 5.3, 5.4, 6.3). |
 | R6 | Show for each sequencer its latest glimpse: the address in its micro-address register, the routine there and its decoded microword, with the store's identity; take routine names only from a symbol file the user gives at run time (sections 6.4, 6.6). |
 | R7 | Show for each sequencer the macroinstructions it starts: up to the last eight at each glimpse, the page keeping the last 32 it has seen with the ones it did not see counted; name each from the user's symbol file, and show a dispatch code only where no symbol file names it (sections 6.5, 6.6). |
-| R8 | List every reading not wholly established with its label and statement, the layout knobs, the decoration statement, and the run's exercised inferences and warnings, one click from the view, with the number of readings always visible (section 6.7; `design-panel.md` F5). |
+| R8 | Show no entry of the catalogue's group *evidence*, whatever its name, and derive no value from one, while the channel carries the group like every other (sections 5.2, 6.7). |
 | R9 | Mark every statistic's origin: in the drawer as a tag beside the value, in the strip and the top bar in the value's tooltip, and explain the tags in a legend (sections 5.2, 6.1). |
 | R10 | Keep the diagnostics the page reports: the last sequence number, the frames and statistics samples dropped, the frame and tile events ignored, whether the last frame is held, its cycle and modeled time, the drawing buffer's size and pixel ratio, the tiles drawn and ignored, and the emulator's statistics (section 6.1). |
 | R11 | On a machine with a framebuffer, show its picture in a card over the view's corner that enlarges to an overlay (section 6.8; `design-panel.md` F13). |
-| R12 | Show a statistic the page names nowhere in its group's tab, formatted by its unit and kind alone (sections 5.2, 6.3). |
+| R12 | Show a statistic the page names nowhere, of a group the page shows, in its group's tab, formatted by its unit and kind alone (sections 5.2, 6.3). |
 | R13 | From 640 CSS pixels of width up, keep the view, the run state and the speed visible (section 6.9). |
 | R14 | Give every rate both figures, the live rate and the machine rate, without a label on each figure (section 6.3). |
 
@@ -385,19 +389,18 @@ requirements F5, F14 and F15. Each fact has one home:
 the window. The machine's name and the speed sit in a bar along the top
 edge and the sequencers in a strip along the bottom edge, both
 translucent and thin; the rest waits in a drawer. Each item the page
-shows lives in the layer whose reader needs it, and the evidence stays
-one click away with its count in sight.
+shows lives in the layer whose reader needs it.
 
 **One self-describing record.** The panel does not send the speed, the
 FIFO levels and the opcode counts as fields of their own. It sends a
 catalogue once, each entry a name, a title, a unit, a kind, an origin, a
 group and a scope, and then statistics samples of every entry's values.
 The page places an entry by its group and formats it by its unit and
-kind, so a statistic added in `cm2-emu` reaches the page with no change
-to the channel, the viewer or the page, and one removed leaves no code
-behind. Only the cards of the strip and the speed's caption name
-entries, from one table in `stats.js`, and a card whose entry is missing
-leaves that line out.
+kind, so a statistic added in `cm2-emu` to a group the page shows
+reaches the page with no change to the channel, the viewer or the
+page, and one removed leaves no code behind. Only the cards of the
+strip and the speed's caption name entries, from one table in
+`stats.js`, and a card whose entry is missing leaves that line out.
 
 **Counted where work commits.** A statistic counted by cm2 is written
 only in the function that commits the work it counts: the sequencer's
@@ -697,17 +700,27 @@ page's own clock.
   JavaScriptCore, with statistics samples whose arrival differs from
   their stamps (section 11.2).
 
-**S7. The evidence is never more than one click from the view.** While
-`model.json` lists readings, the strip shows their number and a link
-that opens the Evidence tab, which lists every one of them.
+**S7. No entry of group *evidence* reaches the page.** The channel
+carries the group, and the page neither shows any of its entries nor
+derives a value from one, whatever their names.
 
-- *Why it holds.* The strip's machine card is built once at start from
-  `model.json` and never hidden, whatever the width (section 6.9); the
-  tab's list is built from the same array by one function.
-- *What would break it.* A narrow layout that hides the card's link, or
-  a list built from a subset.
-- *How it is checked.* The manual check walks every width of section
-  6.9 (section 11.6).
+- *Why it holds.* `stats.js` has a list of hidden groups, which holds
+  *evidence*, and one predicate, `visible()`, that tests an entry's
+  group against it. Each of its functions that looks an entry up in the
+  catalogue asks `visible()` first: `groupEntries()`, which gives every
+  table its rows, `entryIndex()`, which finds the entries the cards and
+  the caption name, and `derived()`'s scan for the opcode rows.
+  `panel.js` reaches an entry only through an index one of them
+  returns. The test is of the group, so an entry added to the group, or
+  under a name the page looks up, stays hidden with no edit of the page.
+- *What would break it.* A lookup in `stats.js` that skips `visible()`,
+  code in `panel.js` that scans the catalogue itself, or a skip that
+  tests an entry's name.
+- *How it is checked.* The tests under JavaScriptCore of
+  `groupEntries()`, with an evidence-group entry under another entry's
+  name and an evidence name in a shown group, and of `entryIndex()` and
+  `derived()`, with evidence-group entries named `flops` and `op-route`
+  (section 11.2).
 
 ## 5. Data model
 
@@ -746,8 +759,9 @@ section 12.2.
 | frames and statistics samples dropped | what the outbox dropped | the panel's own counts | emulator | none | FRAME `dropped`, STATS `dropped` |
 
 Inferences exercised and warnings describe the evidence cm2 rests on,
-not the machine, so their origin is *emulator*; they belong to the
-group the Evidence tab shows.
+not the machine, so their origin is *emulator*; they belong to group
+*evidence*, which the channel carries and the page does not show
+(section 6.7).
 
 **Rejected.**
 
@@ -756,7 +770,7 @@ group the Evidence tab shows.
 | the global and error lines, sampled | A sample at four a second of a one-cycle value is noise; a duty of the lines would need per-cycle accounting in the step, at a cost the lights already pay once: each light shows its chip's global term (`design-panel.md` §3.3). |
 | the performance monitor's count (`pm_count`, manual §9.4) | It counts what the guest's mode makes it count (real time, cycles, page faults or refreshes), so a number without the guest's intent misleads; the monitor and test programs read it. |
 | router messages delivered | The project owner chose MFLOPS alone among further counts; this one would cost a count per message in the router's hot path. The activity histogram's `op-route` and `part-router` shares say how busy the router is. |
-| inference names | The registry's entries come with statements; their names alone exceed the channel's largest message. The Evidence tab shows the count. |
+| inference names | The registry's entries come with statements; their names alone exceed the channel's largest message. Row `inferences` carries the count. |
 | the Paris instruction stream as input FIFO words | The words mix a request's first word, which holds a dispatch code, with its operands, which only the microcode tells apart. The feed records what the microcode tells: each dispatch (section 6.5). |
 | the operands of a macroinstruction | The feed names macroinstructions; operands are the user's data, and the page shows none. |
 | a profile of routines by glimpses | Glimpses are taken where cm2 answers the front end, so they over-represent the routines that wait on it (section 6.4); a fair profile needs a count per slot (section 15.10). |
@@ -813,7 +827,7 @@ The fields mean, for the page (their encoding is `design-panel.md`
 - **origin** chooses the tag (section 6.1).
 - **group** chooses the place: *sequencer* the Machine tab's
   sequencers and the strip's cards, *activity* the Activity tab,
-  *emulator* the Diagnostics tab, *evidence* the Evidence tab.
+  *emulator* the Diagnostics tab, and *evidence* nowhere (section 6.7).
 - **scope** says whether the entry has one value or one per sequencer;
   an activity row's per-sequencer values are its sections', section x
   being the part of the array that sequencer x drives
@@ -1231,10 +1245,10 @@ a machine of four sequencers:
 | 2.1 k words/s * 840  | 0.4 k words/s * 95   | 0 words/s * 0           | 0 words/s * 0          |
 |  macroinstructions/s |  macroinstructions/s |  macroinstructions/s    |  macroinstructions/s   |
 | <macroinstruction>   | <macroinstruction>   | no macroinstruction yet | <macroinstruction>     |
-+----------------------------------------------------------------------+-------------------------+
-| machine time 0:12:34.567 * 0.68 M microcycles/s                      | 14 readings not         |
-| 82 MFLOPS * 410 at machine speed * array busy 38%                    | established  Evidence > |
-+----------------------------------------------------------------------+-------------------------+
++------------------------------------------------------------------------------------------------+
+| machine time 0:12:34.567 * 0.68 M microcycles/s                                                |
+| 82 MFLOPS * 410 at machine speed * array busy 38%                                              |
++------------------------------------------------------------------------------------------------+
 ```
 
 - **The top bar**, 64 px tall, holds three groups. On the left the
@@ -1265,8 +1279,8 @@ a machine of four sequencers:
   newest macroinstruction: its name, or "code N" where no symbol file
   names it, or "no macroinstruction yet". The lower row is the machine
   card: modeled time, microcycles a second, MFLOPS with its machine
-  rate, the array's busy share (the share of possible section-cycles
-  whose opcode is not `nop`), and the evidence link (section 6.7). At
+  rate, and the array's busy share (the share of possible section-cycles
+  whose opcode is not `nop`). At
   widths of 1,100 px and above the strip is at most 160 px tall.
 - **The drawer**, 26rem wide, slides over the right edge when `[i]` is
   pressed and closes with `[i]`, Escape or its close button. It covers
@@ -1275,7 +1289,7 @@ a machine of four sequencers:
 
 ```text
                                          +----------------------------------------------+
-                                         | Machine | Activity | Microcode | Evidence | Diag|
+                                         | Machine | Activity | Microcode | Diagnostics |
                                          |----------------------------------------------|
                                          | CM-2, configuration 8c1f...                  |
                                          |   model cm-2        clock-hz 7000000         |
@@ -1315,14 +1329,13 @@ a machine of four sequencers:
   - *Microcode*: per sequencer, the latest glimpse in full and the
     macroinstruction feed (sections 6.4, 6.5), with the two sentences on
     sampling and on macroinstructions those sections give.
-  - *Evidence*: section 6.7.
   - *Diagnostics*: the last sequence number, frames dropped, statistics
     samples and glimpses dropped, the frame events ignored, whether the
     last frame is held, its cycle and modeled time in full, the drawing
     buffer's size and pixel ratio, on a machine with a framebuffer the
-    tiles drawn and ignored, and the entries of group *emulator*: the
+    tiles drawn and ignored, the entries of group *emulator*: the
     share of cycles skipped, the one-pass share, drains a second and
-    host memory.
+    host memory; and the legend of origins.
 - **The View popover**, under `[*]`: the glow switch, the section tint
   switch, the help line (drag to orbit, wheel to zoom, double-click to
   reset), and the statement that the room, the DataVault, the display
@@ -1347,7 +1360,7 @@ manual layout check of section 11.6 confirms it.
 small tag "counted by cm2" and one of origin *emulator* the tag
 "emulator"; a value of the machine's own state carries none. The strip
 and the top bar have no room for tags, so their values give the origin
-in their tooltip. The Evidence tab's legend explains the three.
+in their tooltip. The Diagnostics tab's legend explains the three.
 
 **Style.** The bars are near-black at 72% opacity with light grey
 text, so the room shows through and the text stays readable over the
@@ -1446,8 +1459,6 @@ chosen by the entry's kind, unit and group:
   watches; and the machine rate, Δvalue / Δmodeled, per second of
   modeled time, the rate at the machine's own speed. With no modeled
   time in the window the machine rate is "-".
-- **An entry of group *evidence*** is shown as it stands, whatever its
-  kind: a count of inferences or warnings, not a rate.
 
 **Two figures without clutter.** The drawer shows a total's two rates
 in two columns headed once per table, "live /s" and "machine /s", never
@@ -1734,25 +1745,27 @@ D37).
 described word and no routine, the feed carries codes, and the page
 shows "no symbol file: give one with -y to see names".
 
-### 6.7 Evidence on the page
+### 6.7 The evidence, off the page
 
-The evidence is what the picture rests on: the readings of
+The evidence is what the picture and the run rest on: the readings of
 `design-panel.md` §5.2 that are not wholly established, the layout
-knobs, and the statement that decoration shows nothing. The page keeps
-all of it, in one tab:
+knobs, and the catalogue's group *evidence*, the run's inferences
+exercised and warnings. The page shows none of it, by the project
+owner's choice:
 
-- **The strip's link**, always shown while `model.json` lists readings:
-  "14 readings not established", and "Evidence >", which opens the
-  drawer at the Evidence tab. The number is the length of `readings`.
-- **The Evidence tab** lists every reading with its name, its label in
-  small capitals and its statement; then the knobs with their settings
-  under "Layout knobs (unknown)"; then the run's evidence, the entries
-  of group *evidence*: "inferences exercised: N" and "warnings: N",
-  both of origin *emulator*; then the legend of origins; then the
-  decoration statement, as the View popover also gives it.
-
-`evidence()` of `stats.js` returns the count and the list from
-`model.json`, and both the link and the tab use it (invariant S7).
+- **The readings and the knobs** keep their labels and sources in
+  `design-panel.md` §5.2 and the code that implements them;
+  `model.json` carries `readings` and `knobs`, and the page does not
+  read them.
+- **The group *evidence*** travels on the channel like every other
+  group, in the catalogue and in each statistics sample. Every lookup
+  of the catalogue in `stats.js` skips the entries of a hidden group,
+  and *evidence* is the one hidden group, so no table, card or derived
+  value uses them. The skip tests the entry's group, never its name, so
+  an entry the group gains is hidden with no edit of the page
+  (invariant S7).
+- **The statement that decoration shows nothing** is the View
+  popover's (section 6.1).
 
 ### 6.8 The framebuffer's card
 
@@ -1775,8 +1788,8 @@ room's colour display stays dark (`design-panel.md` P11).
 |---|---|
 | 1,100 and above | as section 6.1 shows |
 | 800 to 1,100 | the top bar's second identity line moves into the Machine tab; the sequencer cards drop their macroinstruction line; the drawer is 24rem |
-| 640 to 800 | the sparkline hides; the sequencer cards shrink to the state's dot and word and the input FIFO's meter; the machine card shows modeled time, MFLOPS and the evidence link; the drawer covers the whole width |
-| below 640 | the top bar keeps the title, the state badge and the speed's number; the strip keeps the evidence link and one line of state dots; the framebuffer's card starts folded |
+| 640 to 800 | the sparkline hides; the sequencer cards shrink to the state's dot and word and the input FIFO's meter; the machine card shows modeled time and MFLOPS; the drawer covers the whole width |
+| below 640 | the top bar keeps the title, the state badge and the speed's number; the strip keeps one line of state dots and hides the machine card; the framebuffer's card starts folded |
 
 Each row is one media query of `panel.css`; the markup does not change
 with the width, so no script follows the window's size except the
@@ -1857,7 +1870,6 @@ are specified in `design-panel.md` (§§5.5, 7.6). It uses:
 | `model.json` `machine` | `title`, `processors`, `sequencers`, `memory_bits`, `clock_hz`, `paced`, `framebuffer`, `configuration_sha256`, `configuration` | the top bar, the Machine tab, the speed's caption, the framebuffer's card |
 | `model.json` `machine.symbols` | `given`, `known`, `sha256` | the Machine and Microcode tabs |
 | `model.json` `statistics` | every entry | placing and formatting values (section 5.2) |
-| `model.json` `readings`, `knobs` | every entry | the Evidence tab and the strip's link |
 | event `frame` | `seq`, `cycle`, `time_ns`, `held`, `running`, `dropped`, `duty` | the view, the lights' mean duty, the badge (its `running` and `cycle`, section 6.1), Diagnostics |
 | event `stats` | `seq`, `host_ns`, `time_ns`, `cycle`, `dropped`, `values` | the window (sections 6.2, 6.3), the badge (section 6.1) |
 | event `microcode` | every field, the feed's included | the cards and the Microcode tab (sections 6.4, 6.5) |
@@ -1880,8 +1892,8 @@ JavaScriptCore as `test-orbit.js` runs `orbit.js`
 ```js
 // The catalogue entries the page names: the strip's cards, the speed's
 // caption and the machine card's derived values. An entry missing from
-// the catalogue leaves its line out; every other entry is shown in its
-// group's tab by its unit and kind alone.
+// the catalogue leaves its line out; every other entry of a group the
+// page shows is shown in its group's tab by its unit and kind alone.
 export const NAMED = Object.freeze({
 	runState: "run-state",
 	inputLevel: "ififo-level",
@@ -1947,9 +1959,13 @@ export function formatRate(perSecond) { /* -> string */ }
 export function formatBytes(n) { /* -> string */ }
 export function formatTime(timeNs) { /* -> "h:mm:ss.mmm" */ }
 
-// The evidence: the number of readings not established, every reading
-// in the model's order, and the layout knobs.
-export function evidence(model) { /* -> { count, readings, knobs } */ }
+// The indices of the catalogue's entries of group, in catalogue order;
+// none for a hidden group, of which evidence is the one (section 6.7).
+// Like entryIndex() and derived(), it skips a hidden group's entries.
+export function groupEntries(model, group) { /* -> [index] */ }
+
+// The index of the entry named name outside a hidden group, or -1.
+export function entryIndex(model, name) { /* -> index */ }
 
 // The lights' mean duty of a frame of duties, 0 to 1.
 export function meanDuty(duties) { /* -> number */ }
@@ -2274,7 +2290,8 @@ dispatch codes and names apart. The page's own tests stay few.
 
 | Requirement or invariant | Test |
 |---|---|
-| R1, R8-R11, R13, NF3, S7 | the manual checks (11.6) |
+| R1, R9-R11, R13, NF3 | the manual checks (11.6) |
+| R8, S7 | `groupEntries()`, `entryIndex()` and `derived()` under JavaScriptCore (11.2) |
 | R2, R6, S4, S5 | the glimpse's tests and the source check (11.3, 11.5) |
 | R3, S6 | `speed()` and `caption()` under JavaScriptCore (11.2) |
 | R4, R5, R12, R14 | `render()` and `derived()` under JavaScriptCore (11.2); the C tests of the counters (11.3) |
@@ -2315,6 +2332,12 @@ expected count. Elsewhere it is skipped with a message.
   without the activity rows gives no busy share and no opcode or part
   shares, and one without `flops` no MFLOPS: each line is left out, not
   shown as 0, and `render()` still renders every other entry.
+- **The groups.** `groupEntries()` gives a shown group's entries in
+  catalogue order and none of group *evidence*; an entry of that group
+  under another entry's name is skipped, and an entry named `inferences`
+  in a shown group is not. Entries of group *evidence* named `flops` and
+  `op-route` are not found by `entryIndex()` and add neither MFLOPS nor
+  busy cycles to `derived()` (S7).
 - **The feed.** `mergeFeed()` on the worked example's glimpses gives
   three items in front, then eight and a gap of 489; a glimpse that
   brings fewer entries than its new macroinstructions leaves a gap of
@@ -2457,8 +2480,7 @@ program, and once with the framebuffer:
 
 - **The layout** at window widths of 1,440, 1,100, 900, 700 and 600 CSS
   pixels: the rows of section 6.9 hold; at 1,280 × 800 the cabinet at
-  the start view lies clear of the bars; the strip's evidence link shows
-  at every width and opens the Evidence tab, which lists every reading.
+  the start view lies clear of the bars.
 - **The speed**: unpaced on the idle display, the caption reports the
   skipped share; with `-R` it reads about "1.0 x real time, paced"; at
   the end the average and the reason.

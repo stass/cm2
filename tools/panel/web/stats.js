@@ -13,8 +13,8 @@
 
 // The catalogue entries the page names: the strip's cards, the speed's
 // caption and the machine card's derived values. An entry missing from
-// the catalogue leaves its line out; every other entry is shown in its
-// group's tab by its unit and kind alone.
+// the catalogue leaves its line out; every other entry of a group the
+// page shows is shown in its group's tab by its unit and kind alone.
 export const NAMED = Object.freeze({
 	runState: "run-state",
 	inputLevel: "ififo-level",
@@ -25,6 +25,30 @@ export const NAMED = Object.freeze({
 	opPrefix: "op-",	// opcode rows: "op-" and the opcode's name
 	skipped: "cycles-skipped",
 });
+
+// The catalogue's groups the page shows nowhere. The channel carries the
+// evidence group (inferences exercised, warnings) like any other; the
+// page skips it by its group, whatever entries it holds.
+const HIDDEN_GROUPS = Object.freeze(["evidence"]);
+
+// Whether the page may use entry. Every lookup of the catalogue below
+// (groupEntries, entryIndex and derived's opcode rows) asks this first,
+// so an entry of a hidden group reaches no table, card or derived value,
+// whatever its name.
+function visible(entry) {
+	return !HIDDEN_GROUPS.includes(entry.group);
+}
+
+// The indices of the catalogue's entries of group, in catalogue order;
+// none for a hidden group.
+export function groupEntries(model, group) {
+	const indices = [];
+	model.statistics.forEach((entry, i) => {
+		if (visible(entry) && entry.group === group)
+			indices.push(i);
+	});
+	return indices;
+}
 
 // A run state's word, as cm2_seq_run_state_t numbers it.
 const RUN_STATES = ["reset", "halted", "running", "held"];
@@ -97,9 +121,10 @@ function valueSlot(model, index) {
 	return { start, count };
 }
 
-// The index of the entry named name, or -1.
+// The index of the visible entry named name, or -1.
 export function entryIndex(model, name) {
-	return model.statistics.findIndex((entry) => entry.name === name);
+	return model.statistics.findIndex((entry) => visible(entry) &&
+	    entry.name === name);
 }
 
 // Entry index's value for sequencer s (0 for one of the machine) in
@@ -195,8 +220,7 @@ export function caption(model, window, state, staleSeconds) {
 // - "state": the run state's word;
 // - "share": share, of the window's cycles, or null;
 // - "rate": live and machine, rates a second, each null without the time
-//   it divides by;
-// - "count": an entry of group evidence, as it stands.
+//   it divides by.
 // Before any sample every text is "-".
 export function render(model, window, index, s) {
 	const entry = model.statistics[index];
@@ -204,8 +228,6 @@ export function render(model, window, index, s) {
 	if (newest === undefined)
 		return { kind: "none", text: "-" };
 	const value = valueOf(model, newest, index, s);
-	if (entry.group === "evidence")
-		return { kind: "count", text: formatCount(value) };
 	if (entry.kind === "level") {
 		if (entry.unit === "state")
 			return { kind: "state",
@@ -266,7 +288,7 @@ export function derived(model, window) {
 	const nop = entryIndex(model, NAMED.opNop);
 	const opRows = [];
 	model.statistics.forEach((entry, i) => {
-		if (entry.name.startsWith(NAMED.opPrefix))
+		if (visible(entry) && entry.name.startsWith(NAMED.opPrefix))
 			opRows.push(i);
 	});
 	if (nop < 0 || span.cycles <= 0n)
@@ -320,13 +342,6 @@ export function meanDuty(duties) {
 	for (const d of duties)
 		sum += d;
 	return sum / (255 * duties.length);
-}
-
-// The evidence: the number of readings not established, every reading
-// in the model's order, and the layout knobs.
-export function evidence(model) {
-	return { count: model.readings.length, readings: model.readings,
-	    knobs: model.knobs };
 }
 
 // ---- Formats -----------------------------------------------------------

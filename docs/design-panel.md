@@ -72,8 +72,8 @@ Decisions every reader must know:
   DNS rebinding; like any local tool, it runs with the user's rights
   (sections 6.8, 10; the project owner's choice).
 - **The cabinet's geometry is one Ruby table** whose values carry their
-  labels; what the sources leave unknown is a knob, and the page lists
-  every value that is not established (sections 1.6, 5.6).
+  labels; what the sources leave unknown is a knob, and `model.json`
+  lists every reading that is not established (sections 1.6, 5.5, 5.6).
 - **The scene is data; the page draws it.** The cabinet's exterior comes
   from the geometry table and the room (its floor, ceiling and lamps, the
   DataVault, the display, the front end and the camera's limits) from a
@@ -178,7 +178,7 @@ whose glow spreads across the window (manual
 §11.4, "Appearance"; section 5.2, readings D6 and D7). The picture rests
 on photographs, which give shapes, proportions and colours but no
 dimensions, so most of its numbers are estimates or display choices, and
-the page lists them as such.
+section 5.2 labels them as such.
 
 Four constraints of the architecture shape the design:
 
@@ -424,12 +424,12 @@ known pattern (manual §11.4, "Defaults").
 | F2 | Keep, per light, its lit cycles, exact at every view's cycle, idle skipping included, and read them through a view (sections 5.1, 6.2). |
 | F3 | No guest action reads a light: the lights drive no bus and no sense output, raise no stop or error, record no inference, and no step function can read their state (section 4, P1). |
 | F4 | Take frames at most 60 times per second of host time, each giving every light its duty over the cycles since the previous frame and naming the sequencers that run, and end a run with the final frame and the run's state (sections 6.3, 6.5). |
-| F5 | Show the cabinet in three dimensions in a browser on the local host, each light at its position with its duty as brightness, filling the window, with the machine's identity, the effective clock, the run's state and the frames dropped around it, and every reading the picture rests on that is not established one click away with their number always shown (sections 6.10, 6.11, 7.6; `design-panel-page.md` §§6.1, 6.7). |
+| F5 | Show the cabinet in three dimensions in a browser on the local host, each light at its position with its duty as brightness, filling the window, with the machine's identity, the effective clock, the run's state and the frames dropped around it (sections 6.10, 6.11, 7.6; `design-panel-page.md` §6.1). |
 | F6 | Pace modeled time to host time on request (`-R`), off by default (section 6.6). |
 | F7 | Host the panel and pacing in `cm2-emu serve` and `cm2-emu replay`, and spawn the viewer from the launcher's `cm2 run`, `cm2 restore` and `cm2 replay` (sections 6.9, 7.4). |
 | F8 | Show the configured machine: its lights at their positions, the positions of chips outside it dark, its sections distinguishable; refuse a model the geometry table lacks (sections 5.5, 5.6). |
 | F9 | Give the viewer no way to change the machine or the run (section 4, P5; section 10). |
-| F10 | Draw the cabinet as the photographs show it, eight subcubes with doors, recessed bands and a plinth, in a machine room of the period (raised floor, suspended ceiling, fluorescent lamps) holding THIELPH's arrangement: the DataVault beside the cabinet, a colour display on a ledge, and the front end; every drawn value that is not established is a labelled reading the page lists, and no decoration shows machine state (sections 5.2, 5.6, 5.7, 6.11; P11). |
+| F10 | Draw the cabinet as the photographs show it, eight subcubes with doors, recessed bands and a plinth, in a machine room of the period (raised floor, suspended ceiling, fluorescent lamps) holding THIELPH's arrangement: the DataVault beside the cabinet, a colour display on a ledge, and the front end; every drawn value that is not established is a labelled reading that `model.json` lists, and no decoration shows machine state (sections 5.2, 5.6, 5.7, 6.11; P11). |
 | F11 | Draw a lit light as a small red dome glowing through the window, its radiance proportional to its duty, its core red, and an unlit light invisible; offer a switch that turns the glow off (sections 5.2, 6.11). |
 | F12 | Let the camera orbit and zoom around the cabinet without ever leaving the room, entering a solid or jumping, starting from THIELPH's three-quarter view with the display and its ledge in sight (sections 5.7, 6.11; P12). |
 | F13 | On a machine with a framebuffer, carry its picture to the page as the tiles of 32 × 32 RGB pixels that changed, and show the latest version of each in a card over the view's corner, within about two frames of the check that finds the picture changed (`design-framebuffer.md` R7; sections 5.4, 6.3, 6.8, 6.10; `design-panel-page.md` §6.8). |
@@ -1144,8 +1144,8 @@ label; its evidence follows the table. The machine readings (L) decide
 the lights' state; the display readings (D) decide only the picture.
 None is an entry of the inference registry, because the lights are
 observation-only (design §1.2, D7). Each is labelled in the comment of
-the one function or table that implements it, and the page lists every
-reading that is not wholly established (section 5.5).
+the one function or table that implements it, and `model.json` lists
+every reading that is not wholly established (section 5.5).
 
 | # | Reading | Choice | Label |
 |---|---|---|---|
@@ -1818,8 +1818,10 @@ Numbers are plain JSON numbers: every value is below 2^53. The fields:
   and 3 and `symbols_sha256` (`sha256` empty when none was given); every
   reading of section 5.2 that is not wholly established,
   with its label and a one-sentence statement; and the knob settings.
-  The last two come from `layout.rb`, so the page's legend cannot drift
-  from the code.
+  The last two come from `layout.rb`, so they cannot drift from the
+  code; they record what the picture rests on for a reader of the
+  document, and the page does not show them (`design-panel-page.md`
+  §6.7).
 - **`statistics`**: CATALOGUE's entries in order, each field as a word:
   `unit` one of `count`, `cycles`, `words`, `bytes`, `state`; `kind`
   `total` or `level`; `origin` `machine`, `counted` or `emulator`;
@@ -3643,9 +3645,9 @@ bloom pass share one instance of three.js. The page:
 2. **Builds its layers** over the view, the top bar, the strip, the
    drawer, the View popover and on a machine with a framebuffer the
    picture's card, as `design-panel-page.md` §6 specifies them: the
-   identity, the configuration, the readings and the knobs as text set
-   through `textContent`, never as markup. The page has no knowledge of
-   the CM-2 beyond what the document says.
+   identity and the configuration as text set through `textContent`,
+   never as markup. The page has no knowledge of the CM-2 beyond what
+   the document says.
 3. **Creates the view** (section 6.11). A browser without WebGL 2 or
    without a colour-renderable floating-point format gets a message that
    names what is missing; the text and the run's numbers work without
@@ -4889,10 +4891,10 @@ nothing has been done that a retry would repeat.
 ### 9.2 Diagnostics
 
 - **The page** shows the machine's identity, the configuration and its
-  hash, the readings that are not established and the knob settings, the
-  speed, the run's state, and in its Diagnostics tab the frames and
-  samples dropped, the channel's last sequence number, the last frame's
-  cycle and modeled time and the emulator's statistics
+  hash, the speed, the run's state, and in its Diagnostics tab the
+  frames and samples dropped, the channel's last sequence number, the
+  last frame's cycle and modeled time and the statistics of group
+  *emulator*
   (`design-panel-page.md` §6.1). A maintainer comparing two runs
   compares these numbers. For the picture it shows the drawing
   buffer's size and the pixel ratio it chose, and the glow switch lets a
@@ -5683,10 +5685,10 @@ On the primary host, in current Safari, Chrome and Firefox:
   primary host refuses the hashed map, the design falls back to the
   on-disk import patch of section 15.14, a design change recorded there.
 - **The page.** It renders the scene; the console shows no three.js
-  warning; the readings and knobs are listed; with a test program or a
-  cold-booted machine the lights change; dark positions and the middle
-  slots are dark; the section tint distinguishes four sections; a
-  stopped run shows its reason and the held lights, and the page stops
+  warning; with a test program or a cold-booted machine the lights
+  change; dark positions and the middle slots are dark; the section
+  tint distinguishes four sections; a stopped run shows its reason and
+  the held lights, and the page stops
   requesting events.
 - **The picture against the photographs**, from the reader's own copies
   of THIELPH, MIMMSPH and ICMPH, at the start view with a 64K machine on
@@ -5734,8 +5736,8 @@ On the primary host, in current Safari, Chrome and Firefox:
   page open and with a blank tab. The numbers go into
   host-measurements.md (section 12.4).
 - **No WebGL 2.** With WebGL turned off in the browser's settings, the
-  page names the missing capability and still shows the machine, the
-  readings and the run.
+  page names the missing capability and still shows the machine and
+  the run.
 
 **An optional screenshot loop** helps the tuning and is not part of
 `make check`: headless Chrome with SwiftShader renders the start view to
@@ -6413,7 +6415,7 @@ constants of the page's script, with `model.json` carrying only the
 machine and the cabinet. It is a smaller document and one table fewer.
 It lost because the camera's layout conditions would then be checkable
 only in a browser; the display choices would live outside the labelled
-tables the page's legend is built from; and a correction of the
+tables, where each value carries its reading; and a correction of the
 DataVault's size would change the page's code instead of a table. The
 page keeps what is a camera's: exposure, tone curve and glow.
 
@@ -6504,7 +6506,7 @@ the two steps' lights at every strobe (section 11.4).
 |---|---|---|---|
 | Reading L1 is wrong (the strobe captures the Global-latch from before its STORE), so the chip-number planes show their complements | medium | low: the picture only | one line of `lights_lit_word()`; the pinned display test (section 11.3) shows it at once |
 | A board drawing or a closer look gives the strip another geometry (another housing count, or the chip light in the upper place) | low | low: the picture only | the strip's chip-light offsets and its other LEDs are table parameters (section 5.6) |
-| The knobs' defaults put chips in the wrong places | high | low: the picture only | the page lists the knobs as unknown; a photograph of the display after cold boot settles them (section 1.6) |
+| The knobs' defaults put chips in the wrong places | high | low: the picture only | section 5.2 labels the knobs as unknown; a photograph of the display after cold boot settles them (section 1.6) |
 | The display's counted wait keeps the machine busy while it waits, whether or not anything watches | low: `design-sequencer.md` §6.9 skips it | medium: batch runs pay for idle modeled time | the skip's eligibility belongs to `design-sequencer.md`; `fe-idle-blink` measures it (section 6.7) |
 | Pacing's sleeps lengthen QEMU's wait per frame | low | low: a wait lasts at most one quantum plus one bus timeout, about 1.2 ms | the bound of section 6.6, which a pacing unit test checks; gate FR is measured with and without `-R` |
 | A request-reader bug in the viewer that lets a request run code | low | high: the user's rights, as with any local tool (section 10.3) | property tests; the token and the Host check keep most requests out; Ruby is memory-safe |

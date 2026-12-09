@@ -122,7 +122,6 @@ function buildPage(model) {
 	buildMachineTab(model, page);
 	buildActivityTab(model, page);
 	buildMicrocodeTab(model, page);
-	buildEvidence(model, page);
 	buildDiagnostics(model, page);
 	followControls(page);
 	return page;
@@ -188,12 +187,6 @@ function buildMachineCard(model, page) {
 	};
 	figures.append(page.machineCard.time, page.machineCard.cycles,
 	    page.machineCard.flops, page.machineCard.busy);
-	const evidence = stats.evidence(model);
-	const link = byId("evidence-link");
-	link.append(element("span", "evidence-count", evidence.count +
-	    " readings not established"), element("span", "evidence-go",
-	    "Evidence \u203a"));
-	link.hidden = evidence.count === 0;
 }
 
 // A row of figures for entry index and sequencer s, appended to table:
@@ -232,11 +225,7 @@ function addFigureHead(table) {
 // The rows of every entry of group, for each sequencer where an entry is
 // scoped per sequencer, under a heading per sequencer.
 function addGroupRows(model, page, table, group) {
-	const indices = [];
-	model.statistics.forEach((entry, i) => {
-		if (entry.group === group)
-			indices.push(i);
-	});
+	const indices = stats.groupEntries(model, group);
 	if (indices.length === 0)
 		return false;
 	addFigureHead(table);
@@ -364,30 +353,6 @@ function buildMicrocodeTab(model, page) {
 	}
 }
 
-function buildEvidence(model, page) {
-	const evidence = stats.evidence(model);
-	const list = byId("readings");
-	for (const reading of evidence.readings) {
-		const item = element("li");
-		item.append(element("span", "reading-name", reading.name), " ",
-		    element("span", "reading-label", reading.label), " ",
-		    element("span", "", reading.statement));
-		list.append(item);
-	}
-	const knobs = byId("knobs");
-	addPair(knobs, "strip order", evidence.knobs.strip_order);
-	addPair(knobs, "rear faces mirrored", evidence.knobs.rear_mirrored ?
-	    "yes" : "no");
-	evidence.knobs.subcube_position.forEach((where, subcube) => {
-		addPair(knobs, "subcube " + subcube, where.side + ", " +
-		    (where.level === 0 ? "lower" : "upper") + " level, " +
-		    (where.column === 0 ? "left" : "right") +
-		    " column seen from the front");
-	});
-	if (!addGroupRows(model, page, byId("evidence-figures"), "evidence"))
-		byId("evidence-figures").hidden = true;
-}
-
 function buildDiagnostics(model, page) {
 	const list = byId("diagnostics");
 	const d = page.diagnostics;
@@ -438,10 +403,6 @@ function followControls(page) {
 	for (const tab of document.querySelectorAll("[role=tab]"))
 		tab.addEventListener("click", () =>
 		    selectTab(tab.id.slice("tab-".length)));
-	byId("evidence-link").addEventListener("click", () => {
-		selectTab("evidence");
-		setDrawer(true);
-	});
 	// Escape closes the topmost of the popover and the drawer.
 	document.addEventListener("keydown", (event) => {
 		if (event.key !== "Escape")

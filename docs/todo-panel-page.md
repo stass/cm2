@@ -54,3 +54,10 @@ file is linked from [TODO.md](../TODO.md); closed items are deleted.
   `-y`; MFLOPS with a Paris program, once step 6 counts
   them; and the frame-rate check with the drawer open on the Activity
   tab.
+- **[Low] The drawer updates its hidden tabs** (`tools/panel/web/panel.js`
+  `update()`; section 6.9, "Updates"). The design updates the Activity
+  and Microcode tabs only while they are shown, but `update()` refreshes
+  every table of figures and the Microcode tab whenever the drawer is
+  open, and `page.openTab` is written and never read. Gate the two by
+  the open tab, or state the cheaper rule in the design if the cost
+  does not matter.

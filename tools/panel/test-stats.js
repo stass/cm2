@@ -10,7 +10,7 @@
 
 import {
 	admit, average, caption, decodeStats, derived, formatMhz, formatRatio,
-	formatTime, mergeFeed, render, speed
+	entryIndex, formatTime, groupEntries, mergeFeed, render, speed
 } from "./web/stats.js";
 
 const failures = [];
@@ -141,14 +141,44 @@ near("a total in cycles as its share of the window's cycles",
     render(every, rateWindow, 3, 0).share, 0.5);
 expect("bytes in binary units", render(every, rateWindow, 4, 0).text,
     "1 MiB");
-expect("an entry of group evidence as it stands",
-    render(every, rateWindow, 5, 0).text, "9");
 const opNop = render(every, rateWindow, 6, 0).share;
 const opLls = render(every, rateWindow, 7, 0).share;
 const shown = derived(every, rateWindow);
 near("a section's opcode shares and not clocked sum to 1",
     opNop + opLls + shown.notClocked[0], 1);
 expect("nothing before a sample", render(every, [], 0, 0).text, "-");
+
+// ---- Groups ------------------------------------------------------------
+
+expect("a group's entries in catalogue order",
+    groupEntries(every, "emulator"), [3, 4]);
+expect("the evidence group shows nowhere", groupEntries(every, "evidence"),
+    []);
+// Names swapped across groups: the group decides, never the name.
+const swappedNames = modelOf([
+	entry("inferences", "count", "total", "emulator", "machine"),
+	entry("host-memory", "bytes", "level", "evidence", "machine"),
+]);
+expect("an evidence name in a shown group is shown",
+    groupEntries(swappedNames, "emulator"), [0]);
+expect("any name in the evidence group is skipped",
+    groupEntries(swappedNames, "evidence"), []);
+// An evidence-group entry under a name the page looks up, or under an
+// opcode row's prefix, reaches no lookup and no derived value.
+const evidenceNamed = modelOf([
+	entry("op-nop", "cycles", "total", "activity", "sequencer"),
+	entry("op-lls", "cycles", "total", "activity", "sequencer"),
+	entry("flops", "count", "total", "evidence", "machine"),
+	entry("op-route", "cycles", "total", "evidence", "machine"),
+]);
+expect("a looked-up name in the evidence group is not found",
+    entryIndex(evidenceNamed, "flops"), -1);
+const evidenceDerived = derived(evidenceNamed, windowOf([
+	sample(0, 0, 0, [0, 0, 0, 0]),
+	sample(2000, 500, 1000, [600, 400, 5000000, 1000]),
+]));
+expect("and adds neither MFLOPS nor busy cycles",
+    [evidenceDerived.mflops, evidenceDerived.busy], [undefined, 0.4]);
 
 // ---- Derived values ----------------------------------------------------
 
