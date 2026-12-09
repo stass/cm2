@@ -92,7 +92,17 @@ time, and are skipped with a message when the variable is unset:
   guest and runs it under `cmattach` on the machine of 8,192 processors,
   starts *Lisp, cold boots the machine from it and runs TMC's cellular
   automaton example, and removes the image; the inputs themselves are
-  only read. The test takes about five minutes on the primary host.
+  only read. With the optional tapes in the directory it also runs TMC's
+  C* maze example, links `julia.cs` against CMSR and a C* program
+  against Prism's library, and runs that under `prism -C`.
+- `CM2_XVFB`: an Xvfb program, such as Homebrew's `/opt/homebrew/bin/Xvfb`
+  (`brew install xorg-server`). With it the image builder's end-to-end
+  test starts a private Xvfb with an 8-bit screen on a free display,
+  boots the image with the guest network, and checks the pictures
+  `julia` and *Graphics' `test-draw-circles` draw on it, read from the
+  screen file Xvfb writes; it stops the server at its end. The test
+  takes about 12 minutes on the primary host with every optional tape
+  and `CM2_XVFB`.
 - `CM2_STARLISP_BAND`: TMC's *Lisp band `starlisp` for the sun4. The
   Lisp cold-boot scenario, which also needs `CM2_QEMU` and
   `CM2_COLDBOOT_DISK`, packs a copy of it onto an exchange disk, boots a
@@ -123,6 +133,11 @@ name:
 | `cmss61.zip` | the CM System Software 6.1 base tapes, 296,751,809 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
 | `cmss611.zip` | CMOST 6.1.1, 60,615,199 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
 | `cmss612.zip` | the CMOST 6.1.2 tape, 124,283,886 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
+| `cstar603.zip` | optional: the C* 6.0.3 tape, 2,615,366 bytes | Bitsavers' mirror, `http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` |
+| `graphics20.zip` | optional: the CM Graphics 2.0 tape, 18,754,737 bytes | the same |
+| `prism12.zip` | optional: the Prism 1.2 tape, 7,875,701 bytes | the same |
+
+Without an optional file the build leaves its package out and says so.
 
 With `CM2_QEMU` naming the cm2-qemu installation and `cm2-emu` built:
 
@@ -142,7 +157,11 @@ the CM runtime, configured for the machine of the configuration, with
 its programs in `/usr/local/bin` and its headers as `/usr/include/cm`;
 Thinking Machines' Lisp bands in `/home/cm-bands`, each linked into
 `/usr/local/bin`; TMC's `/cm` tree of Lisp sources and examples; and the
-C/Paris examples in `/usr/cm/examples`. Root's password is empty.
+C/Paris examples in `/usr/cm/examples`. With the optional tapes it also
+holds C* 6.0.3 in `/home/cs`, CM Graphics' CMSR library and cmdisplay
+programs in `/home/cm-viz-rts-2005`, and Prism 1.2 in `/home/prism`,
+each linked into `/usr/local` as Thinking Machines' installers link
+them. Root's password is empty.
 
 **Starting *Lisp.** Boot the image (`cm2 run -c
 tools/frontend/conf/cm2-8k.conf -g IMAGEDIR`), log in as `root` on the
@@ -178,6 +197,41 @@ examples are in `/cm/starlisp/interpreter/f6101`; for example
 runs a cellular automaton and prints its grid. *Lisp's graphics need
 an X display, as [The guest network and X](#the-guest-network-and-x)
 describes.
+
+**C\*, CMSR and Prism.** On an image built with the optional tapes, the
+C* driver is `/usr/local/bin/cs` (root's shell does not search
+`/usr/local/bin`; add it to `PATH` or type the full path). TMC's
+examples are in `/home/cs/examples`:
+
+```sh
+cd /usr/tmp
+/usr/local/bin/cs -o maze /home/cs/examples/maze.cs
+./maze < /home/cs/examples/themaze
+```
+
+prints the 128 by 128 maze with its shortest path marked. `cs -sim`
+builds a program for the C* simulator, which runs without the CM. A
+CMSR program links with `-lcmsr-cs -lX11`, as `julia.cs` says:
+
+```sh
+/usr/local/bin/cs -o julia /home/cs/examples/julia.cs -lcmsr-cs -lX11
+DISPLAY=host:1 ./julia
+```
+
+At its menu type `D`, the X display in `DISPLAY`; after a few minutes
+the picture appears, and Return ends the program. `cmdisplay-cbars` and
+`cmdisplay-grid` in `/usr/local/bin` draw CM Graphics' test patterns.
+Prism's command mode needs no X display: compile with `cs -g` and run
+
+```sh
+/usr/local/bin/prism -C ./prog
+```
+
+then `run` and `quit` at its `(prism)` prompt. Prism reports at its
+start that it cannot read its help database: its resources name
+Thinking Machines' own directories, as shipped, so its help and on-line
+documents are not found. Without `-C`, Prism opens its Motif window on
+the display in `DISPLAY` (untested with cm2).
 
 ## The guest network and X
 
@@ -258,6 +312,15 @@ cm2's runs used, in `DISPLAY` and in \*Graphics' window, for example
 - XQuartz's own 256-colour mode (Settings, Output, Colors, "256
   colors", which takes effect when XQuartz restarts) would give an
   8-bit screen without Xephyr. It is untested with cm2.
+- Xvfb, an X server that shows nothing, gives an 8-bit PseudoColor
+  screen too: `Xvfb :1 -listen tcp -screen 0 1152x900x8 -fbdir DIR`
+  writes the screen to `DIR/Xvfb_screen0`, an `xwd` dump. Like Xephyr,
+  started without `-auth` it admits every connection from this
+  computer's own addresses, so any local program, and the guest, can
+  use it while it runs.
+  The image builder's end-to-end test draws on one (`CM2_XVFB`, under
+  [Building and testing](#building-and-testing)); CMSR's `julia` and
+  *Graphics' circles draw there as on the screens above.
 
 **Images and other disks.** Images that `cm2-mkimage` builds carry the
 network's files, `/etc/hostname.le0`, `/etc/hosts` and `/etc/netmasks`,

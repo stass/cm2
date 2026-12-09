@@ -742,6 +742,14 @@ history records them.
   hash and every recipe member's, and takes seconds is not written; only
   `test-mkimage-build.rb` reads the real tapes, as part of a whole
   build.
+- **[Low] Front end: Prism beyond running a program is untried**
+  (`tools/frontend/cm2-mkimage` `lay_out_prism()`;
+  `docs/design-frontend.md` §6.9). On an image built with Prism 1.2,
+  `test-mkimage-build.rb` runs a program compiled with `cs -g` under
+  `prism -C`. Its Motif window over X, breakpoints and stepping (which
+  rest on `ptrace` in the guest), and the performance data of `cs
+  -cmprofile` have not been tried; try them on an 8-bit Xvfb or Xephyr
+  and record what works in the research survey.
 - **[Low] Front end: the exact-stamp rule for DETACH lives in the
   session, not the funnel** (`src/felink/session.c` `handle_detach()`;
   `src/frontend/funnel.c` `fe_end_time_valid()`;

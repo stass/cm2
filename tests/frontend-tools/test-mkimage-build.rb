@@ -20,10 +20,25 @@
 # gives, attaches the machine, cold boots it, sums the processors'
 # addresses, and runs TMC's cellular automaton example from the image's
 # /cm tree, whose two grid sums must be those the research runs
-# measured. The run must end cleanly.
+# measured.
 #
-# The test is skipped when either variable is unset. It takes about
-# five minutes on the primary host.
+# When the media directory also holds the optional tapes, the image has
+# C*, CM Graphics and Prism, and the run checks them: TMC's maze
+# example compiles and prints research run A's maze; TMC's julia.cs
+# links against CMSR; cs -g links a C* program with Prism's library,
+# and prism -C runs it on the machine. Each is skipped, with a message,
+# when the image lacks its package. With CM2_XVFB naming an Xvfb
+# program, such as Homebrew's /opt/homebrew/bin/Xvfb from xorg-server,
+# the test starts a private Xvfb with one 8-bit screen, runs the
+# acceptance run with the guest network (-N), and checks the pictures
+# julia and *Graphics' test-draw-circles draw there, read from the
+# screen file Xvfb writes; the Xvfb is stopped at the end. Without
+# CM2_XVFB the pictures are skipped with a message. The run must end
+# cleanly.
+#
+# The test is skipped when CM2_QEMU or CM2_MEDIA_DIR is unset. It takes
+# about 12 minutes on the primary host with every optional tape and
+# CM2_XVFB, most of it the build and julia's picture.
 #
 # The image and the guest's console are historical material. The output
 # lies in a private temporary directory under /tmp, which the test
@@ -31,6 +46,8 @@
 # the console transcript, escaped, as e2e-support.rb says.
 
 require_relative "coldboot-support"
+require "digest"
+require "socket"
 
 TEST_NAME = "test-mkimage-build"
 MKIMAGE = File.join(TOOLS_DIR, "cm2-mkimage")
@@ -167,8 +184,12 @@ def check_image_directory(output)
   build_info = File.join(output, "build-info")
   check("build-info names no host path",
         File.file?(build_info) && !File.read(build_info).include?(SCRATCH_PARENT))
-  inputs = File.file?(build_info) ? File.read(build_info).lines.grep(/\Ainput /).size : 0
-  check("build-info names the four inputs", inputs == 4, inputs.to_s)
+  inputs = built_from(output)
+  check("build-info names the four required inputs, and each input once",
+        (%w[sunos-cd cmss61 cmss611 cmss612] - inputs).empty? &&
+          inputs.uniq.size == inputs.size,
+        inputs.inspect)
+  puts "built from: #{inputs.join(' ')}"
 end
 
 # At the root shell of the acceptance run: type the program, compile it
@@ -244,10 +265,332 @@ def run_starlisp(console)
   run_lisp_steps(console, STARLISP_STEPS, deadline)
 end
 
-# The acceptance run: a batch run of the image, multi-user.
-def acceptance_run(scratch, image)
+# ---- the optional packages ------------------------------------------------
+
+# The media build-info names as inputs (design-frontend.md section 6.9),
+# by name.
+def built_from(output)
+  path = File.join(output, "build-info")
+  return [] unless File.file?(path)
+
+  File.read(path).lines.grep(/\Ainput /).map { |line| line.split[1] }
+end
+
+# The C* driver as the image links it, TMC's examples as it installs
+# them, and where the checks build their programs.
+CS = "/usr/local/bin/cs"
+CS_EXAMPLES = "/home/cs/examples"
+CS_WORK = "/usr/tmp"
+# A compile and link of one of TMC's examples took under 10 s on the
+# primary host (measured with this test's commands); the bound is for
+# a loaded host.
+CS_COMPILE_LIMIT_S = 120
+
+# TMC's maze example, run on its own maze, prints the attach banner and
+# the 128 lines of the 128 by 128 maze with the shortest path from (0,0)
+# to (15,15) marked: 132 lines in all, each ended by a line feed. They
+# are research run A's maze.out without its first two lines, the run
+# time's notice that it updated the configuration database
+# (historical/qemu/runs/apps-1, A-cs8k/out/r/maze.out; research survey
+# section 66, finding 2, checked the path against a breadth-first search
+# on the host). Those 132 lines are byte for byte run A's mazealt.out,
+# from TMC's other version of the program, whose SHA-256 MAZE_SHA256 is.
+# It runs in about 30 s.
+MAZE_LINES = 132
+MAZE_SHA256 = "44c4a4cf7bb4b7d67006a084d2f15c5d8e474e1079a10f95d364b47f73227c2d"
+MAZE_RUN_LIMIT_S = 300
+
+# Run cs with args in CS_WORK and return its CommandResult.
+def run_cs(console, args)
+  console.run_command("cd #{CS_WORK} && #{CS} #{args}", timeout: time_bound(CS_COMPILE_LIMIT_S))
+end
+
+# C*: TMC's maze example compiles and prints its maze; with CM Graphics,
+# TMC's julia.cs links against CMSR and TMC's Xlib with the command its
+# header gives; with Prism, a C* program compiled with -g links Prism's
+# library, and prism -C runs it on the machine. Returns whether julia was
+# built.
+def run_cstar(console, media)
+  maze = run_cs(console, "-o maze #{CS_EXAMPLES}/maze.cs")
+  check("cs compiles TMC's maze example", maze.status.zero?, maze.output)
+  if maze.status.zero?
+    # TMC's main ends without a return value, so the program's status is
+    # not judged beyond its ending by exit rather than by a signal.
+    ran = console.run_command("./maze < #{CS_EXAMPLES}/themaze > maze.out 2>&1",
+                              timeout: time_bound(MAZE_RUN_LIMIT_S))
+    shown = console.run_command("cat maze.out", timeout: time_bound(COMMAND_LIMIT_S))
+    lines = shown.output.lines(chomp: true)
+    check("maze prints research run A's maze and path",
+          ran.status < 128 && shown.status.zero? && lines.size == MAZE_LINES &&
+            Digest::SHA256.hexdigest(lines.map { |line| "#{line}\n" }.join) == MAZE_SHA256,
+          "status #{ran.status}: #{lines.first(6).inspect}")
+  end
+  run_prism(console) if media.include?("prism12")
+  return false unless media.include?("graphics20")
+
+  julia = run_cs(console, "-o julia #{CS_EXAMPLES}/julia.cs -lcmsr-cs -lX11")
+  check("cs links TMC's julia.cs with -lcmsr-cs -lX11", julia.status.zero?, julia.output)
+  julia.status.zero?
+end
+
+# A C* program of ours for Prism: the sum of the coordinates of a shape
+# of 8,192 positions, 0 + 1 + ... + 8,191, which Prism runs.
+PRISM_PROGRAM = <<~CSTAR
+  #include <stdio.h>
+  shape [8192]s;
+  main() { int:s x; with (s) { x = pcoord(0); printf("%d%c", (+= x), 10); } return 0; }
+CSTAR
+PRISM_SUM = "33550336"
+PRISM_LIMIT_S = 120
+
+# cs -g links Prism's library into the program, and Prism's command
+# mode, given "run" and "quit" on its standard input, runs it on the
+# machine: it prints the program's sum and the program's exit. Prism
+# also reports errors this check does not judge: that it cannot read its
+# help database, since the image keeps TMC's resources as shipped, and
+# that it cannot restore a terminal its input is not.
+def run_prism(console)
+  type_file(console, "#{CS_WORK}/sum.cs", PRISM_PROGRAM)
+  linked = run_cs(console, "-g -o sum sum.cs")
+  check("cs -g links a C* program with Prism's library", linked.status.zero?, linked.output)
+  return unless linked.status.zero?
+
+  ran = console.run_command("(echo run; echo quit) | /usr/local/bin/prism -C sum",
+                            timeout: time_bound(PRISM_LIMIT_S))
+  lines = ran.output.lines(chomp: true)
+  check("prism -C starts, runs the program on the machine and quits",
+        ran.status.zero? && lines.include?("Welcome to Prism, Version 1.2.") &&
+          lines.include?(PRISM_SUM) && lines.include?("program exited with 0"),
+        ran.output)
+end
+
+# ---- pictures on a private Xvfb ---------------------------------------------
+
+# The X server of the picture checks: Xvfb, the program CM2_XVFB names,
+# with one 8-bit screen, PseudoColor by default, as *Graphics needs
+# (research survey section 69), listening on TCP so that the guest
+# reaches it through the guest network as host:D, and writing its
+# screen to a file in XWD format. Started without -auth, it admits
+# connections from this computer's own addresses, 127.0.0.1 among them,
+# where QEMU opens the guest's (research survey section 69, finding 1,
+# for the same server code in Xephyr; measured with Xvfb): the guest
+# and any local program can use it while the test runs, other hosts
+# cannot. It holds only the test's pictures. The display number is the
+# first free one from XVFB_FIRST_DISPLAY.
+XVFB_SCREEN = "1152x900x8"
+XVFB_WIDTH = 1152
+XVFB_HEIGHT = 900
+XVFB_FIRST_DISPLAY = 37
+XVFB_DISPLAYS = 20
+XVFB_START_LIMIT_S = 10
+
+Xvfb = Data.define(:pid, :display, :screen_path)
+
+# Start Xvfb on the first free display; returns its Xvfb, or nil. A
+# server that ended, or whose screen file is missing, did not start:
+# another one may hold the display. A server started is stopped again
+# unless it is returned, whatever ends the wait.
+def start_xvfb(scratch)
+  fbdir = File.join(scratch, "xvfb")
+  Dir.mkdir(fbdir, 0o700)
+  program = ENV.fetch("CM2_XVFB")
+  XVFB_DISPLAYS.times do |offset|
+    display = XVFB_FIRST_DISPLAY + offset
+    next if File.exist?("/tmp/.X#{display}-lock") || port_open?(6000 + display)
+
+    pid = Process.spawn([program, program], ":#{display}", "-listen", "tcp",
+                        "-screen", "0", XVFB_SCREEN, "-fbdir", fbdir,
+                        in: File::NULL, out: File::NULL,
+                        err: File.join(scratch, "xvfb-#{display}.err"))
+    xvfb = Xvfb.new(pid: pid, display: display,
+                    screen_path: File.join(fbdir, "Xvfb_screen0"))
+    started = false
+    begin
+      started = wait_until(XVFB_START_LIMIT_S) do
+        port_open?(6000 + display) && File.file?(xvfb.screen_path) &&
+          Process.wait(pid, Process::WNOHANG).nil?
+      end
+      return xvfb if started
+    ensure
+      stop_xvfb(xvfb) unless started
+    end
+  end
+  check("Xvfb starts on a free display", false)
+  nil
+end
+
+def port_open?(port)
+  TCPSocket.new("127.0.0.1", port).close
+  true
+rescue SystemCallError
+  false
+end
+
+# Stop xvfb: TERM, then KILL if it has not ended within
+# XVFB_START_LIMIT_S.
+def stop_xvfb(xvfb)
+  Process.kill("TERM", xvfb.pid)
+  return if wait_until(XVFB_START_LIMIT_S) { Process.wait(xvfb.pid, Process::WNOHANG) }
+
+  Process.kill("KILL", xvfb.pid)
+  Process.wait(xvfb.pid)
+rescue Errno::ESRCH, Errno::ECHILD
+  nil
+end
+
+# The screen file: an XWD dump (X11/XWDFile.h): a header of 25 32-bit
+# big-endian words, the first its own length with the window name; the
+# colormap, 12 bytes per entry; then the pixels, a row of bytes_per_line
+# bytes each. The checks read an 8-bit ZPixmap screen of Xvfb's size and
+# take its pixel values, which on a PseudoColor screen are colormap
+# indices; returns them as one string, row by row, or nil when the file
+# is not such a screen.
+XWD_VERSION = 7
+XWD_ZPIXMAP = 2
+
+def screen_pixels(path)
+  data = File.binread(path)
+  return nil if data.bytesize < 100
+
+  words = data.unpack("N25")
+  header_bytes, version, format, depth, width, height = words[0, 6]
+  bits_per_pixel, bytes_per_line, colors = words[11], words[12], words[19]
+  return nil unless version == XWD_VERSION && format == XWD_ZPIXMAP && depth == 8 &&
+                    bits_per_pixel == 8 && width == XVFB_WIDTH && height == XVFB_HEIGHT &&
+                    bytes_per_line >= width
+
+  start = header_bytes + colors * 12
+  return nil if data.bytesize < start + bytes_per_line * height
+
+  Array.new(height) { |row| data.byteslice(start + row * bytes_per_line, width) }.join
+end
+
+# What a screen shows, for its check: the number of pixels other than 0,
+# the screen's background (measured: Xvfb's empty 8-bit screen is all
+# 0), and the SHA-256 of every pixel.
+Picture = Data.define(:drawn, :sha256)
+
+def picture(pixels)
+  Picture.new(drawn: pixels.bytesize - pixels.count("\0"),
+              sha256: Digest::SHA256.hexdigest(pixels))
+end
+
+# Read the screen every SCREEN_POLL_S seconds until it shows expected or
+# limit_s seconds, already scaled, pass; returns the last Picture seen,
+# or nil when the file never held a screen.
+SCREEN_POLL_S = 5
+
+def wait_for_picture(xvfb, expected, limit_s)
+  ends_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + limit_s
+  seen = nil
+  loop do
+    pixels = screen_pixels(xvfb.screen_path)
+    seen = picture(pixels) if pixels
+    return seen if seen == expected ||
+                   Process.clock_gettime(Process::CLOCK_MONOTONIC) + SCREEN_POLL_S > ends_at
+
+    sleep SCREEN_POLL_S
+  end
+end
+
+# julia, run with the X display named, offers it as "D" in CMSR's menu
+# and draws its 512 by 512 picture in a window at (1, 1), each pixel the
+# low eight bits of its point's iteration count. Measured with this
+# test's commands on the primary host, on the machine of CONFIG: the
+# picture came about 4.5 minutes after the
+# menu's answer; 260,302 pixels are not 0; and the window equals the red
+# channel of research run X2's julia on a 24-bit screen
+# (historical/qemu/runs/apps-1, X2-gfx8k/host-xwd/julia.xwd.zst) in
+# 262,123 of its 262,144 pixels. The program then waits for Return.
+JULIA_PICTURE = Picture.new(
+  drawn: 260_302,
+  sha256: "1635c9b770484fe95c335b31fa4f97effa112cf5619595d5caa04d66fd6e274b"
+)
+JULIA_MENU = /Choose a display \(`D' or `X'\): \z/
+JULIA_LIMIT_S = 900
+
+def draw_julia(console, xvfb)
+  deadline = StepDeadline.start("julia", JULIA_LIMIT_S)
+  console.type_line("cd #{CS_WORK} && DISPLAY=host:#{xvfb.display} ./julia",
+                    timeout: deadline.seconds_left)
+  # The program prints its menu only once it reads the answer, which
+  # the terminal holds until then.
+  console.type_line("D", timeout: deadline.seconds_left)
+  console.expect(JULIA_MENU, timeout: deadline.seconds_left)
+  seen = wait_for_picture(xvfb, JULIA_PICTURE, deadline.seconds_left)
+  check("julia draws its picture on the 8-bit screen", seen == JULIA_PICTURE, seen.inspect)
+  console.type_line("", timeout: deadline.seconds_left)
+  console.wait_for_prompt(timeout: deadline.seconds_left)
+end
+
+# *Graphics: TMC's test-draw-circles draws ten circles, 572 pixels of
+# colormap slot 255 on slot 0, in a window of 256 by 256 at (0, 0), as
+# research survey section 69 (finding 5) measured on Xephyr and checked
+# against the host's single-precision computation; the screen's SHA-256
+# was measured with this test's forms on the primary host.
+CIRCLES_PICTURE = Picture.new(
+  drawn: 572,
+  sha256: "dffdfce1385550028fbe1518159e450fd6f8944099fa82831c72be00744dd0f2"
+)
+GRAPHICS_LIMIT_S = 300
+
+def draw_circles(console, xvfb)
+  deadline = StepDeadline.start("the *Graphics session", GRAPHICS_LIMIT_S)
+  console.type_line(START_STARLISP, timeout: deadline.seconds_left)
+  console.expect(LISP_PROMPT, timeout: deadline.seconds_left)
+  steps = [
+    LispStep.new(name: "*Lisp's package", form: "(*lisp)", output: nil),
+    LispStep.new(name: "the attachment", form: "(cm:attach)", output: "8192\n:SINGLE-USER"),
+    LispStep.new(name: "the cold boot in a grid of 256 by 256",
+                 form: "(*cold-boot :initial-dimensions (list 256 256))", output: nil),
+    LispStep.new(name: "a window of 8 bits on Xvfb",
+                 form: "(*g:create-display-window :display-window-type :xwindow " \
+                       ":physical-device-pointer \"host:#{xvfb.display}\" " \
+                       ":desired-width 256 :desired-height 256)",
+                 output: "#<XWINDOW DISPLAY-WINDOW host:#{xvfb.display}.0 " \
+                         "\"Generic Display Window 1\" (selected)>\n8\n256\n256"),
+    LispStep.new(name: "test-draw-circles", form: "(*lisp-i::test-draw-circles)", output: "NIL")
+  ]
+  # The window goes when the band quits, so the screen is read first.
+  run_lisp_steps(console, steps, deadline) do
+    seen = wait_for_picture(xvfb, CIRCLES_PICTURE, time_bound(4 * SCREEN_POLL_S))
+    check("*Graphics draws TMC's circles on the 8-bit screen", seen == CIRCLES_PICTURE,
+          seen.inspect)
+  end
+end
+
+# At the root shell of the acceptance run: the checks of the optional
+# packages the image was built with, each skipped with a message
+# without its medium, and the pictures with xvfb, an Xvfb, or else
+# skipped with a message.
+def run_optional(console, media, xvfb)
+  julia = false
+  if media.include?("cstar603")
+    julia = run_cstar(console, media)
+  else
+    puts "#{TEST_NAME}: skipping the C*, CMSR and Prism checks: the image has no C*"
+  end
+  unless xvfb
+    puts "#{TEST_NAME}: skipping the pictures: no Xvfb runs (CM2_XVFB unset, " \
+         "or its start failed above)"
+    return
+  end
+
+  if julia
+    draw_julia(console, xvfb)
+  else
+    puts "#{TEST_NAME}: skipping julia's picture: the image cannot build it"
+  end
+  draw_circles(console, xvfb)
+end
+
+# The acceptance run: a batch run of the image, multi-user, with the
+# guest network when an Xvfb serves the picture checks.
+def acceptance_run(scratch, image, media, xvfb)
   run_dir = make_run_dir(scratch, "acceptance")
-  launcher = start_cm2(scratch, ["run", "-g", image, "-c", CONFIG, "-w", run_dir],
+  network = xvfb ? ["-N"] : []
+  launcher = start_cm2(scratch, ["run", "-g", image, "-c", CONFIG, "-w", run_dir,
+                                 *network],
                        run_dir: run_dir)
   transcript = +""
   attached = nil
@@ -264,6 +607,7 @@ def acceptance_run(scratch, image)
       console.exec_shell(timeout: time_bound(COMMAND_LIMIT_S))
       attached = run_paris_program(console)
       run_starlisp(console)
+      run_optional(console, media, xvfb)
       halt(console)
       console.check_transcript
       launcher.wait(END_LIMIT_S)
@@ -303,10 +647,15 @@ def check_attached_program(attached)
 end
 
 scratch = Dir.mktmpdir("mkimage-", SCRATCH_PARENT)
+xvfb = nil
 begin
   output = File.join(scratch, "image")
-  acceptance_run(scratch, output) if build_image(scratch, output)
+  if build_image(scratch, output)
+    xvfb = start_xvfb(scratch) if ENV.fetch("CM2_XVFB", "") != ""
+    acceptance_run(scratch, output, built_from(output), xvfb)
+  end
 ensure
+  stop_xvfb(xvfb) if xvfb
   FileUtils.rm_rf(scratch)
 end
 

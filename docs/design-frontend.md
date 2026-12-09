@@ -4744,14 +4744,21 @@ runs in the guest.
 | ARC61 | `cmss61.zip` | 296,751,809 bytes, `ddf21d8b...` (research survey §11, §41) | Bitsavers, `bits/ThinkingMachines/CM2/` | from tape 1: the 41 base programs and 31 base headers of its runtime file, its `cm-required` tree and its examples; from tape 2: the Lisp bands and the `cm-optional` tree (below) |
 | ARC611 | `cmss611.zip` | 60,615,199 bytes, `85ca0e10...` (research survey §11) | Bitsavers, `bits/ThinkingMachines/CM2/` | the runtime tree `cmss611/extracted/cm-runtime-6104/` (research survey §3.2), and from it the driver's `sys/cm_acct.c` and the symbol file `microcode-cm2/paris-ucode.mis`; its `cm-required` and `cm-optional` trees, which update the base release's |
 | ARC612 | `cmss612.zip` | 124,283,886 bytes, `bdd2e67f...` (research survey §12) | Bitsavers, `bits/ThinkingMachines/CM2/` | the driver kit in `cmss612/extract/cm-runtime-6104/sys/`: `cm.c`, `cmreg.h`, `cmsoft.h`, `cmioctl.h`, `cmacct.h`, `nexus-code.h`, `attach.h`, `files.cm`, `MAKEDEV.cm`, `sun4-4.1.2/kern_exit.o.sun4m`, and two blocks of `sun4-4.1.2/conf.c` (below) |
+| C* 6.0.3 tape | `cstar603.zip` | 2,615,366 bytes, `97de0fa6...` (research survey §66) | Bitsavers' mirror, `http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` | optional: C* (*The optional packages*, below) |
+| CM Graphics 2.0 tape | `graphics20.zip` | 18,754,737 bytes, `5004d063...` (research survey §66) | the same | optional: the CMSR library and the cmdisplay programs (below) |
+| Prism 1.2 tape | `prism12.zip` | 7,875,701 bytes, `13e65cfb...` | the same | optional: Prism (below) |
 | launcher configuration | `-c` | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
 
-The four media are all required. The table in the tool marks each medium
-required or optional. The steps read only required media, through one
+The CD image and the three CMSS archives are required; the three
+optional tapes' zips are optional. The table in the tool marks each
+medium required or optional. The steps read only required media, through one
 accessor that refuses any other, so a missing optional medium cannot
 break them: an optional medium is installed by a stage of its own that
 runs only when the directory holds it, and when it does not, the build's
-summary and `build-info` name what was left out.
+summary and `build-info` name what was left out. The optional media's
+hashes are those of the archive's record of the files it fetched
+(`historical/archive/tmc-more/SOURCE.txt`); Bitsavers' own site refuses
+automated fetches, its mirror serves the same files.
 
 **Reading the inputs.** The builder knows each medium by its size and
 SHA-256, never by its file name. It lists the media directory, follows
@@ -5036,6 +5043,161 @@ mode 0755.
 the directory the base configuration's `BANDS-DIR` names [tape 1
 runtime file, `etc.sun4/cmdiag`].
 
+**The optional packages.** Each optional zip holds Bitsavers' burst of
+its tape: every tape file as a plain tar archive, a member of the zip's
+`burst/` directory (Graphics: `burst2/`, the burst of the second of its
+two reads) named by the file's number, and member `00000` the tape's
+file table, which names each file's role and TMC's default destination
+(research survey §66). The builder reads the tar archives it needs, each
+pinned by its size and SHA-256, with the host's `unzip` and `tar`, and
+lays each package out in the payload as the package's own installer
+lays it out from its tape; setup step 7 makes the links the installer
+makes. TMC's installers are `csh` interpreters of a database of
+commands and questions, driven by a script that reads a tape drive, and
+are not run, as the runtime's are not (below). Each package goes on
+`/home`, the file system with room for it, and the paths the installers
+use elsewhere are symbolic links. A stage reads only its own medium, and
+the payload holds a package's tree only when its medium was there.
+
+*C\* 6.0.3* goes to `/home/cs` [CS603 = `cstar603.zip`; its file table and
+database `6.0.3`]:
+
+| Tape file | Bytes | SHA-256 | What it holds | In the image |
+|---:|---:|---|---|---|
+| 1 | 129,024 | `e881a26ea1ca2b33b6683136e3dc0574bfb51ba978525da412a08b9722703c9c` | the installer, its database, the driver's template `cs-template`, the release's bug update and notes | the driver `bin/cs`, made from the template; the notes in `doc/`, linked from `/usr/cm/doc` |
+| 2 | 1,290,240 | `f014726cdfea65fb7d5d01b28515d58c7128359cb64437fffde3717961ce0614` | the compiler, `cstar-6.0.3` | `bin/` |
+| 3 | 129,024 | `21bf7e44d40c7c0a2a751e8b808357c66cd02a368abfc3c2eb300d81bd4999c2` | the headers, `cs/6.0.3/` | `include/` |
+| 4 | 1,096,704 | `d74661b21a4bc06bb81513c40f68c90d9ca1cf159d1f55211fae330bbdbe90b3` | the run-time libraries `libcsrt-6_0_3.a`, `libcsrt-pg-6_0_3.a`, `libcsrt-cmpg-6_0_3.a` | `lib/` |
+| 5 | 64,512 | `f9b58e01f037d9c99fa4937747def8d17fde94aaf00a20318e759bc38e41deda` | the manual pages, `cs.l` and the headers' | `man/`, each linked into `/usr/local/man/manl` |
+| 6 | 64,512 | `9c4e6e89950a47e9676988f326daa40e7b5b54db941e51b36249fa8583b31e03` | the examples, `maze.cs` and `julia.cs` among them | `examples/` |
+| 7 | 2,128,896 | `d66d966659b203db60c533e85980384621b5ff280753fb0a1b8dc000eb51d0d6` | the contributed software, the simulator's Paris library `libparis2sim.a` among it | `contrib/` |
+
+- The driver. The database replaces each of the template's symbols, a
+  literal `$NAME_SYM`, with an answer: the compiler's path less its
+  version, `/home/cs/bin/cstar`; the run-time library's directory,
+  `/home/cs/lib`; the Paris and Prism libraries' directory,
+  `/usr/local/lib`, where the runtime's and Prism's links are; the
+  libraries' base names, `csrt` and `paris`; the headers' directory,
+  `/home/cs/include/cs`; the CM headers' parent, `/usr/include`, whose
+  `cm/` is the runtime's `include/`; the architecture, `sun4`; and the
+  default release, `6.0.3`. The builder pins the template by its SHA-256,
+  fills it the same way, and refuses a template that lacks a symbol.
+- The libraries' unversioned names are linked to the versioned ones,
+  and `ranlib` rebuilds each library's table, as the database does; the
+  contributed libraries get the same, for the reason of setup step 6.
+- The header file holds five symbolic links: `math.h.orig`,
+  `memory.h.orig`, `string.h.orig` and `stdlib.h.orig` to SunOS's
+  headers in `/usr/include`, and `strings.h` to `string.h`. The payload
+  holds files and directories only, so the extraction leaves them out
+  and setup makes them; `stdlib.h.orig` is an empty file when
+  `/usr/include/stdlib.h` does not exist, the database's conditional
+  link.
+- `/usr/local/bin/cs` links to the driver (*labelled choice:* the
+  installer leaves the driver beside the compiler; the link puts `cs`
+  on the path beside the runtime's programs, so a user needs no `PATH`
+  change). `/usr/local/lib/libparis2sim.a` links to the simulator's
+  library, which `cs -sim` links from the Paris libraries' directory
+  [CS603 `cs-template`] (*labelled choice:* the release notes leave the
+  simulator's installation to the site, §3.1).
+- The first CM program of an installation prints that it updates the
+  compiled CM configuration database, so the verify step runs a C\*
+  program (step 4).
+- C\* 6.0.2's tape, which `cs -release 6.0.2` would use beside 6.0.3, is
+  not an input.
+
+*CM Graphics 2.0's runtime*, tape file 2, `cm-viz-rts-2005`, goes to
+`/home/cm-viz-rts-2005`, linked from `/usr/cm/cm-viz-rts-2005`, the
+installer's default [G20 = `graphics20.zip`, `burst2/00002`, 10,632,704
+bytes, SHA-256
+`3b0a79c22303182ba585650931f0b6c9a2048e042a5bcc8b1a5ff2de9a32be9d`;
+its installer `install-cmsr-rts`]. The file's tar archive is whole up to
+byte 6,964,224, where the header of `bin.sun4/cmdisplay2tiff` starts:
+that program is cut short on the recovered tape and what follows it is
+not a tar archive. The builder copies the whole part, ends it with the
+two zero records that end a tar archive, so that any `tar` reads it
+without error, and extracts from it an explicit list of members: the
+libraries `libcmsr.a`, `libcmsr-cs.a`, `libX11.a` (TMC's static X11R4
+Xlib) and `libtiff.a`; the 20 CMSR headers of `include/cm/`; the TIFF
+library's 8 headers and Xlib's 3; the programs `cmdisplay-grid`,
+`cmdisplay-cbars` and `mouse-pan-and-zoom`; and their three manual
+pages. Left out:
+
+- `cmdisplay2tiff`, cut short, and its manual page;
+- the manual page of `tiff2cmdisplay`, a program the tape does not hold;
+- tape file 3, `cm-viz-opt-2005`, the profiling libraries, of which the
+  recovered tape holds only a `libcmsr-cs-pg.a` cut short;
+- tape file 4, the examples, empty on the recovered tape;
+- the `cmsr-fort.h` the installer writes for Fortran programs, which no
+  recovered compiler builds.
+
+The installer copies the CMSR headers into the `cm/` directory of the
+headers' directory it is given, by default the base configuration's
+`INCLUDE-DIR`, "where the compilers will look for them"; in the image
+that `cm/` is `/usr/include/cm`, the runtime tree's `include/`, so the
+builder moves them there and refuses one the tree already holds. It
+puts the X and TIFF headers in `X11/` and `tiff/` beside it, here
+`/usr/include/X11` and `/usr/include/tiff`, links into the tree. It
+links the libraries into the library directory under versioned names,
+`libcmsr-2005.a` and `libcmsr-cs-2005.a`, with `libcmsr.a` and
+`libcmsr-cs.a` linked to those, `libX11.a`, and `libtiff-2.4.a` with
+`libtiff.a`, and runs `ranlib -t` on each; and it links the programs
+into the programs' directory. In the image those are `/usr/local/lib`
+and `/usr/local/bin`, where the runtime's are; the manual pages are
+linked into `/usr/local/man/manl`. Thus `cs -o julia julia.cs -lcmsr-cs
+-lX11`, the command `julia.cs` gives, builds with no `-I` or `-L`.
+TMC's `libX11.a` is installed because the CMSR library needs Xlib and
+the image's only other one, OpenWindows', is in `/usr/openwin/lib`,
+which `cs` does not search; the installer offers it for that case.
+
+*Prism 1.2* goes to `/home/prism` [P12 = `prism12.zip`; its file table
+and database `1.2`]:
+
+| Tape file | Bytes | SHA-256 | What it holds | In the image |
+|---:|---:|---|---|---|
+| 1 | 129,024 | `11062ffbc75178d98b7deb49d77765f8bf8d3a6e0b6a85faa6694e50f07f434b` | the installer, its database, the installation guide, the release's bug update and notes | the notes in `doc/`, linked from `/usr/cm/doc` |
+| 2 | 64,512 | `8907cd28b7f742a6e42b02b3241de51b5fc7931e2cf2dc428384b53a280bc608` | the driver's template, `prism` | `bin/prism`, made from it, linked from `/usr/local/bin` |
+| 3 | 8,128,512 | `f2f25c51b9d01210a1034cccc752e80ac12445af150323c03947e37cecaf2a4d` | the support directory `prism_dir1.2/`: `prism.exe`, `XKeysymDB`, the resources, help, on-line documents and utilities | `prism_dir1.2/` |
+| 4 | 193,536 | `78a4f0622009fa8f257536ac7da9d9439ca4182dd2ca78bfbdc27c2212da978c` | `libprism2-1_2.a`, `libprism_sim-1_2.a` | `lib/`, linked from `/usr/local/lib` |
+| 5 | 64,512 | `115c564b43b9040b10ff0b977f165c1b85754a439a8d9688a252be773fbd42e9` | the manual page `prism.1` | `man/`, linked from `/usr/local/man/man1` |
+| 6 | 64,512 | `e79a7b58c536a42c54d24157323604dfe43a7f6bdd36cc47a82d893d088ddfd9` | the example `prism/primes.fcm` | `/usr/cm/examples/prism/` |
+
+- The driver. The database replaces the template's three symbols: the
+  default release, `1.2`; the support directory's path less its
+  release, `/home/prism/prism_dir`; and the X library directory, which
+  the driver adds to the resource files' search path. The builder pins
+  and fills the template as C\*'s.
+- `XKeysymDB`. The installer appends the shipped file, Motif's `osf`
+  keysyms, to the X library directory's `XKeysymDB`, unless that one
+  already holds them, so that the Motif interface built into `prism.exe`
+  finds its keys. `prism.exe` links its X library statically, and that
+  library reads `/usr/local/lib/X11R4/XKeysymDB`, the only keysym
+  database it names, with no environment variable for another
+  (*inference*, from the program's strings). The image's X library
+  directory is therefore `/usr/local/lib/X11R4`, and the shipped file is
+  linked there.
+- The libraries' unversioned names are linked to the versioned ones,
+  which `ranlib -t` touches, and the installer's "soft links" choice
+  links the driver, `libprism2.a`, `libprism_sim.a` and the manual page
+  into `/usr/local`; `cs -g` links `-lprism2` from `/usr/local/lib`
+  [CS603 `cs-template`]. The manual page is linked into
+  `/usr/local/man/man1` (*labelled choice:* the installer's default,
+  `/usr/local/man/CMOST/man1`, is the runtime tree's own manual
+  directory in the image).
+- The installer builds `util/verify` with `cc -Bstatic` from the
+  shipped `util/verify.o` and the Paris library, a program whose `main`
+  calls `CM_attach_validate`; `prism.exe` names it as `util/verify` of
+  its directory (*inference*, from the programs' strings). No recovered
+  Paris library defines `CM_attach_validate` (measured: the 6.1.1
+  runtime's libraries and every archive of `historical/` lack the name;
+  the link fails), so the image has no `util/verify`.
+- Not done: the installer's edits of the shipped resources (the help,
+  document and source directories, and the address the `email` command
+  sends bug reports to), and its index of the on-line documents, which
+  it builds with the shipped `waisindex`. The resources stay as
+  shipped, naming TMC's own directories, so Prism's help and on-line
+  documents do not find their files; `prism -C`, its command-line mode,
+  and debugging do not use them.
+
 **The CM configuration files.** The guest-configuration generator writes
 the files the runtime reads to learn its machine: the base system
 configuration and the machine description, `configuration.lisp`, that
@@ -5174,10 +5336,14 @@ with `cm2-xchg pack` (section 10.2):
 | `conf-declarations`, `conf-cdevsw-entry` | the two `conf.c` blocks, the entry commented as index 110 |
 | `config/` | the generated guest files, under their names (above) |
 | `base-modes` | one line per base member: its mode in octal, a space, and its path in the runtime tree |
-| `cm-runtime-6104/` | ARC611's runtime tree, with the base programs in its `bin.sun4/` and `etc.sun4/` and the base headers in its `include/` |
+| `cm-runtime-6104/` | ARC611's runtime tree, with the base programs in its `bin.sun4/` and `etc.sun4/`, the base headers in its `include/`, and the CMSR headers there too when Graphics is installed |
 | `cm/` | TMC's `/cm` tree (above) |
-| `cm-examples/` | tape 1's examples |
+| `cm-examples/` | tape 1's examples, and Prism's `prism/` when Prism is installed |
 | `cm-bands/` | the four Lisp bands, expanded |
+| `cs/`, `cs-header-links` | with C\*: its tree, and its header file's links, one line each, the link's path under `include/`, a space and its target (above) |
+| `cm-viz-rts-2005/` | with CM Graphics: its runtime's tree, less the CMSR headers |
+| `prism/` | with Prism: its tree |
+| `package-dirs` | one line: where C\*, CM Graphics and Prism go and Prism's X library directory, the paths the drivers are filled with, which setup reads so that the two cannot differ |
 
 TMC's order is followed: the base members first, then ARC611's tree
 over them (TB92 p. 1; II611 p. 3). The base list shares no path with
@@ -5188,7 +5354,11 @@ and 0644 otherwise (section 10.2). ARC611 stores every member with mode
 0777, so its modes say nothing: the builder makes the files of the
 tree's program directories, `bin.sun4/`, `etc.sun4/`, `nqsbin.sun4/`,
 `nqslib.sun4/` and `install/`, executable and every other file not
-(*labelled choice*).
+(*labelled choice*). The optional tapes mark their programs executable,
+so in the tape files that hold programs (C\*'s compiler, Graphics'
+runtime and Prism's support directory) a file keeps its owner's
+executable bit from the tape, mode 0755, and every other file of the
+optional packages gets 0644.
 
 **Steps.** The builder works in `OUTPUT.work.XXXXXX`, a new directory of
 mode 0700 beside the output, so the final rename is atomic. It reaches
@@ -5210,8 +5380,10 @@ has a bound in host time.
    into the work directory as `paris-ucode.mis`; unzip the driver kit and
    take the `conf.c` blocks; read the tape files out of ARC61, add the
    base members to the tree, lay out the `/cm` tree and the examples,
-   and expand the Lisp bands; write the payload to the exchange disk,
-   about 260 MB, then remove the payload's directory.
+   and expand the Lisp bands; lay out each optional package whose
+   medium the directory held; write the payload to the exchange disk,
+   about 260 MB without the optional packages, then remove the
+   payload's directory.
 2. **Install.** Boot the CD on a blank 2 GiB session disk and stop at
    the firmware prompt
    (`cm2 run -f -B 2048 -C CD -c CONFIG -S WORK/session`). The console
@@ -5250,8 +5422,12 @@ has a bound in host time.
    `ls -l /dev/cm*` must list exactly `/dev/cm`, `/dev/cm00` and each
    unit's `cmiN` and `cmxN`, all character devices of major 110;
    `/usr/local/bin/cmlist` must list the configured machine, `CM2EMU`
-   (research survey §11); `sync; sync; halt`. The run must end with
-   result `exit` and QEMU status 0.
+   (research survey §11); with C\* installed, a C\* program typed with
+   `echo`, compiled with `/usr/local/bin/cs` and run, which attaches
+   the machine itself and sums the coordinates of a shape of 65,536
+   positions, a power-of-two multiple of every machine size, must exit
+   0 and print 2147450880; it is removed; `sync; sync; halt`. The run
+   must end with result `exit` and QEMU status 0.
 5. **Seal** (on the host). `qemu-img convert -O qcow2`, the cm2-qemu
    installation's, makes the session disk a standalone, compacted
    `image.qcow2`, mode 0444; `cm2 image-seal -S WORK/session -c CONFIG
@@ -5302,7 +5478,9 @@ console and in the log, on failure:
    `/sys/sun4m/OBJ/kern_exit.o` and `/sys/sun4m/conf/GENERIC` have the
    `sum` values the recipe records for SunOS 4.1.4, and that none of
    `/vmunix.generic`, the runtime tree, `/home/cm`, `/home/cm-examples`,
-   the bands' directory, `/cm` and `/usr/cm` exists. The CD's hash
+   the bands' directory, `/cm`, `/usr/cm`, the optional packages'
+   trees, `/usr/local/lib/X11R4`, `/usr/include/X11` and
+   `/usr/include/tiff` exists. The CD's hash
    already pins the files; this catches a wrong disk.
 2. Install the driver source and headers in `/sys/suncm`, linked as
    `/usr/include/suncm`; append `files.cm`'s lines for the Sun, run
@@ -5367,19 +5545,25 @@ console and in the log, on failure:
      `cm-update-config`, so the compiled format stays Thinking Machines'
      (research survey §11), and check that
      `/usr/spool/cm/configuration.bin` exists.
-7. Give the runtime tree, `/home/cm`, the examples and the bands to
+7. Install each optional package the payload holds (*The optional
+   packages*, above): move its tree into place on `/home`, run
+   `ranlib` on its libraries and make its links; `/usr/cm/doc` is
+   made for the notes of C\* and
+   Prism, and `/usr/local/man/manl` if it is missing.
+8. Give the runtime tree, `/home/cm`, the examples, the bands and the
+   optional packages' trees to
    root; give each of their directories mode 0755, since SunOS's `tar`
    gives every directory it extracts mode 2777 whatever the archive says
    (research survey §12); and give each base member the mode of the
    tables above. Every other file keeps the mode the exchange disk gave
    it: 0755 for the runtime's programs and the bands, 0644 for the rest.
-8. Configure the Ethernet interface for the guest network (section
+9. Configure the Ethernet interface for the guest network (section
    6.14): remove every `/etc/hostname.*` file, install the generated
    `hostname` as `/etc/hostname.le0`, `hosts` as `/etc/hosts` and
    `netmasks` as `/etc/netmasks`, each owned by root with mode 0644,
    and check that `/etc/hostname.le0` is the only file
    `ls /etc/hostname.*` lists.
-9. Remove the payload and sync.
+10. Remove the payload and sync.
 
 The steps reimplement the documented procedure (research-methods §6.2;
 research survey §10, §11) in our own words. Thinking Machines' installer
@@ -5397,7 +5581,12 @@ it; the four Lisp bands in `/home/cm-bands`, linked into
 `/usr/local/bin`, so that `/usr/local/bin/starlisp-ts` starts *Lisp on
 the machine; TMC's `/cm` tree, with the Lisp sources and the 6.1.1 *Lisp
 examples in `/cm/starlisp/interpreter/f6101/`, and the C/Paris examples
-in `/usr/cm/examples`; root with an empty
+in `/usr/cm/examples`; with their media, C\* 6.0.3 in `/home/cs`, so
+that `cs -o prog prog.cs` builds a C\* program and `cs -sim` one for
+the simulator; CM Graphics' runtime in `/home/cm-viz-rts-2005`, so
+that `cs -o julia julia.cs -lcmsr-cs -lX11` builds a CMSR program and
+`cmdisplay-cbars` runs; and Prism 1.2 in `/home/prism`, so that `cs
+-g` links Prism's library and `prism` starts; root with an empty
 password, as the measured installation sets it (decision Q5, section
 17.2); the configured host name; `le0` configured at 10.0.2.15/24 on
 every boot, which only a run with the guest network connects to anything

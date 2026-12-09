@@ -186,8 +186,49 @@ MEDIA = [
     sha256: "bdd2e67f227938a89426c84011eb501a4f78b9e453b062d85f43b3b9af71ab54",
     required: true, source: "Bitsavers, bits/ThinkingMachines/CM2/cmss612.zip",
     known_bad: {}
+  ),
+  # The optional tapes' zips, each fetched from Bitsavers' mirror at
+  # bitsavers.trailing-edge.com (bitsavers.org refuses automated
+  # fetches); their hashes are historical/archive/tmc-more/SOURCE.txt's
+  # (research survey section 66).
+  Medium.new(
+    name: "cstar603", file: "cstar603.zip", what: "the C* 6.0.3 tape",
+    installs: "C* 6.0.3",
+    bytes: 2_615_366,
+    sha256: "97de0fa62ecda96ad2d5751ad8a80a19031a9e1b501d5469b108a887c7710044",
+    required: false,
+    source: "Bitsavers, http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/cstar603.zip",
+    known_bad: {}
+  ),
+  Medium.new(
+    name: "graphics20", file: "graphics20.zip", what: "the CM Graphics 2.0 tape",
+    installs: "CM Graphics 2.0: the CMSR library and the cmdisplay programs",
+    bytes: 18_754_737,
+    sha256: "5004d0636ba03ab6e376accb9e79be65a7d36876aeca033959149a8cba1f430b",
+    required: false,
+    source: "Bitsavers, http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/graphics20.zip",
+    known_bad: {}
+  ),
+  Medium.new(
+    name: "prism12", file: "prism12.zip", what: "the Prism 1.2 tape",
+    installs: "Prism 1.2",
+    bytes: 7_875_701,
+    sha256: "13e65cfbace1d3bed20be26f144eca11a5a12d184162125587963b60b7a447e9",
+    required: false,
+    source: "Bitsavers, http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/prism12.zip",
+    known_bad: {}
   )
 ].freeze
+
+# The stage that lays out each optional medium's package in the payload,
+# a method of Build, by the medium's name. The prepare step runs a stage
+# only when the media directory held its medium, and gives it that
+# medium's copy; nothing else reads an optional medium (Build#input).
+OPTIONAL_LAYOUTS = {
+  "cstar603" => :lay_out_cstar,
+  "graphics20" => :lay_out_graphics,
+  "prism12" => :lay_out_prism
+}.freeze
 
 OPTION_LETTERS = %w[c m o q].freeze
 REQUIRED_LETTERS = %w[c m o].freeze
@@ -272,6 +313,22 @@ DEVICE_NODE = %r{\Ac\S*\s+\d+\s+\S+\s+(\d+),\s*\d+\s.*\s(/dev/\S+)\z}
 # The major number of the driver's character device (research survey
 # section 10).
 CM_MAJOR = 110
+
+# The C* program the verify step compiles and runs when C* is installed,
+# one line of source each, typed with echo between single quotes: a shape
+# of 65,536 positions, a power-of-two multiple of every machine size the
+# image can be built for, each position holding its coordinate, and the
+# sum of them, 0 + 1 + ... + 65,535, printed with a line feed written as
+# its code, 10, so the source holds no backslash. Compiling and running it
+# takes a few seconds on the primary host (measured with this tool); the
+# bound leaves room for a loaded host.
+CSTAR_CHECK = [
+  "#include <stdio.h>",
+  "shape [65536]s; main() { int:s x; with (s) { x = pcoord(0); " \
+  "printf(\"%d%c\", (+= x), 10); } return 0; }"
+].freeze
+CSTAR_CHECK_SUM = 65_536 * 65_535 / 2
+CSTAR_CHECK_LIMIT_S = 600
 # How much of the guest's output a diagnostic shows.
 SHOWN_BYTES = 500
 
@@ -714,12 +771,16 @@ class Build
     take_driver_kit(scratch, payload, runtime)
     tape_files = read_tape_files(scratch)
     base = extract_tar(tape_files.fetch("runtime-file"), File.join(scratch, "base"),
-                       Cm2fe::Payload::BASE_MEMBERS.map { |member| "./#{member.path}" })
+                       Cm2fe::Payload::BASE_MEMBERS.map(&:path))
     Cm2fe::Payload.add_base_members(base, runtime)
     Cm2fe::Payload.set_tree_modes(runtime, Cm2fe::Payload::PROGRAM_DIRS)
     lay_out_cm_tree(scratch, payload, tape_files)
     extract_tar(tape_files.fetch("examples"), File.join(payload, "cm-examples"))
     expand_bands(scratch, payload, tape_files.fetch("bands"))
+    OPTIONAL_LAYOUTS.each do |name, layout|
+      zip = @request.inputs[name]
+      send(layout, scratch, payload, zip) if zip
+    end
     write_payload_files(payload)
     FileUtils.rm_rf(scratch)
 
@@ -789,6 +850,7 @@ class Build
       check_attach_lines(boot_output)
       check_device_nodes(dialogue)
       check_cmlist(dialogue)
+      check_cstar(dialogue) if @request.inputs.key?("cstar603")
       halt(dialogue)
     end
   end
@@ -904,15 +966,19 @@ class Build
                   "not the recipe's #{file.bytes} bytes of SHA-256 #{file.sha256}"
   end
 
-  # Extract members, or with none every member, of the tar archive tar
-  # into dir, a new directory, with the host's tar, and give the tree
-  # set_tree_modes's modes at once: the tapes store their directories
-  # read-only, and the extracted files are moved out of them. Returns
-  # dir.
-  def extract_tar(tar, dir, members = [])
+  # Extract members, or with none every member but those exclude names,
+  # of the tar archive tar into dir, a new directory, with the host's
+  # tar, and give the tree set_tree_modes's modes at once, keeping the
+  # programs' executable bit with keep_executable: the tapes store their
+  # directories read-only, and the extracted files are moved out of them.
+  # Members are named by their paths in the archive less the leading
+  # "./" every tape's archive gives them. Returns dir.
+  def extract_tar(tar, dir, members = [], exclude: [], keep_executable: false)
     Dir.mkdir(dir, 0o700)
-    host_tool("tar", ["-xf", tar, "-C", dir, *members], "prepare")
-    Cm2fe::Payload.set_tree_modes(dir)
+    excluded = exclude.flat_map { |path| ["--exclude", "./#{path}"] }
+    named = members.map { |path| "./#{path}" }
+    host_tool("tar", ["-xf", tar, "-C", dir, *excluded, *named], "prepare")
+    Cm2fe::Payload.set_tree_modes(dir, keep_executable: keep_executable)
     dir
   end
 
@@ -946,7 +1012,7 @@ class Build
   # checked against the recipe and given its mode.
   def expand_bands(scratch, payload, bands_file)
     compressed = extract_tar(bands_file, File.join(scratch, "bands"),
-                             Cm2fe::Payload::BANDS.map { |band| "./#{band.path}.Z" })
+                             Cm2fe::Payload::BANDS.map { |band| "#{band.path}.Z" })
     bands = File.join(payload, "cm-bands")
     Dir.mkdir(bands, 0o755)
     Cm2fe::Payload::BANDS.each do |band|
@@ -958,12 +1024,140 @@ class Build
     end
   end
 
+  # ---- the optional packages ---------------------------------------------
+  #
+  # Each stage lays out one package's tree in the payload, as the
+  # package's own installer would lay it out from its tape, for setup.sh
+  # to move into place (design-frontend.md section 6.9). It reads only the
+  # copy of its own medium, zip.
+
+  # Unzip from zip each tar archive of files, a Payload::Member by name,
+  # into dir as NAME.tar, and check it against the recipe; returns the
+  # archives' paths by name.
+  def unzip_tars(zip, files, dir)
+    files.to_h do |name, member|
+      path = File.join(dir, "#{name}.tar")
+      host_tool("unzip", ["-p", zip, member.path], "prepare", out: path)
+      Cm2fe::Payload.check_member(path, member, File.basename(zip))
+      [name, path]
+    end
+  end
+
+  # The template member (Payload::Member) of the directory dir, checked
+  # and filled with symbols, as the program file path, mode 0755.
+  def write_template(dir, member, symbols, path)
+    template = File.join(dir, member.path)
+    Cm2fe::Payload.check_member(template, member, "the installation file")
+    File.binwrite(path, Cm2fe::Payload.fill_template(File.binread(template), symbols))
+    File.chmod(0o755, path)
+  end
+
+  # Move each of names from the directory from into the new directory
+  # dir.
+  def move_into_new_dir(from, names, dir)
+    Dir.mkdir(dir, 0o755)
+    names.each { |name| File.rename(File.join(from, name), File.join(dir, name)) }
+  end
+
+  # C* 6.0.3 in the payload's cs/, which setup.sh installs as
+  # Payload::CSTAR_HOME: the compiler in bin/, beside the driver cs that
+  # TMC's installer makes from its template; the headers, without their
+  # links, in include/; the run-time libraries in lib/; the manual pages
+  # in man/; the examples and the contributed software in examples/ and
+  # contrib/; and the release's notes in doc/. The header links go to
+  # setup.sh as cs-header-links, one "PATH TARGET" line each, PATH under
+  # include/.
+  def lay_out_cstar(scratch, payload, zip)
+    work = File.join(scratch, "cstar")
+    Dir.mkdir(work, 0o700)
+    tars = unzip_tars(zip, Cm2fe::Payload::CSTAR_FILES, work)
+    cs = File.join(payload, "cs")
+    Dir.mkdir(cs, 0o755)
+    extract_tar(tars.fetch(:compiler), File.join(cs, "bin"), keep_executable: true)
+    links = Cm2fe::Payload::CSTAR_HEADER_LINKS
+    extract_tar(tars.fetch(:headers), File.join(cs, "include"),
+                exclude: links.map(&:first))
+    { libraries: "lib", manuals: "man", examples: "examples",
+      contrib: "contrib" }.each do |file, dir|
+      extract_tar(tars.fetch(file), File.join(cs, dir))
+    end
+    install = extract_tar(tars.fetch(:install), File.join(work, "install"),
+                          [Cm2fe::Payload::CSTAR_TEMPLATE.path,
+                           *Cm2fe::Payload::CSTAR_NOTES])
+    write_template(install, Cm2fe::Payload::CSTAR_TEMPLATE,
+                   Cm2fe::Payload::CSTAR_SYMBOLS, File.join(cs, "bin", "cs"))
+    move_into_new_dir(install, Cm2fe::Payload::CSTAR_NOTES, File.join(cs, "doc"))
+    write_payload_file(payload, "cs-header-links",
+                       links.map { |path, target| "#{path} #{target}\n" }.join)
+  end
+
+  # CM Graphics 2.0's runtime in the payload's cm-viz-rts-2005/, which
+  # setup.sh installs as Payload::GRAPHICS_HOME. The members of
+  # Payload::GRAPHICS_MEMBERS are extracted from the whole part of the
+  # runtime file. The CMSR headers among them then move into the runtime
+  # tree's include/, the image's /usr/include/cm, where TMC's installer
+  # copies them. A header the tree already holds is refused, so that
+  # neither package replaces the other's.
+  def lay_out_graphics(scratch, payload, zip)
+    work = File.join(scratch, "graphics")
+    Dir.mkdir(work, 0o700)
+    runtime = unzip_tars(zip, { runtime: Cm2fe::Payload::GRAPHICS_RUNTIME }, work)
+              .fetch(:runtime)
+    whole = File.join(work, "runtime-whole.tar")
+    Cm2fe::Payload.copy_tar_head(runtime, whole,
+                                 Cm2fe::Payload::GRAPHICS_RUNTIME_WHOLE_BYTES,
+                                 max_bytes: Cm2fe::Payload::GRAPHICS_RUNTIME.bytes)
+    tree = extract_tar(whole, File.join(payload, Cm2fe::Payload::GRAPHICS_NAME),
+                       Cm2fe::Payload::GRAPHICS_MEMBERS,
+                       keep_executable: true)
+    include_dir = File.join(Cm2fe::Payload::RUNTIME_NAME, "include")
+    Cm2fe::Payload.move_new_files(
+      Cm2fe::Payload::GRAPHICS_HEADERS.map do |path|
+        name = File.join(include_dir, File.basename(path))
+        Cm2fe::Payload::Move.new(from: File.join(tree, path),
+                                 to: File.join(payload, name), shown_name: name)
+      end
+    )
+    Dir.rmdir(File.join(tree, "include", "cm"))
+  end
+
+  # Prism 1.2 in the payload's prism/, which setup.sh installs as
+  # Payload::PRISM_HOME: the support directory prism_dir1.2/; the
+  # libraries in lib/; the manual page in man/; the driver prism, which
+  # TMC's installer makes from its template, in bin/; the release's
+  # notes in doc/; and its example in the payload's examples, TMC's
+  # /usr/cm/examples.
+  def lay_out_prism(scratch, payload, zip)
+    work = File.join(scratch, "prism")
+    Dir.mkdir(work, 0o700)
+    tars = unzip_tars(zip, Cm2fe::Payload::PRISM_FILES, work)
+    prism = extract_tar(tars.fetch(:support), File.join(payload, "prism"),
+                        keep_executable: true)
+    extract_tar(tars.fetch(:library), File.join(prism, "lib"))
+    extract_tar(tars.fetch(:man_pages), File.join(prism, "man"))
+    driver = extract_tar(tars.fetch(:driver), File.join(work, "driver"),
+                         [Cm2fe::Payload::PRISM_TEMPLATE.path])
+    Dir.mkdir(File.join(prism, "bin"), 0o755)
+    write_template(driver, Cm2fe::Payload::PRISM_TEMPLATE,
+                   Cm2fe::Payload::PRISM_SYMBOLS, File.join(prism, "bin", "prism"))
+    install = extract_tar(tars.fetch(:install), File.join(work, "install"),
+                          Cm2fe::Payload::PRISM_NOTES)
+    move_into_new_dir(install, Cm2fe::Payload::PRISM_NOTES, File.join(prism, "doc"))
+    examples = extract_tar(tars.fetch(:examples), File.join(work, "examples"))
+    Cm2fe::Payload.move_new_files(
+      [Cm2fe::Payload::Move.new(from: File.join(examples, "prism"),
+                                to: File.join(payload, "cm-examples", "prism"),
+                                shown_name: "cm-examples/prism")]
+    )
+  end
+
   # setup.sh, the base members' modes and the guest files, beside the
   # driver kit.
   def write_payload_files(payload)
     FileUtils.cp(SETUP_SCRIPT, payload)
     File.chmod(0o755, File.join(payload, "setup.sh"))
     write_payload_file(payload, "base-modes", Cm2fe::Payload.base_modes)
+    write_payload_file(payload, "package-dirs", Cm2fe::Payload.package_dirs)
     Cm2fe::Payload.write_guest_files(File.join(payload, "config"),
                                      @guest_files.files)
   end
@@ -1075,6 +1269,34 @@ class Build
     return if listed.lines(chomp: true).include?(name)
 
     raise Failed, "cmlist printed #{shown_tail(listed)}, not the machine #{name}"
+  end
+
+  # C* compiles and runs CSTAR_CHECK, which attaches the machine itself
+  # and must print CSTAR_CHECK_SUM: the C* driver, compiler and run-time
+  # library work on the image's machine. The first CM program of the
+  # research installation printed that it updated the compiled
+  # configuration database (research survey section 66); were one to do
+  # so here, the message would stay in the build's log rather than reach
+  # a user's first program. On the image setup.sh compiles the database,
+  # and this run prints no such message (measured with this tool). The
+  # program and its source are removed.
+  def check_cstar(dialogue)
+    source = "/tmp/cm2-check.cs"
+    program = "/tmp/cm2-check"
+    CSTAR_CHECK.each_with_index do |line, index|
+      dialogue.run_checked("echo '#{line}' #{index.zero? ? '>' : '>>'} #{source}",
+                           "the C* check's source was not written")
+    end
+    ran = dialogue.run_command(
+      "(/usr/local/bin/cs -o #{program} #{source} && #{program}; " \
+      "status=$?; rm -f #{source} #{program}; exit $status)",
+      CSTAR_CHECK_LIMIT_S
+    )
+    return if ran.status.zero? &&
+              ran.output.lines(chomp: true).include?(CSTAR_CHECK_SUM.to_s)
+
+    raise Failed, "the C* check exited with #{ran.status} and printed " \
+                  "#{shown_tail(ran.output)}; expected #{CSTAR_CHECK_SUM}"
   end
 
   # The last SHOWN_BYTES of what the guest printed, escaped, for a

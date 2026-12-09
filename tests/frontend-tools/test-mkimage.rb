@@ -306,9 +306,11 @@ Dir.mktmpdir("mkimage-media-") do |tmp|
         error.inspect)
 
   check("the tool's table names each input's file, size, hash and source, " \
-        "and needs the CD and the three archives",
-        MEDIA.map(&:name) == %w[sunos-cd cmss61 cmss611 cmss612] &&
-          MEDIA.all?(&:required) &&
+        "needs the CD and the three archives, and has a stage for each " \
+        "optional tape",
+        MEDIA.select(&:required).map(&:name) == %w[sunos-cd cmss61 cmss611 cmss612] &&
+          MEDIA.reject(&:required).map(&:name) == OPTIONAL_LAYOUTS.keys &&
+          OPTIONAL_LAYOUTS.values.all? { |stage| Build.private_method_defined?(stage) } &&
           MEDIA.all? { |medium| medium.sha256.match?(/\A\h{64}\z/) && medium.bytes.positive? } &&
           MEDIA.map(&:bytes).uniq.size == MEDIA.size)
 end
@@ -410,10 +412,11 @@ Dir.mktmpdir("mkimage-", "/tmp") do |tmp|
   end
   err, = run_mkimage(dir, "-c", CONFIG, "-o", output, "-m", media)
   check("the refusal names each input the build needs, with its file, " \
-        "size, SHA-256 and source",
+        "size, SHA-256 and source, and no optional one",
         MEDIA.all? do |medium|
           err.include?("  #{medium.file}, #{medium.what}: #{medium.bytes} " \
-                       "bytes, SHA-256 #{medium.sha256}; from #{medium.source}\n")
+                       "bytes, SHA-256 #{medium.sha256}; from #{medium.source}\n") ==
+            medium.required
         end, err)
 
   Dir.mkdir(output)

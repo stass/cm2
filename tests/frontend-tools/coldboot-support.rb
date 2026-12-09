@@ -387,10 +387,10 @@ def lisp_output(found)
   found.before.delete_prefix("\n")
 end
 
-# Type each of steps at the band's prompt and check its output, then
-# quit the band and wait for the shell, all within deadline. A form
-# whose prompt does not come raises the console's Timeout, which ends the
-# run.
+# Type each of steps at the band's prompt and check its output, run the
+# block if one is given while the band still runs, then quit the band
+# and wait for the shell, all within deadline. A form whose prompt does
+# not come raises the console's Timeout, which ends the run.
 def run_lisp_steps(console, steps, deadline)
   steps.each do |step|
     console.type_line(step.form, timeout: deadline.seconds_left)
@@ -400,6 +400,7 @@ def run_lisp_steps(console, steps, deadline)
     check("the band prints #{step.name}", lisp_output(found) == step.output,
           "expected #{step.output.inspect}")
   end
+  yield if block_given?
   console.type_line(QUIT_BAND, timeout: deadline.seconds_left)
   console.wait_for_prompt(timeout: deadline.seconds_left)
 end

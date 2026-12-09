@@ -43,7 +43,11 @@
 # CM2_MEDIA_DIR names, which holds the Internet Archive dump of the
 # SunOS 4.1.4 CD (research survey 10) and Bitsavers' cmss61.zip,
 # cmss611.zip and cmss612.zip, or symbolic links to them, and never
-# writes them. Each group is
+# writes them; with the optional cstar603.zip, graphics20.zip and
+# prism12.zip there too it also checks C*, CMSR and Prism, and with
+# CM2_XVFB naming an Xvfb program it checks the pictures a CMSR program
+# and a *Graphics demo draw on a private 8-bit Xvfb server it starts.
+# Each group is
 # skipped with a message when its variable is unset. They reach
 # the tests through the environment, never through a recipe's command
 # line.
@@ -61,6 +65,7 @@ export CM2_AUTOTEST_DISK
 export CM2_COLDBOOT_DISK
 export CM2_STARLISP_BAND
 export CM2_MEDIA_DIR
+export CM2_XVFB
 export CM2_OPENBIOS_SPARC32
 export CM2_HISTORICAL_DIR
 export CM2_REQUIRE_HISTORICAL
@@ -792,7 +797,10 @@ check-research:
 # payload's layout, on synthetic inputs. test-mkimage-build.rb, with
 # CM2_QEMU and CM2_MEDIA_DIR, builds an image with cm2-mkimage, boots
 # it, runs a Paris program it compiles in the guest under cmattach, and
-# starts *Lisp and runs TMC's cellular automaton example.
+# starts *Lisp and runs TMC's cellular automaton example; with the
+# optional tapes it runs TMC's C* maze example, links CMSR's julia.cs
+# and a C* program for Prism, and starts Prism, and with CM2_XVFB it
+# checks the pictures julia and a *Graphics demo draw.
 FRONTEND_TOOL_TESTS := $(sort $(wildcard tests/frontend-tools/test-*.rb))
 RUN_FRONTEND_TOOL_TEST = sh tests/ruby-test.sh check-frontend-tools
 

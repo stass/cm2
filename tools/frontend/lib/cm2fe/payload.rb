@@ -279,6 +279,187 @@ module Cm2fe
     # block reaches the image.
     CM_OPTIONAL_DAMAGED = "utilities/f6102/cm-types.sbin4"
 
+    # ---- the optional packages ------------------------------------------------
+
+    # A file of an archive the recipe reads: its path there, its size and
+    # its SHA-256. check_member checks one.
+    Member = Data.define(:path, :bytes, :sha256)
+
+    # Bitsavers' zips of TMC's optional tapes hold each tape file as a
+    # plain tar archive, a member of the zip's burst directory, named by
+    # the file's number on the tape (research survey section 66; each
+    # tape's file table is the burst's member 00000). The recipe reads
+    # these, each pinned by its size and SHA-256.
+    def self.burst(dir, number, bytes, sha256)
+      Member.new(path: format("%s/%05d", dir, number), bytes: bytes, sha256: sha256)
+    end
+    private_class_method :burst
+
+    # C* 6.0.3's tape, in cstar603.zip, by its file table's names.
+    CSTAR_FILES = {
+      install: burst("cstar603/burst", 1, 129_024, "e881a26ea1ca2b33b6683136e3dc0574bfb51ba978525da412a08b9722703c9c"),
+      compiler: burst("cstar603/burst", 2, 1_290_240, "f014726cdfea65fb7d5d01b28515d58c7128359cb64437fffde3717961ce0614"),
+      headers: burst("cstar603/burst", 3, 129_024, "21bf7e44d40c7c0a2a751e8b808357c66cd02a368abfc3c2eb300d81bd4999c2"),
+      libraries: burst("cstar603/burst", 4, 1_096_704, "d74661b21a4bc06bb81513c40f68c90d9ca1cf159d1f55211fae330bbdbe90b3"),
+      manuals: burst("cstar603/burst", 5, 64_512, "f9b58e01f037d9c99fa4937747def8d17fde94aaf00a20318e759bc38e41deda"),
+      examples: burst("cstar603/burst", 6, 64_512, "9c4e6e89950a47e9676988f326daa40e7b5b54db941e51b36249fa8583b31e03"),
+      contrib: burst("cstar603/burst", 7, 2_128_896, "d66d966659b203db60c533e85980384621b5ff280753fb0a1b8dc000eb51d0d6")
+    }.freeze
+
+    # The C* release, its library names' form of it, and where its tree
+    # goes in the guest.
+    CSTAR_RELEASE = "6.0.3"
+    CSTAR_HOME = "/home/cs"
+
+    # The driver template of the installation file, cs-template, and the
+    # values TMC's installation database gives its symbols, each a
+    # literal $NAME the installer replaces everywhere in the file:
+    # the compiler and the C* library and headers in the tree, the Paris
+    # library and the Prism library in /usr/local/lib, where the runtime's
+    # and Prism's links are, and the CM headers under /usr/include, whose
+    # cm/ is the runtime's include/.
+    CSTAR_TEMPLATE = Member.new(
+      path: "cs-template", bytes: 16_190,
+      sha256: "a0f2cecc97330ad02347a4ed988030d4a400452be66b049aa72cc25cb569b198"
+    )
+    CSTAR_SYMBOLS = {
+      "$COMPILER_SYM" => "#{CSTAR_HOME}/bin/cstar",
+      "$CSRTDIR_SYM" => "#{CSTAR_HOME}/lib",
+      "$PARISDIR_SYM" => "/usr/local/lib",
+      "$CSRT_SYM" => "csrt",
+      "$PARIS_SYM" => "paris",
+      "$CSTARH_SYM" => "#{CSTAR_HOME}/include/cs",
+      "$PARISH_SYM" => "/usr/include",
+      "$ARCH_SYM" => "sun4",
+      "$PRISMDIR_SYM" => "/usr/local/lib",
+      "$CSVERSION_SYM" => CSTAR_RELEASE
+    }.freeze
+
+    # The release's notes, in the installation file.
+    CSTAR_NOTES = %W[cstar-#{CSTAR_RELEASE}.bugupdate
+                     cstar-#{CSTAR_RELEASE}.releasenotes].freeze
+
+    # The header file's symbolic links, by their paths in it and their
+    # targets: the extraction leaves them out, since the payload holds
+    # files and directories only, and setup.sh makes them.
+    CSTAR_HEADER_LINKS = [
+      ["math.h.orig", "/usr/include/math.h"],
+      ["memory.h.orig", "/usr/include/memory.h"],
+      ["string.h.orig", "/usr/include/string.h"],
+      ["strings.h", "string.h"],
+      ["stdlib.h.orig", "/usr/include/stdlib.h"]
+    ].map { |name, target| ["cs/#{CSTAR_RELEASE}/#{name}", target] }.freeze
+
+    # Graphics 2.0's tape, in graphics20.zip, read twice by Bitsavers;
+    # burst2 is the second read's. Its file 2 is the runtime,
+    # cm-viz-rts-2005. Its tar archive is whole up to byte 6,964,224,
+    # where the header of bin.sun4/cmdisplay2tiff starts; that program is
+    # cut short and what follows it is not a tar archive (research
+    # survey section 66; measured with tar). The recipe takes the whole
+    # part, ended by the two zero records that end a tar archive, and
+    # from it the members of GRAPHICS_MEMBERS.
+    GRAPHICS_RUNTIME = Member.new(
+      path: "graphics20/burst2/00002", bytes: 10_632_704,
+      sha256: "3b0a79c22303182ba585650931f0b6c9a2048e042a5bcc8b1a5ff2de9a32be9d"
+    )
+    GRAPHICS_RUNTIME_WHOLE_BYTES = 6_964_224
+    GRAPHICS_NAME = "cm-viz-rts-2005"
+    GRAPHICS_HOME = "/home/#{GRAPHICS_NAME}"
+
+    # Every member of the whole part but two manual pages: that of
+    # cmdisplay2tiff, which the image lacks, and that of tiff2cmdisplay,
+    # which the tape does not hold. The include/cm/ headers go into the
+    # runtime tree's include/ (cm2-mkimage's lay_out_graphics).
+    GRAPHICS_HEADERS = %w[cmsr-cs.h cmsr-draw-cmf.h cmsr-draw-cs.h cmsr-draw-fort.h
+                          cmsr-draw.h cmsr-errno.h cmsr-math-cmf.h cmsr-math-cs.h
+                          cmsr-math-fort.h cmsr-math.h cmsr-shared.h cmsr.h
+                          cmtiff-cmf.h cmtiff-cs.h cmtiff-fort.h cmtiff.h
+                          display-cmf.h display-cs.h display-fort.h
+                          display.h].map { |name| "include/cm/#{name}" }.freeze
+    GRAPHICS_MEMBERS = [
+      *%w[libcmsr-cs.a libcmsr.a libX11.a libtiff.a].map { |name| "lib.sun4/#{name}" },
+      *GRAPHICS_HEADERS,
+      *%w[machdep.h prototypes.h t4.h tif_fax3.h tiff.h tiffcompat.h tiffio.h
+          tiffioP.h].map { |name| "include/tiff/#{name}" },
+      *%w[X.h Xlib.h Xutil.h].map { |name| "include/X11/#{name}" },
+      *%w[cmdisplay-cbars.l cmdisplay-grid.l mouse-pan-and-zoom.l].map { |name| "man/#{name}" },
+      *%w[cmdisplay-grid cmdisplay-cbars mouse-pan-and-zoom].map { |name| "bin.sun4/#{name}" }
+    ].freeze
+
+    # Prism 1.2's tape, in prism12.zip, by its file table's names.
+    PRISM_FILES = {
+      install: burst("prism12/burst", 1, 129_024, "11062ffbc75178d98b7deb49d77765f8bf8d3a6e0b6a85faa6694e50f07f434b"),
+      driver: burst("prism12/burst", 2, 64_512, "8907cd28b7f742a6e42b02b3241de51b5fc7931e2cf2dc428384b53a280bc608"),
+      support: burst("prism12/burst", 3, 8_128_512, "f2f25c51b9d01210a1034cccc752e80ac12445af150323c03947e37cecaf2a4d"),
+      library: burst("prism12/burst", 4, 193_536, "78a4f0622009fa8f257536ac7da9d9439ca4182dd2ca78bfbdc27c2212da978c"),
+      man_pages: burst("prism12/burst", 5, 64_512, "115c564b43b9040b10ff0b977f165c1b85754a439a8d9688a252be773fbd42e9"),
+      examples: burst("prism12/burst", 6, 64_512, "e79a7b58c536a42c54d24157323604dfe43a7f6bdd36cc47a82d893d088ddfd9")
+    }.freeze
+
+    PRISM_RELEASE = "1.2"
+    PRISM_HOME = "/home/prism"
+
+    # The driver file's template, prism, and the values TMC's
+    # installation database gives its symbols: the default release, the
+    # support directory's path less the release, and the X library
+    # directory. For the last the image takes /usr/local/lib/X11R4, the
+    # directory whose XKeysymDB and error databases the X library built
+    # into prism.exe names (*inference*, from the program's strings), so
+    # that the keysym database the installer adds there is the one Prism
+    # reads.
+    PRISM_TEMPLATE = Member.new(
+      path: "prism", bytes: 722,
+      sha256: "698a9edd4e757c21dcb3cb2e8d368ad30fa9f9845d06ac7d3ee94291cecf4e28"
+    )
+    PRISM_X_DIR = "/usr/local/lib/X11R4"
+    PRISM_SYMBOLS = {
+      "$PRISM_DEFAULT_SYM" => PRISM_RELEASE,
+      "$PRISM_DIR_SYM" => "#{PRISM_HOME}/prism_dir",
+      "$X_DIR_SYM" => PRISM_X_DIR
+    }.freeze
+    PRISM_NOTES = %W[prism-#{PRISM_RELEASE}.bugupdate
+                     prism-#{PRISM_RELEASE}.releasenotes].freeze
+
+    # Copy the first bytes bytes of the tar archive at input, a regular
+    # file of at most max_bytes that must hold that many, to output, a new
+    # file, and end the copy with the two zero records that end a tar
+    # archive.
+    def self.copy_tar_head(input, output, bytes, max_bytes:)
+      Files.open_input(input, max_bytes: max_bytes, nofollow: true) do |from, _|
+        Files.create_exclusive(output) do |to|
+          copied = IO.copy_stream(from, to, bytes)
+          if copied != bytes
+            raise Failed, "#{Cm2fe.shown_path(File.basename(input))} holds fewer " \
+                          "than #{bytes} bytes"
+          end
+
+          to.write("\0".b * (2 * RECORD_BYTES))
+        end
+      end
+    rescue Files::Refused => e
+      raise Failed, e.message
+    end
+
+    # The payload file package-dirs: one line naming, for setup.sh, where
+    # C*, CM Graphics and Prism go and Prism's X library directory, the
+    # paths the drivers' templates are filled with, so that the two never
+    # differ.
+    def self.package_dirs
+      "#{CSTAR_HOME} #{GRAPHICS_HOME} #{PRISM_HOME} #{PRISM_X_DIR}\n"
+    end
+
+    # text with each symbol of symbols, a literal string, replaced by its
+    # value wherever it occurs, as TMC's installers edit a template. A
+    # symbol the text lacks raises Failed, so a template that is not the
+    # recipe's is never half filled.
+    def self.fill_template(text, symbols)
+      symbols.reduce(text) do |filled, (symbol, value)|
+        raise Failed, "the template lacks #{symbol}" unless filled.include?(symbol)
+
+        filled.gsub(symbol) { value }
+      end
+    end
+
     # ---- the SIMH tape image ----------------------------------------------
 
     # A SIMH tape image is a sequence of 32-bit little-endian words. Both
@@ -413,6 +594,22 @@ module Cm2fe
       end
     end
 
+    # A file or directory to move into the payload: its path, the path it
+    # moves to, and that path as a diagnostic names it.
+    Move = Data.define(:from, :to, :shown_name)
+
+    # Move each Move of moves to its target, a path that must not exist.
+    # Every target is checked before anything moves, so a clash moves
+    # nothing and nothing replaces anything.
+    def self.move_new_files(moves)
+      moves.each do |move|
+        if File.exist?(move.to) || File.symlink?(move.to)
+          raise Failed, "#{Cm2fe.shown(move.shown_name)} is in the payload already"
+        end
+      end
+      moves.each { |move| File.rename(move.from, move.to) }
+    end
+
     # The base-modes file: one line "MODE PATH" for each base member, the
     # mode in octal and the path in the runtime tree, which setup.sh
     # applies.
@@ -424,22 +621,26 @@ module Cm2fe
 
     # Give every directory of the tree at dir, dir included, mode 0755,
     # and every file mode 0755 if it lies in one of program_dirs, named
-    # by the first component of its path in the tree, and 0644 otherwise.
-    # The archives' modes say nothing the image keeps: ARC611 stores every
-    # member with mode 0777, the tapes their sources read-only, and the
-    # exchange disk carries only the executable bit. Writable directories
-    # also let merge_tree move what they hold. The tree is walked with a
-    # list of the directories still to visit, not by recursion, so the
-    # archive's depth cannot exhaust the stack; a directory gets its mode
-    # before it is listed. Anything but a file or a directory is refused.
-    def self.set_tree_modes(dir, program_dirs = [])
+    # by the first component of its path in the tree, or, with
+    # keep_executable, if its owner may execute it, and 0644 otherwise.
+    # ARC611's modes say nothing the image keeps, since it stores every
+    # member with mode 0777; the tapes store their sources read-only, and
+    # the exchange disk carries only the executable bit, which the
+    # optional tapes set on their programs alone (keep_executable).
+    # Writable directories also let merge_tree move what they hold. The
+    # tree is walked with a list of the directories still to visit, not
+    # by recursion, so the archive's depth cannot exhaust the stack; a
+    # directory gets its mode before it is listed. Anything but a file or
+    # a directory is refused.
+    def self.set_tree_modes(dir, program_dirs = [], keep_executable: false)
       File.chmod(0o755, dir)
       each_entry(dir) do |components, stat|
         if stat.directory?
           File.chmod(0o755, File.join(dir, *components))
           next :descend
         end
-        program = program_dirs.include?(components.first)
+        program = program_dirs.include?(components.first) ||
+                  (keep_executable && stat.mode.anybits?(0o100))
         File.chmod(program ? 0o755 : 0o644, File.join(dir, *components))
         :skip
       end

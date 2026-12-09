@@ -49,6 +49,14 @@ export PATH
 exec 3>&1
 exec >$log 2>&1
 
+# Where the optional packages go when the payload holds them, on /home
+# too: C*, CM Graphics' runtime under the name its tape gives it, and
+# Prism; and Prism's X library directory. The builder writes them into
+# package-dirs from the values it fills the C* and Prism drivers with
+# (cm2fe/payload.rb's package_dirs), so the two cannot differ.
+read cstar graphics prism prism_x_dir <package-dirs
+test -n "$prism_x_dir" || { echo "setup.sh: no package-dirs" >&3; exit 1; }
+
 say() {
 	echo "setup.sh: $*"
 	echo "setup.sh: $*" >&3
@@ -89,7 +97,8 @@ check_sum $sys/sun4m/OBJ/kern_exit.o "21983 8"
 check_sum $sys/sun4m/conf/GENERIC "03797 15"
 test -f /vmunix.generic &&
     fail "/vmunix.generic exists: not a fresh installation"
-for dir in $runtime $bands $cmtree $examples /cm /usr/cm; do
+for dir in $runtime $bands $cmtree $examples /cm /usr/cm $cstar $graphics \
+    $prism $prism_x_dir /usr/include/X11 /usr/include/tiff; do
 	test -d $dir && fail "$dir exists: not a fresh installation"
 done
 
@@ -267,12 +276,117 @@ chmod 644 /cm/configuration/configuration.lisp
 $runtime/etc.sun4/cm-update-config || fail "cm-update-config failed"
 test -f /usr/spool/cm/configuration.bin || fail "no compiled configuration"
 
-# 7. Owner and modes. SunOS's tar gives every directory it extracts mode
+# 7. The optional packages the payload holds, each moved into place on
+# /home and given the links its own installer makes, or the image's
+# equivalent of them (design-frontend.md section 6.9). TMC's installers
+# are not run.
+step "7: install the optional packages"
+trees="$runtime $cmtree $examples $bands"
+if [ -d $payload/cs ] || [ -d $payload/prism ]; then
+	mkdir /usr/cm/doc || fail "cannot make /usr/cm/doc"
+fi
+test -d /usr/local/man/manl || mkdir /usr/local/man/manl ||
+    fail "cannot make /usr/local/man/manl"
+
+# C*: its installer links the run-time libraries' unversioned names to
+# the versioned ones and runs ranlib on them [cstar603 database 6.0.3];
+# the contributed libraries get the same. The header file's links are
+# made as its tape holds them, but that stdlib.h.orig is an empty file
+# when /usr/include/stdlib.h does not exist, as the installer makes it.
+# The driver cs is linked into /usr/local/bin, the simulator's Paris
+# library, which cs -sim links from the Paris libraries' directory, into
+# /usr/local/lib, the manual pages into /usr/local/man/manl and the notes
+# into /usr/cm/doc, where the installer puts them.
+if [ -d $payload/cs ]; then
+	mv $payload/cs $cstar || fail "cannot move C*"
+	trees="$trees $cstar"
+	for lib in `find $cstar -name '*.a' -print`; do
+		ranlib $lib || fail "ranlib $lib failed"
+	done
+	for lib in libcsrt libcsrt-pg libcsrt-cmpg; do
+		ln -s $lib-6_0_3.a $cstar/lib/$lib.a || fail "cannot link $lib.a"
+	done
+	while read path target; do
+		ln -s $target $cstar/include/$path || fail "cannot link $path"
+	done <cs-header-links || exit 1
+	if [ ! -f /usr/include/stdlib.h ]; then
+		orig=$cstar/include/cs/6.0.3/stdlib.h.orig
+		rm $orig || fail "cannot remove the link $orig"
+		touch $orig || fail "cannot make $orig"
+	fi
+	ln -s $cstar/bin/cs /usr/local/bin/cs || fail "cannot link cs"
+	ln -s $cstar/contrib/cs-contrib/simulator/libparis2sim.a \
+	    /usr/local/lib/libparis2sim.a || fail "cannot link libparis2sim.a"
+	link_each $cstar/man /usr/local/man/manl
+	link_each $cstar/doc /usr/cm/doc
+fi
+
+# CM Graphics: its installer, given the tape's directory, runs ranlib -t
+# on the libraries and links them into the library directory under
+# versioned names, with the unversioned names linked to those, and the
+# programs into the programs' directory; it puts the X and TIFF headers
+# in X11/ and tiff/ beside cm/ [graphics20 install-cmsr-rts]. Here those
+# directories are /usr/local/lib, /usr/local/bin and /usr/include, and
+# the tree is linked from the installer's default, /usr/cm.
+if [ -d $payload/cm-viz-rts-2005 ]; then
+	mv $payload/cm-viz-rts-2005 $graphics || fail "cannot move CM Graphics"
+	trees="$trees $graphics"
+	ln -s $graphics /usr/cm/cm-viz-rts-2005 ||
+	    fail "cannot link /usr/cm/cm-viz-rts-2005"
+	for lib in $graphics/lib.sun4/*.a; do
+		ranlib -t $lib || fail "ranlib -t $lib failed"
+	done
+	while read name target; do
+		ln -s $target /usr/local/lib/$name || fail "cannot link $name"
+	done <<EOF || exit 1
+libcmsr-2005.a $graphics/lib.sun4/libcmsr.a
+libcmsr-cs-2005.a $graphics/lib.sun4/libcmsr-cs.a
+libcmsr.a libcmsr-2005.a
+libcmsr-cs.a libcmsr-cs-2005.a
+libX11.a $graphics/lib.sun4/libX11.a
+libtiff-2.4.a $graphics/lib.sun4/libtiff.a
+libtiff.a libtiff-2.4.a
+EOF
+	link_each $graphics/bin.sun4 /usr/local/bin
+	link_each $graphics/man /usr/local/man/manl
+	for dir in X11 tiff; do
+		ln -s $graphics/include/$dir /usr/include/$dir ||
+		    fail "cannot link /usr/include/$dir"
+	done
+fi
+
+# Prism: its installer links the libraries' unversioned names to the
+# versioned ones and runs ranlib -t on them, and adds its XKeysymDB to
+# that of the X library directory, the driver's X_DIR, $prism_x_dir
+# [prism12 database 1.2]. Its "soft links" choice links
+# the driver, the libraries and the manual page into /usr/local; the
+# notes go to /usr/cm/doc. The installer also builds util/verify from the
+# shipped verify.o and the Paris library, which cannot be done here
+# (design-frontend.md section 6.9).
+if [ -d $payload/prism ]; then
+	mv $payload/prism $prism || fail "cannot move Prism"
+	trees="$trees $prism"
+	for lib in libprism2 libprism_sim; do
+		ln -s $lib-1_2.a $prism/lib/$lib.a || fail "cannot link $lib.a"
+		ranlib -t $prism/lib/$lib-1_2.a || fail "ranlib -t $lib failed"
+		ln -s $prism/lib/$lib.a /usr/local/lib/$lib.a ||
+		    fail "cannot link $lib.a into /usr/local/lib"
+	done
+	mkdir -p $prism_x_dir || fail "cannot make $prism_x_dir"
+	ln -s $prism/prism_dir1.2/XKeysymDB $prism_x_dir/XKeysymDB ||
+	    fail "cannot link XKeysymDB"
+	ln -s $prism/bin/prism /usr/local/bin/prism || fail "cannot link prism"
+	ln -s $prism/man/prism.1 /usr/local/man/man1/prism.1 ||
+	    fail "cannot link prism.1"
+	link_each $prism/doc /usr/cm/doc
+fi
+
+# 8. Owner and modes. SunOS's tar gives every directory it extracts mode
 # 2777 (research survey section 12), so each directory of the trees gets
 # 0755; the files kept the exchange disk's 0755 or 0644, and the base
 # members get the recipe's modes.
-step "7: set owner and modes"
-for tree in $runtime $cmtree $examples $bands; do
+step "8: set owner and modes"
+for tree in $trees; do
 	chown -R root $tree || fail "cannot give $tree to root"
 	find $tree -type d -exec chmod 755 {} \; ||
 	    fail "cannot set the directory modes of $tree"
@@ -281,9 +395,9 @@ while read mode path; do
 	chmod $mode $runtime/$path || fail "cannot set the mode of $path"
 done <base-modes || exit 1
 
-# 8. The guest network's files (design-frontend.md section 6.14): le0
+# 9. The guest network's files (design-frontend.md section 6.14): le0
 # alone, under the configured host name, with its hosts and netmask.
-step "8: configure the network"
+step "9: configure the network"
 rm -f /etc/hostname.*
 cp config/hostname /etc/hostname.le0 || fail "cannot write /etc/hostname.le0"
 cp config/hosts /etc/hosts || fail "cannot write /etc/hosts"
@@ -293,8 +407,8 @@ chmod 644 /etc/hostname.le0 /etc/hosts /etc/netmasks
 test "`ls /etc/hostname.*`" = /etc/hostname.le0 ||
     fail "an interface other than le0 is configured"
 
-# 9. The payload goes; the log stays for cm2-mkimage to copy out.
-step "9: remove the payload"
+# 10. The payload goes; the log stays for cm2-mkimage to copy out.
+step "10: remove the payload"
 cd /
 rm -rf $payload || fail "cannot remove the payload"
 sync

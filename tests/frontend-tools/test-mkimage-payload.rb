@@ -330,4 +330,117 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
         error&.message&.include?("not a regular file"), error.inspect)
 end
 
+# ---- the optional packages ---------------------------------------------------
+
+# Templates: each symbol is replaced wherever it occurs, a symbol that
+# is the start of a longer one's name leaves the longer one alone, and a
+# template that lacks a symbol is refused.
+template = "set a=$A_SYM\nset ab=$AB_SYM\necho $A_SYM-$AB_SYM\n"
+check("fill_template replaces each symbol wherever it occurs",
+      Payload.fill_template(template, { "$A_SYM" => "/x", "$AB_SYM" => "y" }) ==
+        "set a=/x\nset ab=y\necho /x-y\n")
+error = raised(Failed) { Payload.fill_template(template, { "$C_SYM" => "z" }) }
+check("fill_template refuses a template that lacks a symbol",
+      error&.message == "the template lacks $C_SYM", error.inspect)
+check("the C* and Prism drivers' symbols are TMC's, with the trees' paths",
+      Payload::CSTAR_SYMBOLS.keys.sort ==
+        %w[$ARCH_SYM $COMPILER_SYM $CSRTDIR_SYM $CSRT_SYM $CSTARH_SYM
+           $CSVERSION_SYM $PARISDIR_SYM $PARISH_SYM $PARIS_SYM
+           $PRISMDIR_SYM].sort &&
+        Payload::CSTAR_SYMBOLS["$COMPILER_SYM"] == "/home/cs/bin/cstar" &&
+        Payload::PRISM_SYMBOLS.keys.sort ==
+          %w[$PRISM_DEFAULT_SYM $PRISM_DIR_SYM $X_DIR_SYM] &&
+        Payload::PRISM_SYMBOLS["$PRISM_DIR_SYM"] == "/home/prism/prism_dir")
+
+# The tapes' files: Bitsavers' burst members, by number, each pinned.
+check("the optional tapes' files are their zips' burst members, each pinned",
+      [Payload::CSTAR_FILES, Payload::PRISM_FILES].all? do |files|
+        files.values.each_with_index.all? do |member, index|
+          member.path.end_with?(format("/burst/%05d", index + 1)) &&
+            member.sha256.match?(/\A\h{64}\z/) && (member.bytes % 512).zero?
+        end
+      end && Payload::GRAPHICS_RUNTIME.path == "graphics20/burst2/00002")
+check("the Graphics members are the whole part's less two manual pages, " \
+      "with the 20 CMSR headers",
+      Payload::GRAPHICS_MEMBERS.size == 41 &&
+        Payload::GRAPHICS_MEMBERS.uniq.size == 41 &&
+        Payload::GRAPHICS_HEADERS.size == 20 &&
+        (Payload::GRAPHICS_HEADERS - Payload::GRAPHICS_MEMBERS).empty? &&
+        Payload::GRAPHICS_MEMBERS.none? { |path| path.include?("2tiff") ||
+                                                 path.include?("tiff2") })
+check("package-dirs names the trees and the X directory the drivers name",
+      Payload.package_dirs == "/home/cs /home/cm-viz-rts-2005 /home/prism " \
+                              "/usr/local/lib/X11R4\n" &&
+        Payload.package_dirs.split.first == Payload::CSTAR_SYMBOLS["$CSRTDIR_SYM"].delete_suffix("/lib") &&
+        Payload.package_dirs.split.last == Payload::PRISM_SYMBOLS["$X_DIR_SYM"])
+check("the C* header links are in the headers' release directory",
+      Payload::CSTAR_HEADER_LINKS.all? { |path, _| path.start_with?("cs/6.0.3/") })
+
+Dir.mktmpdir("mkimage-optional-") do |dir|
+  # copy_tar_head: the head of an archive, ended by two zero records,
+  # which the host's tar lists in full; an input shorter than the head is
+  # refused, and so is one past its limit.
+  source = File.join(dir, "source")
+  Dir.mkdir(source)
+  File.write(File.join(source, "first"), "kept\n")
+  File.write(File.join(source, "second"), "cut\n")
+  archive = File.join(dir, "whole.tar")
+  Payload.run_tool("tar", ["-cf", archive, "--format", "ustar", "-C", source,
+                           "./first", "./second"], log: File::NULL)
+  head = File.join(dir, "head.tar")
+  Payload.copy_tar_head(archive, head, 1024, max_bytes: File.size(archive))
+  listed = File.join(dir, "listed")
+  Payload.run_tool("tar", ["-tf", head], out: listed, log: File::NULL)
+  check("copy_tar_head keeps the head and ends it as a tar archive",
+        File.size(head) == 2048 && File.binread(head, 1024) == File.binread(archive, 1024) &&
+          File.read(listed) == "./first\n")
+  error = raised(Failed) do
+    Payload.copy_tar_head(archive, File.join(dir, "long.tar"), File.size(archive) + 512,
+                          max_bytes: File.size(archive))
+  end
+  check("copy_tar_head refuses an input shorter than the head",
+        error&.message&.include?("holds fewer than"), error.inspect)
+  error = raised(Failed) do
+    Payload.copy_tar_head(archive, File.join(dir, "big.tar"), 512, max_bytes: 512)
+  end
+  check("copy_tar_head refuses an input past its limit",
+        error.is_a?(Failed) && !File.exist?(File.join(dir, "big.tar")), error.inspect)
+
+  # move_new_files moves every file, or none when a target exists.
+  from = File.join(dir, "from")
+  into = File.join(dir, "into")
+  [from, into].each { |path| Dir.mkdir(path) }
+  %w[a b].each { |name| File.write(File.join(from, name), name) }
+  File.write(File.join(into, "b"), "kept")
+  moves = %w[a b].map do |name|
+    Payload::Move.new(from: File.join(from, name), to: File.join(into, name),
+                      shown_name: "into/#{name}")
+  end
+  error = raised(Failed) { Payload.move_new_files(moves) }
+  check("move_new_files moves nothing when a target exists",
+        error&.message == "\"into/b\" is in the payload already" &&
+          Dir.children(from).sort == %w[a b] && File.read(File.join(into, "b")) == "kept",
+        error.inspect)
+  File.delete(File.join(into, "b"))
+  Payload.move_new_files(moves)
+  check("move_new_files moves every file when no target exists",
+        Dir.children(from).empty? && Dir.children(into).sort == %w[a b])
+
+  # set_tree_modes with keep_executable keeps a program executable and
+  # makes every other file 0644, whatever its other bits.
+  tree = File.join(dir, "tree")
+  FileUtils.mkdir_p(File.join(tree, "bin"))
+  File.write(File.join(tree, "bin", "prog"), "")
+  File.write(File.join(tree, "bin", "data"), "")
+  File.chmod(0o700, File.join(tree, "bin", "prog"))
+  File.chmod(0o666, File.join(tree, "bin", "data"))
+  Payload.set_tree_modes(tree, keep_executable: true)
+  check("set_tree_modes keeps the owner's executable bit with keep_executable",
+        (File.stat(File.join(tree, "bin", "prog")).mode & 0o7777) == 0o755 &&
+          (File.stat(File.join(tree, "bin", "data")).mode & 0o7777) == 0o644)
+  Payload.set_tree_modes(tree)
+  check("set_tree_modes makes every file 0644 without it",
+        (File.stat(File.join(tree, "bin", "prog")).mode & 0o7777) == 0o644)
+end
+
 finish("test-mkimage-payload")
