@@ -754,12 +754,12 @@ check-research:
 
 # The front-end tools' tests (tools/frontend/): the exchange disk's writer
 # and strict reader, with property tests over random archives, cm2-xchg,
-# the console driver, and the launcher cm2 (test-launcher-*.rb: its
-# configuration, its library's parts, its per-user key, its guest
+# the console driver, and cm2-launcher (test-launcher-*.rb:
+# its configuration, its library's parts, its per-user key, its guest
 # configuration generator against golden files, and its runs, signals,
-# session-import, image manifests, cm2 image-seal, runs on a sealed image
-# and runs with the front panel's viewer, a stand-in or the real
-# tools/panel/cm2-panel, against fake cm2-emu, QEMU and qemu-img
+# session-import, image manifests, cm2-launcher image-seal, runs on a
+# sealed image and runs with the front panel's viewer, a stand-in or the
+# real tools/panel/cm2-panel, against fake cm2-emu, QEMU and qemu-img
 # programs). They use crafted inputs only; test-launcher-qemu.rb and
 # test-launcher-image.rb also run the real patched QEMU when CM2_QEMU
 # names an installation, and skip that part otherwise.
@@ -788,7 +788,7 @@ check-research:
 # an instruction rather than its machine's 64 ns. test-launcher-network.rb,
 # with CM2_QEMU and CM2_COLDBOOT_DISK, gives a copy of that disk the
 # guest network's files and opens a TCP connection from the guest to a
-# listener on the host with cm2 run -N, and fails to without it;
+# listener on the host with cm2-launcher run -N, and fails to without it;
 # test-launcher-x11.rb, with CM2_TEST_X11_DISPLAY naming an X server on
 # the host as well, runs OpenWindows's xdpyinfo against it.
 # test-fetch.rb runs cm2-fetch over synthetic media with a stand-in curl,

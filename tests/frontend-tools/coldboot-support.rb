@@ -9,20 +9,20 @@
 #
 # Each test names one ColdBootScenario: a shipped launcher configuration,
 # the options cmattach is given, the banner and the memory line cmattach
-# must print, the program it runs attached and the sequencers it
-# attaches. run_cold_boot_scenario then runs it. "cm2 session-import"
-# copies the disk that CM2_COLDBOOT_DISK names into a session, and "cm2
-# run -1" boots it single-user with the scenario's configuration. At the
-# root shell the run checks the file systems and mounts them, installs
-# the configuration.lisp that the launcher's guest configuration
-# generator makes for that configuration, so that the guest describes
-# the machine cm2-emu models, lists it with cmlist, puts the attached
-# program in place when it is not already there, and runs "cmattach
-# OPTIONS PROGRAM": cmattach attaches, coldboot-paris cold boots the
-# attached sequencers, and the program runs in the attached
+# must print, the program it runs attached and the sequencers it attaches.
+# run_cold_boot_scenario then runs it. "cm2-launcher session-import"
+# copies the disk that CM2_COLDBOOT_DISK names into a session, and
+# "cm2-launcher run -1" boots it single-user with the scenario's
+# configuration. At the root shell the run checks the file systems and
+# mounts them, installs the configuration.lisp that the launcher's guest
+# configuration generator makes for that configuration, so that the guest
+# describes the machine cm2-emu models, lists it with cmlist, puts the
+# attached program in place when it is not already there, and runs
+# "cmattach OPTIONS PROGRAM": cmattach attaches, coldboot-paris cold boots
+# the attached sequencers, and the program runs in the attached
 # environment. Most tests run env, a harmless SunOS program (EnvProgram,
-# below); the WTL3132 test runs a Paris program it compiles in the
-# guest. Then the guest halts and powers off. The checks:
+# below); the WTL3132 test runs a Paris program it compiles in the guest.
+# Then the guest halts and powers off. The checks:
 #
 # - cmattach prints exactly the lines of a healthy attachment with the
 #   scenario's banner and memory line, which report the cold boot and

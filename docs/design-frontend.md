@@ -13,7 +13,7 @@ slave in QEMU sends each bus cycle to `cm2-emu` stamped with QEMU's
 instruction-counted clock; the machine answers with the cycle's completion
 time and the interrupt-request state; QEMU holds the guest CPU until that
 time, as the 600MP holds its processor (a write only until the one-deep
-write buffer accepts it). The `cm2` launcher, a Ruby program that starts
+write buffer accepts it). The `cm2-launcher`, a Ruby program that starts
 QEMU and `cm2-emu` and connects them, the guest image builder, the
 exchange disk and the console-driven tests exist to make that loop
 identifiable and repeatable.
@@ -24,13 +24,13 @@ Decisions every reader must know:
   emulator's C program, serves the FEBI to one client of the vme-remote
   protocol on a descriptor it inherits, and talks to whoever runs it over
   a control channel of one-line requests and reports; it knows no QEMU,
-  SunOS, image, session, guest clock, QMP or key (design D30). The `cm2`
-  launcher, in Ruby, starts QEMU, `cm2-emu` and the front-panel viewer,
-  connects them and owns the rest: the argument vector and the front end's
-  identity, images and their manifests, sessions and the guest clock, the
-  per-user key, QMP and paired snapshots, the guest's configuration files
-  and the result file (sections 3.4, 3.5, 5.9, 6.8; decisions M12 to M14,
-  section 17.2).
+  SunOS, image, session, guest clock, QMP or key (design D30). The
+  `cm2-launcher`, in Ruby, starts QEMU, `cm2-emu` and the front-panel
+  viewer, connects them and owns the rest: the argument vector and the
+  front end's identity, images and their manifests, sessions and the guest
+  clock, the per-user key, QMP and paired snapshots, the guest's
+  configuration files and the result file (sections 3.4, 3.5, 5.9, 6.8;
+  decisions M12 to M14, section 17.2).
 - **One launcher configuration.** What the machine and the front end are
   lives in one file that the launcher reads: `machine.` keys, the CM-2's
   settings, and `frontend.` keys, QEMU's; a run's choices and the host's
@@ -78,8 +78,8 @@ Decisions every reader must know:
   instructions, such as a native host program, reports an instruction time
   of 0 in HELLO and is accepted (section 6.6; decision M15, section 17.2).
   An exchange does not outlive the QEMU state it belongs to: a snapshot
-  load inside QEMU ends it, and only `cm2 restore`'s paired restore goes
-  on from a saved one, with a HELLO that says so (section 6.4;
+  load inside QEMU ends it, and only `cm2-launcher restore`'s paired
+  restore goes on from a saved one, with a HELLO that says so (section 6.4;
   `design-snapshot.md` §6.5). The one exception is QMP's
   `xen-load-devices-state`, which loads device state with no reset and
   which no launcher run sends, a residual (section 10.6).
@@ -148,8 +148,8 @@ Decisions every reader must know:
   shell (section 3.4).
 - **The image boots like an original front end.** It has no autotest hook;
   tests type at the console (sections 6.9 to 6.11).
-- **An optional guest network, for X.** `cm2 run -N` gives the 600MP's
-  on-board LANCE QEMU's user-mode network, so X clients in the guest
+- **An optional guest network, for X.** `cm2-launcher run -N` gives the
+  600MP's on-board LANCE QEMU's user-mode network, so X clients in the guest
   reach an X server on the host at 10.0.2.2. It is off by default; it
   changes no identity field, no configuration setting and no input
   channel of `cm2-emu`, though the accesses a run records may differ;
@@ -174,11 +174,11 @@ verifies the whole control store through it.
 This document specifies the contract's implementation in cm2, the VME bus
 and interface models, the forwarding slave and its protocol, whose
 normative text is cm2-qemu's `docs/interop/vme-remote.rst`,
-`cm2-emu`'s felink server and its control channel, the `cm2`
-launcher, the firmware, the guest image builder and the guest's
-configuration files, file exchange, the guest clock, console-driven tests,
-interactive sessions and the optional guest network, through which guest
-programs draw on an X server on the host.
+`cm2-emu`'s felink server and its control channel, the `cm2-launcher`, the
+firmware, the guest image builder and the guest's configuration files,
+file exchange, the guest clock, console-driven tests, interactive sessions
+and the optional guest network, through which guest programs draw on an X
+server on the host.
 
 ### 1.2 Where it sits
 
@@ -210,8 +210,8 @@ how a restore resumes the exchange).
   **`cm2-emu`**: the machine, its configuration and saved state, and
   the FEBI served over felink (`cm2-emu serve`, section 7.1). Where
   this document says that cm2 answers a frame, `cm2-emu` does.
-- **The launcher** is the user's command `cm2`, always written as code:
-  the Ruby program that starts QEMU, `cm2-emu` and the front-panel
+- **The launcher** is the user's command `cm2-launcher`, always written as
+  code: the Ruby program that starts QEMU, `cm2-emu` and the front-panel
   viewer, connects them and keeps everything the front end needs
   (section 6.8).
 - **cm2 configuration:** the CM-2's settings alone, the keys of design
@@ -323,7 +323,7 @@ them. The contract's implementation (section 6.5) is shared by both routes.
 | F2 | The contract of design §10.2: time-stamped accesses whose replies carry completion times bounded by the bus timer, yields one quantum after the last reply, delivery points, posting within cm2's credit, identity, pausing at a delivery point for paired snapshots, and recording. |
 | F3 | The FEBI's VME interrupts reach the guest whenever an enabled latched condition sets, also while the guest makes no FEBI access, and the interrupt acknowledge cycle returns the requesting unit's vector. Polling and interrupts are both real paths: after starting the sequencer `coldboot-paris` reads HSTAT about 8,050 times in 0.14 s, and only if the input FIFO has not shown ready does it clear the latched condition, enable the input-FIFO-ready interrupt and wait without touching the FEBI; the driver's interrupt handler reads HSTAT before it reports the FIFO ready (research survey §11). The FEBI model therefore keeps HSTAT's FIFO bits and the latched conditions faithful (`design-febi.md`), and the front end carries both. |
 | F4 | The 600MP VME interface behaves as documented where the guest can observe it: address spaces and address modifiers, data widths, bus timeout, synchronous read errors, asynchronous write errors through its fault registers and level 15, interrupt levels and acknowledge cycles, bus reset. |
-| F5 | The `cm2` launcher starts QEMU and `cm2-emu` and connects them, from one launcher configuration that holds the CM-2's settings and the front end's. QEMU runs from an argument vector the launcher builds, and the front end's identity is that vector with every input file named by its hash (design §1.3). `cm2-emu` takes the CM-2's settings as flags, serves any client of the vme-remote protocol over felink and its control channel, and knows nothing about QEMU (design D30). |
+| F5 | The `cm2-launcher` starts QEMU and `cm2-emu` and connects them, from one launcher configuration that holds the CM-2's settings and the front end's. QEMU runs from an argument vector the launcher builds, and the front end's identity is that vector with every input file named by its hash (design §1.3). `cm2-emu` takes the CM-2's settings as flags, serves any client of the vme-remote protocol over felink and its control channel, and knows nothing about QEMU (design D30). |
 | F6 | A tool builds a guest disk image, unattended, from the user's SunOS CD and Thinking Machines files: SunOS, the kernel with the driver, the runtime, and the CM configuration files generated from the cm2 configuration. The image boots like an original front end. |
 | F7 | Files move into and out of the guest without a network. |
 | F8 | Tests drive guest programs over the console and check results end to end, with nothing in the image that runs a test by itself. |
@@ -397,7 +397,7 @@ its end and the facts a result reports (section 5.9). `cm2-emu` knows
 nothing about QEMU, SunOS, images, sessions, the guest clock, QMP, the
 per-user key or the front-panel viewer's process; it takes the CM-2's
 settings from its command line, and with `-P` writes the lights to one
-more descriptor it inherits. The `cm2` launcher, in Ruby, is the program
+more descriptor it inherits. The `cm2-launcher`, in Ruby, is the program
 that runs the full-system front end: it reads one launcher
 configuration, starts QEMU, `cm2-emu` and, with `-P`, the viewer, with
 the settings each needs, connects them and keeps everything QEMU and the
@@ -442,7 +442,7 @@ message cm2 sends on its own.
 ### 3.2 Diagram
 
 ```text
-                    cm2 launcher (Ruby, tools/frontend/cm2)
+                    cm2-launcher (Ruby, tools/frontend/cm2-launcher)
      the launcher configuration, argument vector and identity, images
      and manifests, sessions and the guest clock, the per-user key, QMP
      and paired snapshots, the guest's configuration files, the panel's
@@ -569,7 +569,7 @@ FEBI whose CM side is disconnected and runs on (section 6.4).
 | felink codec and session, the control channel | cm2, `src/felink/` | C17 |
 | the emulator's program `cm2-emu`: `boot`, `serve`, `replay`, `config` (section 7.1) | cm2, `tools/cm2-emu/` | C17 |
 | SIGPIPE suppression, the check that an inherited descriptor is a stream socket | cm2, `src/platform/` | C17 |
-| the launcher `cm2`: the launcher configuration, QEMU's argument vector and the front end's identity, images and manifests (`cm2 image-seal`), session directories and their lock, the guest clock, the per-user key, QMP and paired snapshots, the guest configuration generator, the front-panel viewer's spawn, the result file | cm2, `tools/frontend/cm2` and `tools/frontend/lib/cm2fe/` | Ruby 3.2 or later, standard library only |
+| the `cm2-launcher`: the launcher configuration, QEMU's argument vector and the front end's identity, images and manifests (`cm2-launcher image-seal`), session directories and their lock, the guest clock, the per-user key, QMP and paired snapshots, the guest configuration generator, the front-panel viewer's spawn, the result file | cm2, `tools/frontend/cm2-launcher` and `tools/frontend/lib/cm2fe/` | Ruby 3.2 or later, standard library only |
 | the shipped launcher configurations, one per machine the front end supports (section 5.7) | cm2, `tools/frontend/conf/` | the launcher configuration's syntax |
 | image builder `cm2-mkimage`, console harness `cm2-guest`, exchange-disk tool `cm2-xchg`, and their library | cm2, `tools/frontend/` | Ruby 3.2 or later, standard library only |
 | scripts that run inside SunOS | cm2, `tools/frontend/guest/` | Bourne shell, the SunOS 4.1.4 `/bin/sh` subset |
@@ -628,27 +628,27 @@ program `cmopen.c`.
 
 ### 3.5 The launcher's structure
 
-The launcher is one command, `tools/frontend/cm2`, over a library in
+The launcher is one command, `tools/frontend/cm2-launcher`, over a library in
 `tools/frontend/lib/cm2fe/` that the tools of section 7.3 share. Each
 file holds one concern:
 
 | File | What it holds |
 |---|---|
-| `tools/frontend/cm2` | the command: its arguments (section 7.1) and the call into `run.rb`, `replay.rb`, `import.rb` or `image_seal.rb`, and nothing else |
-| `run.rb` | `cm2 run` and `cm2 restore`: the steps of section 6.8 and of `design-snapshot.md` §6.4, the loop, `end_run` and the one rescue of an unexpected exception |
+| `tools/frontend/cm2-launcher` | the command: its arguments (section 7.1) and the call into `run.rb`, `replay.rb`, `import.rb` or `image_seal.rb`, and nothing else |
+| `run.rb` | `cm2-launcher run` and `cm2-launcher restore`: the steps of section 6.8 and of `design-snapshot.md` §6.4, the loop, `end_run` and the one rescue of an unexpected exception |
 | `control.rb` | the launcher's end of the control channel: the one writer of requests, the report reader and its table of places (sections 5.9, 6.8) |
 | `qmp.rb` | the QMP client (`design-snapshot.md` §§6.8, 7.2) |
 | `pair.rb` | the paired file's header, the attempt and the joining (`design-snapshot.md` §§5.8, 6.3 to 6.5, 7.2) |
-| `replay.rb` | `cm2 replay`: the paired operand, its temporary copy and the run of `cm2-emu replay` (section 7.1; `design-snapshot.md` §6.7) |
+| `replay.rb` | `cm2-launcher replay`: the paired operand, its temporary copy and the run of `cm2-emu replay` (section 7.1; `design-snapshot.md` §6.7) |
 | `config.rb` | the launcher configuration: its reader, its `frontend.` keys and their rules, the machine and the memory checked against `vector.rb`'s table of machines, and the `-s` flags made from its `machine.` keys (section 5.7) |
 | `emu.rb` | locating `cm2-emu`, and running `cm2-emu config` and parsing its output (sections 6.8, 7.1) |
 | `panel.rb` | the front-panel viewer: its spawn, its URL and its end (`design-panel.md` §6.9) |
 | `vector.rb` | the cm2-qemu installation, the table of machines, the table of known firmware, QEMU's argument vector with the guest network's part, its escaping renderer and the identity (sections 5.7, 6.8, 6.13, 6.14, 7.4) |
 | `image.rb` | the image directory: the manifest, its tag, the qcow2 header checks, of a disk QEMU is given and of one layer of a backing chain, and the check every launch makes of an image (sections 5.4, 6.8) |
-| `image_seal.rb` | `cm2 image-seal`: sealing an image a session made and adopting one made elsewhere (section 7.1) |
+| `image_seal.rb` | `cm2-launcher image-seal`: sealing an image a session made and adopting one made elsewhere (section 7.1) |
 | `session.rb` | session directories: their creation, the lock and the session file (sections 5.5, 6.8) |
-| `import.rb` | `cm2 session-import`: the copy and the session it makes (section 7.1) |
-| `chain.rb` | the backing chain `cm2 session-import` copies: its walk, each level's checks, and the JSON name that hands it to `qemu-img` (section 7.1) |
+| `import.rb` | `cm2-launcher session-import`: the copy and the session it makes (section 7.1) |
+| `chain.rb` | the backing chain `cm2-launcher session-import` copies: its walk, each level's checks, and the JSON name that hands it to `qemu-img` (section 7.1) |
 | `clock.rb` | the guest clock's rules (section 6.7) |
 | `result.rb` | the result file (section 5.5) |
 | `key.rb` | the per-user key, its checks and its tags (`design-snapshot.md` §§5.6, 6.6, 7.2) |
@@ -1140,8 +1140,8 @@ paired snapshot restores with it or without it.
   snapshot that skips the argument check.
 - *Check.* Launcher tests (section 11.2): the identity forms with and
   without `-N` are equal and the launch forms differ only in the
-  network's part; `-O` with `-N` is refused, by `cm2 run` and by
-  `cm2 restore`, before anything is spawned; the guest files' hash is
+  network's part; `-O` with `-N` is refused, by `cm2-launcher run` and by
+  `cm2-launcher restore`, before anything is spawned; the guest files' hash is
   the same either way. Scenario `network` restores a snapshot taken
   without the network with `-N` and reaches the host (section 11.4).
 
@@ -1617,7 +1617,7 @@ QEMU's open (section 10.6).
 The manifest is ASCII text with LF line endings, at most 4 KB. The first
 line is `cm2-image 1`; each further line is a key, one space and a value.
 Every key below appears exactly once, in this order, and any other line
-fails the parse (a format version bump adds keys). `cm2 image-seal`
+fails the parse (a format version bump adds keys). `cm2-launcher image-seal`
 writes it (section 7.1); the builder never writes a manifest itself.
 
 | Key | Value | Use |
@@ -1631,9 +1631,9 @@ writes it (section 7.1); the builder never writes a manifest itself.
 parser, which is no more hardened against hostile files than its snapshot
 loader, so the launcher boots only images whose manifest carries a tag
 made with this user's key, as design §2.4 requires of QEMU snapshots.
-An image from elsewhere is refused with a message; `cm2 image-seal -a`
-adopts it explicitly, after printing that the image's contents have not
-been checked. The tag also makes `guest-clock-end` and the
+An image from elsewhere is refused with a message; `cm2-launcher
+image-seal -a` adopts it explicitly, after printing that the image's
+contents have not been checked. The tag also makes `guest-clock-end` and the
 guest-configuration hash claims that only this user's launcher can have
 written.
 
@@ -1657,11 +1657,11 @@ and the same user could replace the file in between. The header's virtual
 size (bytes 24 to 31) is the size of every overlay made on the image
 (section 6.8). The launcher runs the same check on a session's
 `disk.qcow2` at every launch (section 6.8), so the rule covers session
-disks too. `cm2 session-import` runs it on the copy it makes, and on each
-file of the source's backing chain it runs the layer check, which admits
-a backing name and a version 2 header but no external data file (section
-7.1). A version 2 header ends at byte 72, before the feature bits, which
-QEMU then takes as zero, so it cannot name a data file (QEMU
+disks too. `cm2-launcher session-import` runs it on the copy it makes, and
+on each file of the source's backing chain it runs the layer check, which
+admits a backing name and a version 2 header but no external data file
+(section 7.1). A version 2 header ends at byte 72, before the feature
+bits, which QEMU then takes as zero, so it cannot name a data file (QEMU
 `block/qcow2.c:1460-1466`).
 
 The check is the only thing that keeps a backing file out: the vector
@@ -1675,14 +1675,14 @@ lives and how it is created. The launcher's library holds the key and
 computes every tag with Ruby's `openssl` extension (section 14). The
 rules for manifests:
 
-- `cm2 image-seal`, in both forms, creates the key if it does not exist,
-  as taking a paired snapshot does. `cm2-mkimage` creates and checks the
-  key in its first step, through the same library, so a build never fails
-  at its end for want of a key (section 6.9).
+- `cm2-launcher image-seal`, in both forms, creates the key if it does not
+  exist, as taking a paired snapshot does. `cm2-mkimage` creates and
+  checks the key in its first step, through the same library, so a build
+  never fails at its end for want of a key (section 6.9).
 - Every use checks the key as design §2.4 checks it for snapshots: sealing,
   adopting and launching fail with a diagnostic if the key is unreadable,
   or readable or writable by another user. A launch that boots a sealed
-  image, and every restore, fails if the key is missing; `cm2 run -O`
+  image, and every restore, fails if the key is missing; `cm2-launcher run -O`
   creates a missing key; a run on a blank disk without `-O` reads none.
   No option skips the check.
 - The label at the start of the tagged bytes keeps manifest tags and
@@ -3743,7 +3743,7 @@ grammar (section 6.8).
 
 **Warnings.** The machine's warning log reaches the launcher as
 `warning` reports once the session has ended, and the launcher prints
-each on standard error prefixed `cm2: warning:`, after its own name, as
+each on standard error prefixed `cm2-launcher: warning:`, after its own name, as
 `cm2-emu boot` prefixes its own `cm2-emu: warning:`
 (`design-sequencer.md` §7.3, §7.4), so the lines never interleave
 with an interactive console. A warning changes neither the end nor the
@@ -3969,8 +3969,8 @@ goes on from the snapshot then names the rate its front end runs at.
 In a paired restore the two agree by construction. QEMU saves no shift
 for a fixed rate, only for the adaptive one (QEMU 11.1.2
 `system/cpu-timers.c:155-158, 187-197`), so the restored QEMU runs at
-the shift of its own vector; `cm2 restore` loads the pair only under the
-saved front end's identity, which names that shift (section 7.4), so
+the shift of its own vector; `cm2-launcher restore` loads the pair only
+under the saved front end's identity, which names that shift (section 7.4), so
 the resuming HELLO reports the saved rate.
 
 ### 6.7 The guest clock
@@ -3993,7 +3993,7 @@ time the guest can have written to that disk. The launcher keeps it, in
 the session file and the manifest; `cm2-emu` knows no clock base and
 only reports the front end's time (section 5.9). The rules:
 
-1. **Blank disk.** A session created with a blank disk (`cm2 run -B`)
+1. **Blank disk.** A session created with a blank disk (`cm2-launcher run -B`)
    starts with H at the front-end epoch, 1995-06-01T12:00:00Z
    (802,008,000 s), the clock base of the runs research survey §10 and §12
    record (*labelled choice:* any time after SunOS 4.1.4's release and
@@ -4078,9 +4078,9 @@ only reports the front end's time (section 5.9). The rules:
    launcher that the previous run ended uncleanly; it says so and uses H
    as written.
 
-   A `cm2 run` whose result reads `end launch-failed` ran no guest: QEMU
-   never started, or exited before the machine accepted its HELLO, and
-   vme-remote holds QEMU in realize until then, so the VM never ran
+   A `cm2-launcher run` whose result reads `end launch-failed` ran no
+   guest: QEMU never started, or exited before the machine accepted its
+   HELLO, and vme-remote holds QEMU in realize until then, so the VM never ran
    (section 6.4). The session's H, as step 3 of section 6.8 read it,
    therefore still bounds every time the guest can have written, and the
    launcher leaves the session as it found it: an existing session gets
@@ -4088,8 +4088,8 @@ only reports the front end's time (section 5.9). The rules:
    and a session the run created is removed (section 6.8, *Failures
    before QEMU starts*). A QEMU that cannot be started, one that exits
    before HELLO and one whose HELLO the machine refuses are alike in
-   this. A `cm2 restore` whose resuming HELLO fails has started its VM
-   at the launcher's `cont`, before that HELLO, but only in the session
+   this. A `cm2-launcher restore` whose resuming HELLO fails has started
+   its VM at the launcher's `cont`, before that HELLO, but only in the session
    and on the copies the restore made, which the launcher removes
    (`design-snapshot.md` §6.4, *Cleanup*).
 6. **Limit.** The launcher refuses to start a run when B + A reaches
@@ -4098,10 +4098,10 @@ only reports the front end's time (section 5.9). The rules:
    that took it and the snapshot's time T, and its QEMU half holds QEMU's
    virtual clock V at the stop, at least T and at most one quantum past
    it (section 6.4), with the clock's written offset (section 15,
-   change 9). `cm2 restore` starts QEMU with that B, so the guest's time
-   of day goes on from B + V, as it would have in the run that took the
-   snapshot. It refuses a snapshot for which B + ceil(T / 10^9) + A
-   reaches 2^31 − 1 (rule 6). A session it creates starts with
+   change 9). `cm2-launcher restore` starts QEMU with that B, so the
+   guest's time of day goes on from B + V, as it would have in the run
+   that took the snapshot. It refuses a snapshot for which B + ceil(T /
+   10^9) + A reaches 2^31 − 1 (rule 6). A session it creates starts with
    H = B + ceil(T / 10^9) + A and `state running`, at least every value
    rule 3 could have written by T and above every time the guest can have
    written, since V − T is at most one quantum; rules 3 to 5 then apply,
@@ -4148,10 +4148,10 @@ replies are sent, never the guest clock's base or a reply's content
 
 ### 6.8 The launcher
 
-The launcher, `tools/frontend/cm2`, is a Ruby program that uses only
+The launcher, `tools/frontend/cm2-launcher`, is a Ruby program that uses only
 Ruby's standard library and loads code only from `tools/frontend/lib/`,
 never from the current directory or a data directory. It holds no
-machine state. `cm2 run` (section 7.1) checks its inputs, starts
+machine state. `cm2-launcher run` (section 7.1) checks its inputs, starts
 `cm2-emu` and QEMU, connects them, keeps the run's bookkeeping while
 they serve, and ends the run:
 
@@ -4383,8 +4383,8 @@ one killed between step 10 and QEMU's start leaves the session in
 `state running`, which the next run reads as an unclean end (section
 6.7, rule 5).
 
-`cm2 restore` launches in the order `design-snapshot.md` §6.4 gives. It
-checks its arguments, the key, the paired snapshot's header and the
+`cm2-launcher restore` launches in the order `design-snapshot.md` §6.4
+gives. It checks its arguments, the key, the paired snapshot's header and the
 launch before it creates anything; then it creates the run directory
 and, with `-S`, the session it restores into, under a temporary name as
 for any new session, and copies the snapshot's three parts into them in
@@ -4477,7 +4477,7 @@ held. A report is in its place when the second column holds:
 | `paused` | with a `pause` outstanding | begins the attempt (`design-snapshot.md` §6.3) |
 | `checked` | with a `check` outstanding | the attempt |
 | `ended REASON CODE STORE TEXT` | once, after `ready` | keeps its words for the result file and clears the outstanding requests; a STORE other than `none` whose number of digests is not the configuration's `sequencers` breaks the channel's rules as a malformed report does, with a diagnostic naming both counts, and the result file records none of it; unless REASON is `exit`, `interrupted` or `not-begun`, prints at once that the machine has ended the exchange, with REASON and TEXT, that the FEBI is disconnected and that the guest should be halted (after `not-begun` the launch has failed, and step 12 reports it); passes it to an attempt or a joining in progress (`design-snapshot.md` §§6.3, 6.5) |
-| `warning TEXT` | after `ended` and before `end`, at most 64 | holds it, to print it as `cm2: warning: TEXT`, the text escaped as `\xNN` and unquoted, once every child has been reaped, so it never interleaves with an interactive console |
+| `warning TEXT` | after `ended` and before `end`, at most 64 | holds it, to print it as `cm2-launcher: warning: TEXT`, the text escaped as `\xNN` and unquoted, once every child has been reaped, so it never interleaves with an interactive console |
 | `end FINAL CLOCK` | once, after `ended`; FINAL a number when CLOCK is `clean`, since a clean clock is BYE's | keeps its words for the result file; the machine closes the channel and exits next |
 
 Once the launcher has sent `end`, it has abandoned any attempt and ended
@@ -4730,8 +4730,8 @@ descriptor 4, and is free once that child has gone (host measurements
 ### 6.9 The image builder
 
 `cm2-mkimage` (section 7.3) builds an image directory from the user's
-media. It runs every boot through `cm2 run`, so the image is built on the
-machine definition that later runs it. The tool is
+media. It runs every boot through `cm2-launcher run`, so the image is
+built on the machine definition that later runs it. The tool is
 `tools/frontend/cm2-mkimage`; the library module
 `tools/frontend/lib/cm2fe/media.rb` holds the table of its inputs,
 `payload.rb` the recipe's members, pins and tape reader, and
@@ -5491,7 +5491,7 @@ above it is owned by the user or root and writable by no other user, or
 sticky as `/tmp` is. The check reads the mode bits only: an access
 control list that lets another user write a directory is not seen, and
 a group-writable directory is refused even when the group is the user's
-own. It runs five steps in order; each guest step is one `cm2 run` on
+own. It runs five steps in order; each guest step is one `cm2-launcher run` on
 the session `WORK/session`, driven over the console (section 6.10), and
 has a bound in host time.
 
@@ -5507,8 +5507,8 @@ has a bound in host time.
    payload's directory.
 2. **Install.** Boot the CD on a blank 2 GiB session disk and stop at
    the firmware prompt
-   (`cm2 run -f -B 2048 -C CD -c CONFIG -S WORK/session`). The console
-   script is research-methods §6.1's, with the 600MP's differences
+   (`cm2-launcher run -f -B 2048 -C CD -c CONFIG -S WORK/session`). The
+   console script is research-methods §6.1's, with the 600MP's differences
    (research survey §12): `boot cdrom:d`, because OpenBIOS needs the
    partition named; after the miniroot is copied, `boot disk:b -sw` at
    the firmware prompt; after the extraction, `boot disk`. Both use the
@@ -5551,8 +5551,8 @@ has a bound in host time.
    must end with result `exit` and QEMU status 0.
 5. **Seal** (on the host). `qemu-img convert -O qcow2`, the cm2-qemu
    installation's, makes the session disk a standalone, compacted
-   `image.qcow2`, mode 0444; `cm2 image-seal -S WORK/session -c CONFIG
-   WORK` hashes it, checks its header, takes `guest-clock-end` from the
+   `image.qcow2`, mode 0444; `cm2-launcher image-seal -S WORK/session -c
+   CONFIG WORK` hashes it, checks its header, takes `guest-clock-end` from the
    session's high-water mark and writes the manifest (section 5.4).
    `paris-ucode.mis` is the member `microcode-cm2/paris-ucode.mis` of
    ARC611's runtime tree, which lies beside the `paris-ucode.cs` the guest
@@ -5742,7 +5742,7 @@ console has its own timeout. The host steps run tools that end by
 themselves. A step fails when a check fails, a wait times out, a host
 tool exits non-zero or a run does not end cleanly. The builder then stops
 the launcher if it still runs (a SIGTERM, which ends the run as a signal
-to `cm2 run` does, a second one after 30 seconds, and SIGKILL after
+to `cm2-launcher run` does, a second one after 30 seconds, and SIGKILL after
 another 30), removes the inputs' copies, renames the work directory to
 `OUTPUT.failed.XXXXXX` with every log and the session, prints the step
 that failed and why, and exits 1. When `setup.sh` exits with a failure,
@@ -5798,14 +5798,14 @@ patterns to expect and lines to type.
 
 ### 6.11 Tests through the console
 
-`cm2-guest` (section 7.3) runs one test scenario: it starts `cm2 run` on a
-fresh overlay with a recording and a run directory of its own (`-w`), so the
-result file outlives a passing run, drives the console with the library,
-moves files with the exchange disk, halts the guest, waits for the
-launcher, reads the result file, replays the recording with `cm2 replay`,
-and reports. A scenario is a Ruby file in `tests/frontend/`. The image
-runs nothing by itself, so every test is a scenario that types at the
-console (section 11.4).
+`cm2-guest` (section 7.3) runs one test scenario: it starts `cm2-launcher
+run` on a fresh overlay with a recording and a run directory of its own
+(`-w`), so the result file outlives a passing run, drives the console with
+the library, moves files with the exchange disk, halts the guest, waits
+for the launcher, reads the result file, replays the recording with
+`cm2-launcher replay`, and reports. A scenario is a Ruby file in
+`tests/frontend/`. The image runs nothing by itself, so every test is a
+scenario that types at the console (section 11.4).
 
 The harness owns the host-time timeouts that neither the launcher nor
 the machine has. When a step times out it halts the guest over the
@@ -5825,7 +5825,7 @@ nobody to stop it.
 
 ### 6.12 Interactive sessions
 
-`cm2 run -i -c CONFIG -S DIR` runs a session with the console on the
+`cm2-launcher run -i -c CONFIG -S DIR` runs a session with the console on the
 terminal; the first use names the image with `-g`, which creates the
 session (an overlay on the image, with H set to the image's
 `guest-clock-end`). Creating a session prints that the overlay belongs to
@@ -5938,9 +5938,9 @@ firmware.
 
 ### 6.14 The guest network
 
-`cm2 run -N` connects the guest's Ethernet interface to QEMU's user-mode
-network, so that programs in the guest can open connections to the host.
-It exists for X. Thinking Machines' graphical programs ask for an X
+`cm2-launcher run -N` connects the guest's Ethernet interface to QEMU's
+user-mode network, so that programs in the guest can open connections to
+the host. It exists for X. Thinking Machines' graphical programs ask for an X
 display: C*'s programs built with the CMSR library, such as `julia.cs`
 and `life.cs`, and *Lisp's graphics demos. With the network they draw on
 an X server on the user's host, such as XQuartz; without it they attach,
@@ -6060,9 +6060,9 @@ every generated file (invariant I7), so an image that a generator with
 other addresses built is refused instead of booting with files that do
 not match the network.
 
-**Selecting it.** `-N` is a flag of `cm2 run` and `cm2 restore` (section
-7.1), not a key of the launcher configuration (decision M23: a
-configuration says what the machine and the front end are, and a run's
+**Selecting it.** `-N` is a flag of `cm2-launcher run` and `cm2-launcher
+restore` (section 7.1), not a key of the launcher configuration (decision
+M23: a configuration says what the machine and the front end are, and a run's
 attachments are flags, as the exchange disk and the CD are; the network
 changes neither, section 5.7). It composes with the other flags as
 follows:
@@ -6079,9 +6079,9 @@ follows:
     `migration/savevm.c:2703-2711`), so every restore of it would need
     `-N`.
   - *What a restore may do.* No paired snapshot holds network state, so
-    `cm2 restore` may attach the network to any paired snapshot, or
-    not: `cm2 restore -N` starts slirp fresh, as a cable plugged into a
-    running machine. A snapshot taken after a cold boot without the
+    `cm2-launcher restore` may attach the network to any paired snapshot, or
+    not: `cm2-launcher restore -N` starts slirp fresh, as a cable plugged
+    into a running machine. A snapshot taken after a cold boot without the
     network is restored with it, so the refusal costs little.
   - *Inference and its check.* QEMU loads a stream that lacks the
     section of a backend it has (*inference* from `qemu_loadvm_state`,
@@ -6118,7 +6118,7 @@ answer to cover the common case, a guest that waits idle for data
 (section 11.4). Two things make a network run explicit: the result
 file's `network` line, `user` for a run with `-N` and `none` otherwise
 (section 5.5), and the notice the launcher prints when it spawns QEMU
-for such a run, through its one printing function (section 6.8): "cm2:
+for such a run, through its one printing function (section 6.8): "cm2-launcher:
 guest network attached: the guest reaches this host's loopback
 interface at 10.0.2.2".
 
@@ -6175,7 +6175,7 @@ guest: the image boots like an original front end and has no autotest
 hook (section 6.9).
 
 Disks the builder did not make, such as a session imported with
-`cm2 session-import` or one installed by hand on a blank disk, have
+`cm2-launcher session-import` or one installed by hand on a blank disk, have
 none of these files. The user-facing documentation gives the same
 configuration as commands, run as root in the Bourne shell: a
 single-user boot's shell is `sh`, and after a multi-user login as root,
@@ -6232,7 +6232,7 @@ exists.
 
 ### 7.1 Commands
 
-The user runs `cm2`, the launcher. `cm2-emu` is the emulator's
+The user runs the launcher, `cm2-launcher`. `cm2-emu` is the emulator's
 program, which the launcher runs and which any other front end can run
 (design D30). A letter means the same in both, as in every front-end
 command (section 7.3), with one difference of form: `-c` names the
@@ -6240,11 +6240,11 @@ launcher configuration for the launcher and a cm2 configuration for
 `cm2-emu`, and `-P` names a port for the launcher and an inherited
 descriptor for `cm2-emu`.
 
-**The launcher, `cm2`.**
+**The launcher, `cm2-launcher`.**
 
 ```text
-cm2 run [-1FINRfil] [-B size] [-C cdrom] [-G picture] [-M resource=limit]
-        [-O snapshot] [-P port] [-S sessiondir] -c config [-g imagedir]
+cm2-launcher run [-1FINRfil] [-B size] [-C cdrom] [-G picture]
+        [-M resource=limit] [-O snapshot] [-P port] [-S sessiondir] -c config [-g imagedir]
         [-n fastpath] [-o recording] [-q qemudir] [-w rundir] [-x exchange]
         [-y symbols]
 ```
@@ -6299,7 +6299,7 @@ and the result's `panel` is neither `lost` nor `killed`; `-w` keeps it
 (section 5.5).
 
 ```text
-cm2 restore [-FNRil] [-G picture] [-M resource=limit] [-O snapshot]
+cm2-launcher restore [-FNRil] [-G picture] [-M resource=limit] [-O snapshot]
         [-P port] [-S sessiondir] -c config [-g imagedir] [-n fastpath]
         [-o recording] [-q qemudir] [-w rundir] [-x exchange] [-y symbols]
         snapshot
@@ -6317,16 +6317,16 @@ which QEMU's machine and memory enter, against the snapshot's
 (`design-snapshot.md` §6.4), and an image's manifest checks the guest
 files, which the host name enters, as for any run (invariant I7). The
 time-report interval may differ, since nothing records it (section 5.7).
-The other flags mean what they mean for `cm2 run`, `-O` included, except
-that a restore never creates the key; `-N` attaches the guest network
+The other flags mean what they mean for `cm2-launcher run`, `-O` included,
+except that a restore never creates the key; `-N` attaches the guest network
 to the restored guest, whose run had none, since a run with the network
 takes no paired snapshot (invariant I16). A restore has no `-1`, `-B`,
 `-C` or `-f`, which describe a boot, and no `-I`, since the snapshot
 names the strict switch. A machine snapshot, which has no front end, is
-refused, naming its magic. Exit statuses are `cm2 run`'s.
+refused, naming its magic. Exit statuses are `cm2-launcher run`'s.
 
 ```text
-cm2 replay [-Rv] [-G picture] [-P port] [-c config] [-y symbols]
+cm2-launcher replay [-Rv] [-G picture] [-P port] [-c config] [-y symbols]
         recording [snapshot]
 ```
 
@@ -6385,15 +6385,15 @@ the launcher's own death leaves it in `TMPDIR`, private to the user. An
 interrupted replay exits 1.
 
 ```text
-cm2 session-import [-q qemudir] -S sessiondir disk clock
+cm2-launcher session-import [-q qemudir] -S sessiondir disk clock
 ```
 
 Makes a session (section 5.5) whose disk is a standalone copy of a qcow2
 disk the user already has, such as a SunOS installation made before the
 launcher existed, with `clock`, decimal seconds since 1970, as its first
-high-water mark. `sessiondir` must not exist; `-q` is `cm2 run`'s. The
-source may be an overlay with a backing chain, whose files are copied
-into one standalone disk. Every file of the chain is untrusted input,
+high-water mark. `sessiondir` must not exist; `-q` is `cm2-launcher
+run`'s. The source may be an overlay with a backing chain, whose files are
+copied into one standalone disk. Every file of the chain is untrusted input,
 and `qemu-img` reads only the files the launcher resolved and checked,
 through descriptors it inherits, and opens no name a header holds,
 unless the same user rewrites a file of the chain while the import runs
@@ -6439,7 +6439,7 @@ unless the same user rewrites a file of the chain while the import runs
    overlays a user keeps, small enough that the walk is cheap). A
    refusal names the level, the file and the rule, and comes before
    anything is made. The command then prints every file it will read,
-   `cm2: session-import reads PATH` for the source and `cm2:   backed by
+   `cm2-launcher: session-import reads PATH` for the source and `cm2-launcher:   backed by
    PATH` for each backing file, in order.
 2. `clock` must be at or after the front-end epoch (section 6.7, rule
    1) and pass rule 6. It must also be later than every time the disk's
@@ -6496,8 +6496,8 @@ on the session then go on as on any session without an image (section
 6.7, rule 3).
 
 ```text
-cm2 image-seal -S sessiondir -c config imagedir
-cm2 image-seal -a imagedir
+cm2-launcher image-seal -S sessiondir -c config imagedir
+cm2-launcher image-seal -a imagedir
 ```
 
 The first form writes `imagedir/manifest` (section 5.4) for the
@@ -6645,14 +6645,14 @@ output names an instruction time, which is the front-end machine's
 
 | Command | Program | Language |
 |---|---|---|
-| `cm2 run`, `cm2 restore`, `cm2 session-import`, `cm2 image-seal` | the launcher | Ruby |
-| `cm2 replay` | the launcher, which runs `cm2-emu replay` | Ruby, then C |
+| `cm2-launcher run`, `cm2-launcher restore`, `cm2-launcher session-import`, `cm2-launcher image-seal` | the launcher | Ruby |
+| `cm2-launcher replay` | the launcher, which runs `cm2-emu replay` | Ruby, then C |
 | `cm2-emu boot`, `serve`, `replay`, `config` | the emulator | C17 |
 
-The per-user key is created by `cm2 image-seal`, by `cm2 run -O` or by
-`cm2-mkimage`'s first step, all through the launcher's library, and never
-by a restore. That library also generates the guest files, so neither
-the key nor the guest files have a command of their own.
+The per-user key is created by `cm2-launcher image-seal`, by `cm2-launcher
+run -O` or by `cm2-mkimage`'s first step, all through the launcher's
+library, and never by a restore. That library also generates the guest
+files, so neither the key nor the guest files have a command of their own.
 
 ### 7.2 The contract API
 
@@ -6896,42 +6896,40 @@ missing at the end.
 directory, which holds the SunOS CD image and the CMSS archives under
 any names, each known by its pinned size and SHA-256; from the runtime's
 archive it also copies the runtime's symbol file into the image
-directory (section 5.4).
-`cm2-guest` runs one scenario (section 6.11); `-k` keeps the run
-directory of a passing run, and `-o` names where results and logs go.
-`cm2-xchg pack` writes an exchange disk holding the named files (`-B`
-sets its size in MiB, as `cm2 run -B` sets a blank disk's; by default
-the smallest that fits), and `unpack` extracts one with the strict
-reader (section 10.2). They exit 0 on success and 1 on failure. A letter
-means the same in every front-end command, `cm2` and `cm2-emu` included,
-and keeps its project-wide meaning (`docs/style.md`): `-B` a size in
-MiB, `-c` the configuration (the launcher configuration for `cm2` and
-these tools, a cm2 configuration for `cm2-emu` and the native tools),
-`-F` no fast paths, `-G` the framebuffer's picture to write, `-g` the
-image, `-I` the strict switch, `-M` a budget limit, `-m` a media
-directory, `-n` one fast path off, `-O` a snapshot to write, `-o` the
-output, `-P` the front panel (a port for the launcher, an inherited
-descriptor for `cm2-emu`), `-R` pacing, `-q` the cm2-qemu installation,
-`-r` a snapshot to restore from, `-y` the symbol file whose names the
-front panel shows (`design-panel.md` §7.4), and, in `cm2-fetch`, `-b` the
-base media alone and `-L` a listing without fetching. `-E` and `-U` are
-`cm2-emu serve`'s own, `-1` is `cm2 run`'s, `-N`, the guest network, is
-`cm2 run`'s and `cm2 restore`'s, and no other tool gives them a meaning.
-One letter has two meanings. `-s` is one setting of the cm2
-configuration in `cm2-emu` (section 5.7), and a symbol file in the
-native tools `cm2-dis` and `cm2-bench`; no command takes both (decision
-M16, section 17.2). A symbol file therefore has two letters, `-y` in
-`cm2` and `cm2-emu`, whose `-s` is a setting, and `-s` in the native
-tools.
-The tools are Ruby scripts using only the standard
+directory (section 5.4). `cm2-guest` runs one scenario (section 6.11);
+`-k` keeps the run directory of a passing run, and `-o` names where
+results and logs go. `cm2-xchg pack` writes an exchange disk holding the
+named files (`-B` sets its size in MiB, as `cm2-launcher run -B` sets a
+blank disk's; by default the smallest that fits), and `unpack` extracts
+one with the strict reader (section 10.2). They exit 0 on success and 1
+on failure. A letter means the same in every front-end command,
+`cm2-launcher` and `cm2-emu` included, and keeps its project-wide
+meaning (`docs/style.md`): `-B` a size in MiB, `-c` the configuration
+(the launcher configuration for `cm2-launcher` and these tools, a cm2
+configuration for `cm2-emu` and the native tools), `-F` no fast paths,
+`-G` the framebuffer's picture to write, `-g` the image, `-I` the strict
+switch, `-M` a budget limit, `-m` a media directory, `-n` one fast path
+off, `-O` a snapshot to write, `-o` the output, `-P` the front panel (a
+port for the launcher, an inherited descriptor for `cm2-emu`), `-R`
+pacing, `-q` the cm2-qemu installation, `-r` a snapshot to restore from,
+`-y` the symbol file whose names the front panel shows
+(`design-panel.md` §7.4), and, in `cm2-fetch`, `-b` the base media alone
+and `-L` a listing without fetching. `-E` and `-U` are `cm2-emu serve`'s
+own, `-1` is `cm2-launcher run`'s, `-N`, the guest network, is
+`cm2-launcher run`'s and `cm2-launcher restore`'s, and no other tool
+gives them a meaning. One letter has two meanings. `-s` is one setting
+of the cm2 configuration in `cm2-emu` (section 5.7), and a symbol file
+in the native tools `cm2-dis` and `cm2-bench`; no command takes both
+(decision M16, section 17.2). A symbol file therefore has two letters,
+`-y` in `cm2-launcher` and `cm2-emu`, whose `-s` is a setting, and `-s`
+in the native tools. The tools are Ruby scripts using only the standard
 library, and they load code only from `tools/frontend/lib/`, never from
-a data directory. `cm2-fetch` runs `curl`.
-`cm2-mkimage` and `cm2-guest` run `cm2` and `qemu-img`
-and use the launcher's library, through which the builder generates the
-guest files (section 6.9); `cm2-mkimage` also runs `cm2-xchg`, the
-host's `unzip`, `tar` and `gzip` on the pinned archives, `cm2-emu config`, and
-`git` for its own revision,
-and `cm2 image-seal` creates the key.
+a data directory. `cm2-fetch` runs `curl`. `cm2-mkimage` and `cm2-guest`
+run `cm2-launcher` and `qemu-img` and use the launcher's library,
+through which the builder generates the guest files (section 6.9);
+`cm2-mkimage` also runs `cm2-xchg`, the host's `unzip`, `tar` and `gzip`
+on the pinned archives, `cm2-emu config`, and `git` for its own
+revision, and `cm2-launcher image-seal` creates the key.
 
 ### 7.4 QEMU devices and the argument vector
 
@@ -7042,8 +7040,8 @@ The *run list* holds what varies from run to run:
 -pidfile RUN/qemu.pid
 -D RUN/qemu.log -d guest_errors       (with -l)
 -chardev socket,id=ctl0,fd=5 -qmp chardev:ctl0
-    (with -O, and for cm2 restore; design-snapshot.md §6.8)
--S -incoming defer                    (for cm2 restore)
+    (with -O, and for cm2-launcher restore; design-snapshot.md §6.8)
+-S -incoming defer                    (for cm2-launcher restore)
 ```
 
 Every file QEMU opens is named here but the vmstate, which QMP names
@@ -7203,9 +7201,9 @@ front-end machine's entry holds (section 5.7).
 ### 8.2 Existing disks and tools
 
 The launcher boots no image it did not seal. An image without a manifest
-written by `cm2 image-seal` is refused with a message that names
+written by `cm2-launcher image-seal` is refused with a message that names
 `cm2-mkimage`, and a manifest tagged under another user's key is refused
-with a message that names `cm2 image-seal -a` (decision M7, section
+with a message that names `cm2-launcher image-seal -a` (decision M7, section
 17.2). Manifests and session files keep their formats, `cm2-image 1` and
 `cm2-session 1`, and the key keeps its place and its labels
 (`design-snapshot.md` §5.6), so a tag the launcher computes over a
@@ -7241,7 +7239,7 @@ from it:
   2. copy the session's `disk.qcow2`, and name the session's original
      image, by its absolute path, as the copy's backing file:
      `qemu-img rebase -u -F qcow2 -b /ABS/IMAGEDIR/image.qcow2 COPY`;
-  3. run `cm2 session-import` on the copy, with the session file's
+  3. run `cm2-launcher session-import` on the copy, with the session file's
      `clock` as its clock;
   4. boot the imported session and type section 6.14's commands in the
      guest.
@@ -7269,7 +7267,7 @@ follows:
   cost-model version, 1, keeps its meaning (`design-timing.md` §6.11).
 - **Paired snapshots** taken with a vector of `-icount shift=4` and no
   `-cpu` pin an identity that no vector of the SS-600MP entry has, so
-  `cm2 restore` refuses them, naming both identity hashes
+  `cm2-launcher restore` refuses them, naming both identity hashes
   (`design-snapshot.md` §6.4, step 4). Their machine halves, like every
   machine snapshot whose funnel row holds no instruction time, have
   another layout digest and are refused for their layout
@@ -7292,7 +7290,7 @@ follows:
 | unknown firmware, image hash differing from its manifest, unknown builder input | hash check; for a builder archive, its size first | nothing started | none | the file and the expected and actual hash; for an archive of the wrong size, the expected size and the size read, or that the file is larger |
 | a builder output whose directory, or one above it, another user owns or can write without the sticky bit (section 6.9) | the builder's check of the output's real path, before it makes anything | nothing started | none | the directory, and its mode or that another user owns it; exit 1 |
 | a part of a builder input failing its recipe check: a CRC-32, the filled runtime file's hash, a header that does not checksum, or a listed member missing or with the wrong type, size or hash (section 6.9) | the check | `OUTPUT.failed.XXXXXX` | none | the input, the part, the check and the expected and actual values; exit 1. The archive's hash already pins these bytes, so such a failure means a fault in the builder or the recipe |
-| manifest not tagged under this user's key (decision M7) | the tag check | nothing started | none | that the image comes from elsewhere, and `cm2 image-seal -a` |
+| manifest not tagged under this user's key (decision M7) | the tag check | nothing started | none | that the image comes from elsewhere, and `cm2-launcher image-seal -a` |
 | per-user key missing at a launch, unreadable, or readable or writable by another user | the key check (section 5.4) | nothing started | none | the key's state and its path; for a missing key at a launch, that images must be sealed or adopted first |
 | an input that is not a regular file, such as a FIFO, a device or a directory, or one above its size limit | the input funnel, on the open descriptor and before any byte is read (section 10.4) | nothing started, or for a file read later, the run ended as its step says | none | the path and the rule |
 | image or session disk whose qcow2 header names another file, or that is not a version-3 image without incompatible features | the header check (section 5.4) | nothing started | none | the header field and the rule it breaks |
@@ -7309,8 +7307,8 @@ follows:
 | no console client for a run without `-i` | none: QEMU waits | QEMU waiting before the VM starts | the caller connects or interrupts the launcher | the console socket's path, printed at launch (section 6.8) |
 | HELLO refused | the session | QEMU exits from realize; for a restore, QEMU's VM has started with felink closed, and the launcher sends it SIGTERM (`design-snapshot.md` §6.5) | run directory kept | result `launch-failed`; the mismatch, the major version or the field that differs, with both values, in the result's message |
 | the front-panel viewer exits, reports a malformed URL line or reports nothing within 10 s of its spawn | the launcher's loop, which acts on a failed report once the control channel has given `ready` or its end (section 6.8, *The loop*; `design-panel.md` §6.9) | the viewer sent SIGKILL if it has not been reaped, and reaped; the machine sent `end` and reaped; QEMU not started | run directory with `panel.log` kept | result `launch-failed`; that the viewer exited or did not report its URL, and `panel.log` |
-| the viewer exits during the run | the machine's next frame write fails; the launcher reaps the viewer | the machine writes no more frames and the run goes on (`design-panel.md` §6.4) | none | one line in `machine.err`; after every child has been reaped, `cm2: panel: viewer exited with status N; see panel.log`, or `killed by signal S` in place of the status; result `panel lost` |
-| the viewer does not exit after the machine | the launcher's end wait (`design-panel.md` §6.9) | SIGTERM 2 s into the end wait, which begins when the machine has been reaped and the report accepted, whichever comes last; SIGKILL 2 s later | none | after every child has been reaped, `cm2: panel: viewer did not exit after the run; see panel.log`; result `panel killed` |
+| the viewer exits during the run | the machine's next frame write fails; the launcher reaps the viewer | the machine writes no more frames and the run goes on (`design-panel.md` §6.4) | none | one line in `machine.err`; after every child has been reaped, `cm2-launcher: panel: viewer exited with status N; see panel.log`, or `killed by signal S` in place of the status; result `panel lost` |
+| the viewer does not exit after the machine | the launcher's end wait (`design-panel.md` §6.9) | SIGTERM 2 s into the end wait, which begins when the machine has been reaped and the report accepted, whichever comes last; SIGKILL 2 s later | none | after every child has been reaped, `cm2-launcher: panel: viewer did not exit after the run; see panel.log`; result `panel killed` |
 | modeled stop, exhausted budget, recording write error | the funnel | END STOP; DISCONNECT sent; QEMU serves the disconnected image and the guest runs on | the machine waits for BYE, the launcher for both | at once, from `ended`: the stop's diagnostic, and that the guest should be halted; result `stop`; exit 1 |
 | contract breach: time order, a bound, posting | the funnel | END PROTOCOL_ERROR; DISCONNECT sent; as above | as above | at once, from `ended`: the frame's sequence number and the rule; result `protocol-error`; exit 1 |
 | BYE's clock outside its bounds | the session | END PROTOCOL_ERROR if the run had not ended; the session's H left as written | the launcher waits for both | the clock and the bound; `clock-end unclean` |
@@ -7356,8 +7354,8 @@ joining, with what each leaves and removes, are in `design-snapshot.md`
   with its results.
 - The funnel is a trace point (design §9.3), so the FEBI traffic of a live
   run can be watched without writing a recording.
-- `cm2 replay -v` prints a recording record by record, and its divergence
-  report names the record and field.
+- `cm2-launcher replay -v` prints a recording record by record, and its
+  divergence report names the record and field.
 - The machine's warning log, such as a guest-loaded control store with an
   unknown digest, reaches standard error once every child has exited
   (sections 5.9, 6.8).
@@ -7384,7 +7382,7 @@ joining, with what each leaves and removes, are in `design-snapshot.md`
 | guest to host, console | console bytes | the console library, which only matches patterns; output is never executed, never used as a path, and printed only with non-printable bytes escaped | a 1 MiB match buffer; a 64 MiB transcript; host-time timeouts |
 | guest to host, exchange disk | the tar archive a guest wrote | the strict reader (section 10.2) | entries, sizes, names, depth |
 | user files and flags to `cm2-emu` | the configuration, from a file or from `-s` flags; recordings and machine snapshots, among them the machine half the launcher extracts from a paired snapshot, and the configuration text each carries | cm2's parsers: one configuration parser for every form, the carried text included, whose canonical text must re-render to the carried bytes and have the stored hash (design §9.4; sections 5.3, 5.7; `design-snapshot.md` §§5.8, 6.2) | sizes, known keys, fixed records; a setting of at most 256 bytes and a carried text of at most 1,023; each has a fuzz target |
-| user files to the launcher | the launcher configuration, manifests, session files, paired snapshots' headers, the qcow2 header of an image or a session disk, the key file | the input funnel, which refuses anything but a regular file before a byte is read (section 10.4), then the launcher's strict readers (sections 5.4, 5.5, 5.7; `design-snapshot.md` §5.2) | at most 64 KB of text for the launcher configuration and 4 KB for the others, with known keys, each once, or a fixed binary layout; a tag checked before any other field is believed, except by `cm2 replay`, which checks a paired snapshot's structure and its machine half's hash against damage alone (decision 7 of `design-snapshot.md` §16); each has property tests |
+| user files to the launcher | the launcher configuration, manifests, session files, paired snapshots' headers, the qcow2 header of an image or a session disk, the key file | the input funnel, which refuses anything but a regular file before a byte is read (section 10.4), then the launcher's strict readers (sections 5.4, 5.5, 5.7; `design-snapshot.md` §5.2) | at most 64 KB of text for the launcher configuration and 4 KB for the others, with known keys, each once, or a fixed binary layout; a tag checked before any other field is believed, except by `cm2-launcher replay`, which checks a paired snapshot's structure and its machine half's hash against damage alone (decision 7 of `design-snapshot.md` §16); each has property tests |
 | images to QEMU | `image.qcow2`, which QEMU parses | the manifest's tag (decision M7, section 5.4), the image hash and the header check, all at every launch | only images this user sealed or adopted; no header, the image's or a session disk's, that names another file, which is what keeps a backing file out, since the vector cannot say `backing=null` (research survey §43) |
 | snapshots to QEMU | a paired snapshot's vmstate and disk part, which QEMU parses | the snapshot's tag under the per-user key, then each part's hash as it is copied and the header check on the disk part, before QEMU starts (`design-snapshot.md` §§6.4, 10) | only snapshots this user took; QEMU opens only the copies in the restoring run's private directories |
 | the per-user key | the key file | the launcher's key check (section 5.4) | owned by the user, readable and writable by no one else; tags compared in constant time; a label per use |
@@ -7510,8 +7508,8 @@ through one function,
 QEMU binary, `qemu-img`, the firmware, the image and a session's disk),
 the exchange disk, whose size it takes, the launcher configuration, the
 manifest, the session file and its lock, the key, a paired snapshot,
-each file of the chain `cm2 session-import` copies, the files it copies
-out of its run and session directories, and every file `cm2-guest` and
+each file of the chain `cm2-launcher session-import` copies, the files it
+copies out of its run and session directories, and every file `cm2-guest` and
 the image builder read. The function:
 
 1. opens with `File::RDONLY | File::NONBLOCK | File::NOCTTY`, adding
@@ -7525,7 +7523,8 @@ the image builder read. The function:
    adds its own checks, such as the key's owner and mode, reads, and
    lets the function close the file; without a block it returns both,
    and the caller, which keeps the file open past its check, as
-   `cm2 session-import` keeps a chain's files for `qemu-img`, closes it.
+   `cm2-launcher session-import` keeps a chain's files for `qemu-img`,
+   closes it.
 
 A refusal raises `Cm2fe::Files::Refused`, whose message names the path,
 escaped by `Cm2fe.shown`, and the rule: not a regular file, the size and
@@ -7591,13 +7590,13 @@ never reads as an option (section 5.7). Of a disk image it parses only
 the qcow2 header's first 104 bytes, a fixed layout of big-endian fields
 read from the bytes it hashes (section 5.4); QEMU parses the rest, and
 the launcher hands it only images whose hash, header and tag it has
-checked (section 10.6). Of each file of a chain that `cm2 session-import`
-copies it parses the header, the backing name and the header extensions
-in the first cluster, at most 2 MiB, with QEMU's own bounds, walking the
-extensions in steps of at least 8 bytes, and the chain itself is at most
-16 files long (section 7.1). Of a paired snapshot it parses the fixed header
-and checks the tag before it believes any other field
-(`design-snapshot.md` §5.2), except in `cm2 replay`, which checks the
+checked (section 10.6). Of each file of a chain that `cm2-launcher
+session-import` copies it parses the header, the backing name and the
+header extensions in the first cluster, at most 2 MiB, with QEMU's own
+bounds, walking the extensions in steps of at least 8 bytes, and the chain
+itself is at most 16 files long (section 7.1). Of a paired snapshot it
+parses the fixed header and checks the tag before it believes any other field
+(`design-snapshot.md` §5.2), except in `cm2-launcher replay`, which checks the
 header's structure and the machine half's hash against damage and prints
 that the tag was not checked (section 7.1). The output of
 `cm2-emu config` is validated as strictly as a report: known lines, in
@@ -7609,8 +7608,8 @@ the result file, both local state, name paths.
 ### 10.5 Subprocesses and the QEMU process
 
 The launcher starts `cm2-emu`, QEMU, `qemu-img` and, with `-P`, the
-front-panel viewer, and the Ruby tools start `cm2` and `qemu-img`, each
-through one function of the library (section 3.5) that calls
+front-panel viewer, and the Ruby tools start `cm2-launcher` and
+`qemu-img`, each through one function of the library (section 3.5) that calls
 `Process.spawn` with the pair `[path, argv0]` followed by the arguments.
 Ruby hands that form to no shell: its documentation says so of the form
 whatever follows it ([RUBY-EXEC]), and a probe with no argument and with
@@ -7620,10 +7619,10 @@ measurements §10). The project's rule for subprocesses admits that form
 beside `posix_spawn` (`CLAUDE.md`). `cm2-emu` starts no process (design
 D30). Every path that QEMU parses inside an option value goes through
 the escaping renderer, and `qemu-img` gets absolute paths only (section
-6.8), and the backing chain of `cm2 session-import` as one JSON name in
-which each level's file is a descriptor of the file the launcher checked,
-inherited, each level's backing the next, and the last's null (section
-7.1). QEMU gets a fixed environment, an
+6.8), and the backing chain of `cm2-launcher session-import` as one JSON
+name in which each level's file is a descriptor of the file the launcher
+checked, inherited, each level's backing the next, and the last's null
+(section 7.1). QEMU gets a fixed environment, an
 empty signal mask with default
 dispositions, and descriptors 0 to 3, with 4 for a session's lock and 5
 for the QMP channel of a run that takes or restores a paired snapshot;
@@ -7666,7 +7665,7 @@ hand them to a child.
   files are the user's own, the image and a session's disk are files,
   not symbolic links, of directories no one else can write, and the
   base image is read-only.
-- Between `cm2 session-import`'s walk of the chain and `qemu-img`'s
+- Between `cm2-launcher session-import`'s walk of the chain and `qemu-img`'s
   reads, the same user could rewrite a file of the chain in place.
   `qemu-img` reads the files the walk checked, through their
   descriptors, so a path replaced after the walk changes nothing, and it
@@ -7726,10 +7725,10 @@ hand them to a child.
 - QEMU parses qcow2 images. The launcher boots only images whose manifest
   this user's key tagged (decision M7) and whose header names no other
   file (section 5.4), so an image from someone else reaches QEMU only
-  after `cm2 image-seal -a`, which says that its contents are unchecked;
-  adopting an image from someone the user does not trust exposes QEMU's
-  qcow2 parser to it, though never another of the user's files.
-- With `cm2 run -l`, a guest can make QEMU's log of guest errors grow
+  after `cm2-launcher image-seal -a`, which says that its contents are
+  unchecked; adopting an image from someone the user does not trust
+  exposes QEMU's qcow2 parser to it, though never another of the user's files.
+- With `cm2-launcher run -l`, a guest can make QEMU's log of guest errors grow
   until the disk is full; the option is for debugging (section 5.5).
 - The launcher checks the run directory and the session directory
   themselves (section 6.8), not the directories above them. Another user
@@ -7749,15 +7748,15 @@ hand them to a child.
   `accel/tcg/icount-common.c:123-127, 156-159`), which no device can
   prevent: the fix belongs in QEMU's loader, in the patches of decisions
   M18 and M19; the bus and vme-remote keep their own arithmetic in range
-  whatever the clock reads (sections 6.1, 6.4). `cm2 restore` loads only
-  a QEMU half that the per-user key vouches for (`design-snapshot.md`
-  invariant SN7), so only the user's own monitor can load a crafted one.
-  QMP's `xen-load-devices-state` loads device state with no reset, under
-  a live exchange: vme-remote ends the exchange if a cycle would start
-  before its last completion, and otherwise the exchange can go on with
-  a guest that no longer matches the FEBI. The command exists only on
-  QMP, which the launcher keeps on a private socket pair, so a launcher
-  run never receives it.
+  whatever the clock reads (sections 6.1, 6.4). `cm2-launcher restore`
+  loads only a QEMU half that the per-user key vouches for
+  (`design-snapshot.md` invariant SN7), so only the user's own monitor can
+  load a crafted one. QMP's `xen-load-devices-state` loads device state
+  with no reset, under a live exchange: vme-remote ends the exchange if a
+  cycle would start before its last completion, and otherwise the exchange
+  can go on with a guest that no longer matches the FEBI. The command
+  exists only on QMP, which the launcher keeps on a private socket pair,
+  so a launcher run never receives it.
 - A launcher that dies, which its exception handling cannot prevent
   when the launcher is killed (section 6.8), leaves QEMU running,
   holding the session's lock (host measurements §10), and the machine
@@ -8287,7 +8286,7 @@ script.
   `image-dir none`, and a run on it starts at that clock; a clock before
   the front-end epoch, a session that exists and a failed copy are
   refused, the last removing the temporary directory.
-- **`cm2 replay`.** `cm2-emu replay`'s arguments end with `--` and
+- **`cm2-launcher replay`.** `cm2-emu replay`'s arguments end with `--` and
   the operands, so a recording whose name begins with `-` stays an
   operand; without `-c` they hold no `-s` flag, and with it one per
   `machine.` line; SIGINT sends the child SIGTERM and a second SIGKILL;
@@ -8306,10 +8305,10 @@ script.
   and each incompatible feature bit, bit 2 included; an image created
   with an external data file is refused. The headers are fixtures written
   once with `qemu-img` and committed, so the test needs no QEMU.
-- **Key.** `cm2 image-seal`, a run with `-O` and the builder's first step
-  create a missing key; a launch with no key, and any use of a key that
-  another user can read or write, fails with the diagnostic of section
-  9.1; under the key bytes 0x00 to 0x1f, the tags of `abc` under each
+- **Key.** `cm2-launcher image-seal`, a run with `-O` and the builder's
+  first step create a missing key; a launch with no key, and any use of a
+  key that another user can read or write, fails with the diagnostic of
+  section 9.1; under the key bytes 0x00 to 0x1f, the tags of `abc` under each
   label equal the vectors that `design-snapshot.md` §11.2 records from
   OpenSSL's command (reproduced in Ruby, host measurements §10), and a tag
   that differs in its last byte is refused.
@@ -8331,11 +8330,11 @@ script.
   `/etc/hosts` gives the guest's name an address inside the `-nic`
   part's `net=`, other than the network's .2 and .3, and gives `host`
   the part's `host=` address; `-O` with `-N` is refused, by
-  `cm2 run` and by `cm2 restore`, before anything is spawned, while
-  `cm2 restore -N` without `-O` is accepted; the launcher prints the
-  notice of section 6.14 exactly when `-N` is given. The guest
-  configuration's golden files hold `hostname`, `hosts` and `netmasks`,
-  and their hash is the same for a run with `-N` and one without
+  `cm2-launcher run` and by `cm2-launcher restore`, before anything is
+  spawned, while `cm2-launcher restore -N` without `-O` is accepted; the
+  launcher prints the notice of section 6.14 exactly when `-N` is given.
+  The guest configuration's golden files hold `hostname`, `hosts` and
+  `netmasks`, and their hash is the same for a run with `-N` and one without
   (invariant I16).
 - **Paired snapshots.** The attempt's table, the drain rule and the
   joining, against the fakes (`design-snapshot.md` §11.4).
@@ -8344,9 +8343,9 @@ script.
 
 `make check-frontend-fw` needs cm2-qemu but no proprietary input, and is
 skipped with a message when `CM2_QEMU` is unset. Each test runs
-`cm2 run -f -B 64 -c CONFIG -S DIR` on a fresh session directory, so QEMU starts
-from the launcher's vector with a blank disk and stops at the OpenBIOS
-prompt; it maps VME space from Forth (`ff800000 d fe000000 1000
+`cm2-launcher run -f -B 64 -c CONFIG -S DIR` on a fresh session directory,
+so QEMU starts from the launcher's vector with a blank disk and stops at
+the OpenBIOS prompt; it maps VME space from Forth (`ff800000 d fe000000 1000
 map-pages`, as measured in research survey §12), and exercises cm2's
 FEBI model, with a test configuration, through the whole path
 (interface, bus, vme-remote, felink, session, funnel) and the launcher:
@@ -8409,8 +8408,8 @@ replays the recording.
 | `stop` | below |
 | `detach` | below |
 | `clock` | a session's second run sees a later date than any file of its first; after an unclean end, the third still does; after the image build, the guest's date lies between B and the build's final clock |
-| `interactive` | `cm2 run -i -S` driven through a pseudo-terminal (Ruby's `PTY`): the session is created from the image, the console reaches the terminal, Ctrl-C reaches the guest, and `halt` ends the run with result `exit` |
-| `network` | in a single-user run with `-N`: `ifconfig le0` shows 10.0.2.15, and the kernel prints the Ethernet address it prints without `-N`; the harness listens on a free TCP port P of 127.0.0.1 and, 10 s of host time after the one client connects (*labelled choice*: the guest waits idle for data while its clock runs, section 6.14, *Determinism*), sends it a line of random text, and SunOS's `telnet host P` prints that line; the result file reads `network user`. In a run without `-N` the harness keeps a listener open on a free port Q with a fresh line: `telnet host Q < /dev/null` fails, printing `telnet: connect:` and a reason, the listener accepts no connection, and `telnet` returns to the shell within 120 s of host time (*labelled choice*), where `echo` prints a fresh token, so the shell answers. Its input is /dev/null because SunOS's telnet, once its connection has failed, reads commands at its own prompt (`telnet>`, shown as the path it was invoked by) until end of file (`historical/qemu/runs/network-1`). A paired snapshot that a run without `-N` took, restored with `cm2 restore -N`, makes the same connection (invariant I16) |
+| `interactive` | `cm2-launcher run -i -S` driven through a pseudo-terminal (Ruby's `PTY`): the session is created from the image, the console reaches the terminal, Ctrl-C reaches the guest, and `halt` ends the run with result `exit` |
+| `network` | in a single-user run with `-N`: `ifconfig le0` shows 10.0.2.15, and the kernel prints the Ethernet address it prints without `-N`; the harness listens on a free TCP port P of 127.0.0.1 and, 10 s of host time after the one client connects (*labelled choice*: the guest waits idle for data while its clock runs, section 6.14, *Determinism*), sends it a line of random text, and SunOS's `telnet host P` prints that line; the result file reads `network user`. In a run without `-N` the harness keeps a listener open on a free port Q with a fresh line: `telnet host Q < /dev/null` fails, printing `telnet: connect:` and a reason, the listener accepts no connection, and `telnet` returns to the shell within 120 s of host time (*labelled choice*), where `echo` prints a fresh token, so the shell answers. Its input is /dev/null because SunOS's telnet, once its connection has failed, reads commands at its own prompt (`telnet>`, shown as the path it was invoked by) until end of file (`historical/qemu/runs/network-1`). A paired snapshot that a run without `-N` took, restored with `cm2-launcher restore -N`, makes the same connection (invariant I16) |
 | `x11` | only when `CM2_TEST_X11_DISPLAY` names the display number D of an X server on the host that listens on TCP and admits 127.0.0.1 (section 6.14), and skipped with a message otherwise: in a single-user run with `-N`, OpenWindows 3's `xdpyinfo -display host:D`, run with `LD_LIBRARY_PATH=/usr/openwin/lib`, exits 0 and prints its `vendor string:` line |
 
 **`network` and `x11`** need no Thinking Machines program and no cold
@@ -9445,8 +9444,8 @@ without the BQL (section 15).
 | `hw/vme` is not accepted upstream | medium | cm2-qemu rebases its commits onto QEMU's `master` | small changes, qtests, changes 1 to 4 independent; decision Q3 accepts the cost |
 | upstream declines vme-remote, or asks for another transport | medium | cm2-qemu carries commit 7 on every rebase, as it does until the RFC is answered; another transport changes the device and one line of the launcher's vector, not the protocol or cm2 | the RFC asks before the device is polished; the device is small, generic and specified, with a qtest; the protocol needs only a byte stream (section 15) |
 | review rejects the device's reference to its character device | low | BYE needs another path | the `SocketAddress` alternative owns its socket (section 16.2); a run without BYE ends with its clock unclean, which is safe (section 6.7) |
-| a user types `loadvm` in QEMU's monitor during a run | low | the exchange ends: the FEBI is disconnected for the rest of the run, which ends `lost` | the behavior the design states (section 6.4, *Snapshots and loads*; decision M20), test `remote-loadvm`; a run that goes on from a saved state is `cm2 restore`'s |
-| QEMU does not validate the snapshot streams it loads, so a crafted one can abort QEMU or make its devices misbehave before vme-remote acts: for example, QEMU loads a `timer/icount/warp_timer` subsection into a QEMU running `sleep=off`, whose warp timer does not exist, and trips an assertion (QEMU `system/cpu-timers.c:143-147, 163-173`; `accel/tcg/icount-common.c:452-456`; `migration/vmstate.c:342-345, 798-850`); a crafted icount shift, instruction count or clock bias overflows QEMU's own clock arithmetic (`accel/tcg/icount-common.c:123-127, 156-159`); and a clock or a bus busy-until time far past the migrated last reply, below the bus's time limit, makes a resumed vme-remote send one valid yield per quantum up to it | low | QEMU aborts, or stalls, on a crafted snapshot | `cm2 restore` loads only key-vouched halves (`design-snapshot.md` invariant SN7); a `loadvm` through the monitor is the user's own action, and it ends the exchange before it loads (section 6.4); the shift's range check and a check of the loaded count and bias belong in QEMU's loader, in one fix written for the project owner to send upstream (decisions M18, M19; `TODO.md`); hardening QEMU's loaders is otherwise QEMU's. The bus cannot refuse a far busy-until time by a range relative to the clock, since none holds in every run: a `system_reset` that cuts a hold short leaves the busy-until time ahead of the clock, and each later cycle that a reset cuts short pushes it further (section 6.3, *Reset during a hold*); it refuses only times at its absolute limit (section 6.1) |
+| a user types `loadvm` in QEMU's monitor during a run | low | the exchange ends: the FEBI is disconnected for the rest of the run, which ends `lost` | the behavior the design states (section 6.4, *Snapshots and loads*; decision M20), test `remote-loadvm`; a run that goes on from a saved state is `cm2-launcher restore`'s |
+| QEMU does not validate the snapshot streams it loads, so a crafted one can abort QEMU or make its devices misbehave before vme-remote acts: for example, QEMU loads a `timer/icount/warp_timer` subsection into a QEMU running `sleep=off`, whose warp timer does not exist, and trips an assertion (QEMU `system/cpu-timers.c:143-147, 163-173`; `accel/tcg/icount-common.c:452-456`; `migration/vmstate.c:342-345, 798-850`); a crafted icount shift, instruction count or clock bias overflows QEMU's own clock arithmetic (`accel/tcg/icount-common.c:123-127, 156-159`); and a clock or a bus busy-until time far past the migrated last reply, below the bus's time limit, makes a resumed vme-remote send one valid yield per quantum up to it | low | QEMU aborts, or stalls, on a crafted snapshot | `cm2-launcher restore` loads only key-vouched halves (`design-snapshot.md` invariant SN7); a `loadvm` through the monitor is the user's own action, and it ends the exchange before it loads (section 6.4); the shift's range check and a check of the loaded count and bias belong in QEMU's loader, in one fix written for the project owner to send upstream (decisions M18, M19; `TODO.md`); hardening QEMU's loaders is otherwise QEMU's. The bus cannot refuse a far busy-until time by a range relative to the clock, since none holds in every run: a `system_reset` that cuts a hold short leaves the busy-until time ahead of the clock, and each later cycle that a reset cuts short pushes it further (section 6.3, *Reset during a hold*); it refuses only times at its absolute limit (section 6.1) |
 | the character device's 100 us steps on a full send buffer slow bursts of posted writes | low | posting saves less host time than its round trips would cost | `fe-forth-loop`'s posted loop measures it (section 12.4); a larger send buffer on QEMU's end of the pair, which the launcher can set before the spawn, or the `SocketAddress` alternative (section 16.2) removes the steps |
 | a QEMU release changes `cpu_pause()` or `cpu_resume()`, the places that resume a CPU (section 6.3), instruction counting, the order of state-change handlers and CPU resumption, how the monitor reads its input, where TCG takes the BQL, whether a QMP command runs only with the BQL, or when `inmigrate` begins and ends | low | holds, the PAUSE, the kept lock or a paired restore break | tests `resume-callers`, `hold-cont`, `remote-pause`, `remote-pause-hold`, `remote-pause-reset`, `remote-pause-stop`, `remote-resume`, `remote-reply-delay` and `remote-monitor-ops` on every rebase; cm2-qemu pins a release |
 | a QEMU release adds a timer or a thread that changes guest-visible state from the main loop or without the BQL, in the launcher's configuration | low | guest-visible behavior depends on cm2's reply time (invariant I12) | test `remote-reply-delay` on every rebase |
@@ -9583,9 +9582,9 @@ flag marks a yield that the timer's callback sends while the CPU runs.
 
 **M7. Trust in image manifests.** A manifest carries a tag, an HMAC under
 the per-user key that also authenticates paired snapshots (design §2.4),
-with a label of its own (section 5.4). `cm2 image-seal` writes it, and
-the launcher boots only tagged images; an image from elsewhere needs
-`cm2 image-seal -a`, which says that its contents are unchecked
+with a label of its own (section 5.4). `cm2-launcher image-seal` writes
+it, and the launcher boots only tagged images; an image from elsewhere needs
+`cm2-launcher image-seal -a`, which says that its contents are unchecked
 (section 5.4). An image reaches QEMU's qcow2 parser, which is no more
 hardened than its snapshot loader, and design §2.4 refuses QEMU snapshots
 from elsewhere for that reason; the tag also makes `guest-clock-end` and
@@ -9653,7 +9652,7 @@ and the recipe pins the result's hash and each member's.
 serves felink on a descriptor it inherits and keeps a control channel
 with the program that started it, and it knows nothing about QEMU,
 SunOS, images, sessions, the guest clock, QMP, the per-user key or the
-front-panel viewer's process (design D30). The `cm2` launcher, in Ruby,
+front-panel viewer's process (design D30). The `cm2-launcher`, in Ruby,
 runs the full-system front end: it builds QEMU's vector, checks images
 and sessions, keeps the guest clock, holds the key, speaks QMP and pairs
 snapshots, generates the guest's configuration files, starts the viewer
@@ -9666,8 +9665,9 @@ a paired snapshot the user asked for (section 12.3). A launcher in C,
 inside the emulator's program, would make the machine's program change
 with every front end (section 16.2). The project owner named the
 emulator's program `cm2-emu`: it says what the program is, the machine
-emulated as a device, and the user's command stays `cm2`. The launcher's
-design is part of this document, which owns the full-system front end.
+emulated as a device, and the user's command stays `cm2-launcher`. The
+launcher's design is part of this document, which owns the full-system
+front end.
 
 **M13. One launcher configuration, passed as flags.** The project owner
 asked to "have all settings in launcher config" and that the launcher
@@ -9733,7 +9733,7 @@ runs at (section 6.6).
 
 **M16. The letters `-s` and `-1`.** The project owner kept
 `-s KEY=VALUE` as `cm2-emu`'s flag for one setting of the cm2
-configuration, and chose `cm2 run -1` for a single-user boot. `-s` is
+configuration, and chose `cm2-launcher run -1` for a single-user boot. `-s` is
 therefore the one letter with two meanings in the tree: a setting in
 `cm2-emu`, and a symbol file in the native tools `cm2-dis` and
 `cm2-bench` (section 7.3). No command takes both, so no command line
@@ -9744,7 +9744,7 @@ at the cost of a less familiar flag for the form the launcher uses on
 every run. `-1` makes the firmware boot SunOS single-user, as
 `boot ... -s` does at its prompt (section 6.13, *Booting*), so a user
 reaches a single-user shell without stopping at the firmware prompt; it
-is `cm2 run`'s alone, and a restore, which boots nothing, has no `-1`
+is `cm2-launcher run`'s alone, and a restore, which boots nothing, has no `-1`
 (section 7.1).
 
 **M17. The patched firmware's toolchain.** cm2-qemu builds the patched
@@ -9811,7 +9811,7 @@ disconnected for the rest of the run and the run ends `lost` (section
 with QEMU's state, so after such a load the guest no longer matches the
 FEBI it talks to, and keeping the exchange would take the mechanism
 that section 16.2 sets out and rejects. A run that goes on from a saved
-state is `cm2 restore`'s, which loads both halves of a pair that the
+state is `cm2-launcher restore`'s, which loads both halves of a pair that the
 per-user key vouches for.
 
 **M21. A machine reset during a snapshot attempt costs the attempt.** A
@@ -9851,7 +9851,7 @@ decided four points:
    default (design §10.3; section 10.6), and `restrict=on` with a
    forwarding rule, which would narrow it, is not used.
 2. **No paired snapshot of a network run.** `-O` with `-N` is refused,
-   and `cm2 restore -N` attaches the network to any paired snapshot.
+   and `cm2-launcher restore -N` attaches the network to any paired snapshot.
 3. **The network's files in every image.** Every image carries
    `/etc/hostname.le0` and its `/etc/hosts`, so one image serves runs
    with and without the network.

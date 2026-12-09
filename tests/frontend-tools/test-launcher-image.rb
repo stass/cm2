@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Tests of image manifests, cm2 image-seal and runs on a sealed image
+# Tests of image manifests, cm2-launcher image-seal and runs on a sealed image
 # (design-frontend.md sections 5.4, 6.7, 6.8 and 7.1):
 #
 # - the manifest's parser: what its writer produces round-trips; a corpus
@@ -12,31 +12,30 @@
 #   tag line; and a property test over mutated manifests, which are
 #   refused with ManifestRefused or read back as exactly the writer's
 #   text;
-# - cm2 image-seal through the launcher with the fake cm2-emu: the seal's
-#   values and tag, the key it creates, the exact modes under umask 077,
-#   a missing key's directories under umask 277, and its refusals (a
-#   manifest that exists, even as a dangling link, an image header that
-#   names a backing file or sets the data file bit, an unsafe key, an
-#   image or directory others can write, a directory that is not
-#   private, an image that is a symbolic link, a busy session, a
-#   session clock of 2^31); adoption, which rewrites only the tag and
-#   replaces a linked manifest rather than writing through it; and a
-#   seal or an adoption cancelled during the manifest's flush, which
-#   leaves the image directory as it was;
-# - cm2 run -g and sessions on an image, against the fake cm2-emu, QEMU
-#   and qemu-img: the clock base taken from guest-clock-end, the overlay,
-#   its mode under umask 277 and its removal after a failure or a signal,
-#   QEMU's vector, a batch run with the guest network, whose guest files
-#   and identity are a run's without it, the refusal of -O with -N, an
-#   image directory reached through a link, and every
-#   refusal before QEMU starts (a tampered tag, a tampered image byte,
-#   another user's key, no key, no manifest, other guest files, a header
-#   that names another file, a session whose image changed, an image or a
-#   session disk that is a symbolic link or that others can write, a
-#   clock within a day of 2038), with what each leaves of a session; a
-#   foreign tag or a damaged image refused before a configuration the
-#   guest files cannot describe; and a blank-disk run on such a
-#   configuration;
+# - cm2-launcher image-seal through the launcher with the fake cm2-emu:
+#   the seal's values and tag, the key it creates, the exact modes under
+#   umask 077, a missing key's directories under umask 277, and its
+#   refusals (a manifest that exists, even as a dangling link, an image
+#   header that names a backing file or sets the data file bit, an unsafe
+#   key, an image or directory others can write, a directory that is not
+#   private, an image that is a symbolic link, a busy session, a session
+#   clock of 2^31); adoption, which rewrites only the tag and replaces a
+#   linked manifest rather than writing through it; and a seal or an
+#   adoption cancelled during the manifest's flush, which leaves the image
+#   directory as it was;
+# - cm2-launcher run -g and sessions on an image, against the fake
+#   cm2-emu, QEMU and qemu-img: the clock base taken from guest-clock-end,
+#   the overlay, its mode under umask 277 and its removal after a failure
+#   or a signal, QEMU's vector, a batch run with the guest network, whose
+#   guest files and identity are a run's without it, the refusal of -O
+#   with -N, an image directory reached through a link, and every refusal
+#   before QEMU starts (a tampered tag, a tampered image byte, another
+#   user's key, no key, no manifest, other guest files, a header that
+#   names another file, a session whose image changed, an image or a
+#   session disk that is a symbolic link or that others can write, a clock
+#   within a day of 2038), with what each leaves of a session; a foreign
+#   tag or a damaged image refused before a configuration the guest files
+#   cannot describe; and a blank-disk run on such a configuration;
 # - with CM2_QEMU naming a cm2-qemu installation, a batch run and a
 #   session on a sealed image with the real QEMU, at the firmware prompt;
 #   skipped, with a message, when it is unset.
@@ -211,7 +210,7 @@ TAG_CORPUS.each do |name, text|
   refusal = manifest_refusal(text)
   check("a manifest with #{name} is refused by its tag",
         refusal.is_a?(Image::ForeignTag) &&
-        refusal.message.include?("cm2 image-seal -a"),
+        refusal.message.include?("cm2-launcher image-seal -a"),
         refusal&.message)
 end
 
@@ -319,7 +318,7 @@ Dir.mktmpdir("cm2-li", SCRATCH_PARENT) do |scratch|
   end
 end
 
-# ---- cm2 image-seal and runs on an image, with the fakes ----------------
+# ---- cm2-launcher image-seal and runs on an image, with the fakes -------
 
 # One scenario's directories under scratch/name: a fake installation, a
 # run directory, the per-user state directory (empty, so the key does
@@ -400,7 +399,7 @@ def adopt(kase, env: {})
                env: launcher_env(kase, env))
 end
 
-# Run cm2 run on the image: a batch run without session, or a run on
+# Run cm2-launcher run on the image: a batch run without session, or a run on
 # session, with -g when image is true. Each run gets a fresh run
 # directory.
 def run_on_image(kase, *extra, session: nil, image: true, env: {})
@@ -469,8 +468,8 @@ end
 Cm2fe::Host.singleton_class.prepend(CancelDuringManifestFlush)
 $cancel_manifest_flush = false
 
-# Run cm2 image-seal in this process, the request built from kase, with
-# a SIGTERM sent during the manifest's flush. The command's signal
+# Run cm2-launcher image-seal in this process, the request built from
+# kase, with a SIGTERM sent during the manifest's flush. The command's signal
 # handlers are this process's for the run, and the ones it had are put
 # back after. Returns the exit status and what the command printed.
 def image_seal_cancelled_in_flush(kase, request)
@@ -516,7 +515,7 @@ Dir.mktmpdir("cm2-lim", SCRATCH_PARENT) do |scratch|
       "no paired snapshot"
   }.each do |arguments, message|
     launcher = run_launcher(scratch, arguments)
-    check("cm2 #{arguments.join(' ')} is a usage error: #{message}",
+    check("cm2-launcher #{arguments.join(' ')} is a usage error: #{message}",
           launcher.status.exitstatus == 1 &&
           launcher.stderr.include?(message) &&
           launcher.stderr.include?("usage:"),
@@ -527,7 +526,8 @@ Dir.mktmpdir("cm2-lim", SCRATCH_PARENT) do |scratch|
 
   sealed = make_case(scratch, "seal")
   sealer = seal(sealed, make_seal_session(sealed))
-  check("cm2 image-seal exits 0", sealer.status.success?, sealer.stderr)
+  check("cm2-launcher image-seal exits 0", sealer.status.success?,
+        sealer.stderr)
   values = File.exist?(manifest_path(sealed)) ? manifest_lines(sealed) : {}
   check("the manifest records the image's hash, the shipped guest files' " \
         "hash and the session's clock",
@@ -713,7 +713,7 @@ Dir.mktmpdir("cm2-lim", SCRATCH_PARENT) do |scratch|
   launcher = run_on_image(tampered_tag)
   check("a tampered tag refuses the launch before QEMU, naming image-seal -a",
         refused_at_launch?(launcher, "does not verify") &&
-        launcher.stderr.include?("cm2 image-seal -a"),
+        launcher.stderr.include?("cm2-launcher image-seal -a"),
         launcher.stderr)
 
   tampered_image = sealed_case(scratch, "tampered-image")
@@ -908,7 +908,8 @@ Dir.mktmpdir("cm2-lim", SCRATCH_PARENT) do |scratch|
   launcher = run_on_image(foreign_unmappable)
   check("a foreign tag is refused before an unmappable configuration is " \
         "noticed",
-        refused_at_launch?(launcher, "cm2 image-seal -a"), launcher.stderr)
+        refused_at_launch?(launcher, "cm2-launcher image-seal -a"),
+        launcher.stderr)
   damaged_unmappable = sealed_case(scratch, "damaged-unmappable")
   write_config(damaged_unmappable.config, unmappable_config)
   File.open(image_path(damaged_unmappable), "r+b") do |file|
@@ -1137,7 +1138,8 @@ Dir.mktmpdir("cm2-lim", SCRATCH_PARENT) do |scratch|
   launcher = run_on_image(adopted)
   check("an image sealed by another user's key is refused, naming " \
         "image-seal -a",
-        refused_at_launch?(launcher, "cm2 image-seal -a"), launcher.stderr)
+        refused_at_launch?(launcher, "cm2-launcher image-seal -a"),
+        launcher.stderr)
   adopter = adopt(adopted)
   after = File.binread(manifest_path(adopted))
   after_tagged = after.sub(/tag \h{64}\n\z/, "")
@@ -1257,7 +1259,7 @@ def run_to_prompt(kase, env, session: nil, image: true)
                "-w", run_dir]
   launcher = start_launcher(kase.dir, arguments,
                             env: env, run_dir: run_dir,
-                            program: File.join(TOOLS_DIR, "cm2"))
+                            program: File.join(TOOLS_DIR, "cm2-launcher"))
   begin
     console = connect_console(run_dir, 30)
     transcript = console ? read_until(console, /^0 > /, PROMPT_LIMIT_S) : ""

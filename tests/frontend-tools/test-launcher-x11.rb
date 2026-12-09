@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Scenario "x11" end to end: in a single-user run with cm2 run -N,
+# Scenario "x11" end to end: in a single-user run with cm2-launcher run -N,
 # OpenWindows 3's xdpyinfo in the guest reaches an X server on the host
 # through the guest network, as Thinking Machines' graphical programs
 # would. network-support.rb gives the session and its setup run, and the

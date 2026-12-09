@@ -2,26 +2,26 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The full-system front end end to end: cm2 run with the real cm2-emu and
-# the real QEMU of a cm2-qemu installation, which the launcher
+# The full-system front end end to end: cm2-launcher run with the real
+# cm2-emu and the real QEMU of a cm2-qemu installation, which the launcher
 # starts and connects over felink, in two steps.
 #
-# 1. The firmware reaches the FEBI. "cm2 run -f -B 64" on a fresh session
-#    stops at the OpenBIOS prompt. Forth maps unit 0's register block,
-#    reads its CSR, writes the CSR's interrupt level and reads it back, so
-#    each cycle crosses the 600MP's VME interface, vme-remote, felink and
-#    cm2-emu's FEBI model. "quit" at QEMU's monitor makes QEMU send BYE:
-#    the run ends "exit" with a clean clock, its recording's header holds
-#    the ss-600mp entry's instruction time, 64 ns, as HELLO reported it,
-#    and the recording replays.
+# 1. The firmware reaches the FEBI. "cm2-launcher run -f -B 64" on a fresh
+#    session stops at the OpenBIOS prompt. Forth maps unit 0's register
+#    block, reads its CSR, writes the CSR's interrupt level and reads it
+#    back, so each cycle crosses the 600MP's VME interface, vme-remote,
+#    felink and cm2-emu's FEBI model. "quit" at QEMU's monitor makes QEMU
+#    send BYE: the run ends "exit" with a clean clock, its recording's
+#    header holds the ss-600mp entry's instruction time, 64 ns, as HELLO
+#    reported it, and the recording replays.
 #    It needs no proprietary input: a blank disk and QEMU's own firmware.
-# 2. SunOS reaches the FEBI. "cm2 session-import" copies the disk that
-#    CM2_AUTOTEST_DISK names into a session, and "cm2 run" boots it:
-#    SunOS's CMFE driver attaches unit 0, the disk's round-trip test runs
-#    against cm2-emu and powers the machine off, and the run ends "exit"
-#    with a clean clock. The recording replays, a second run on the
-#    session starts its clock where the first left it, and no file of the
-#    disk's chain has changed.
+# 2. SunOS reaches the FEBI. "cm2-launcher session-import" copies the disk
+#    that CM2_AUTOTEST_DISK names into a session, and "cm2-launcher run"
+#    boots it: SunOS's CMFE driver attaches unit 0, the disk's round-trip
+#    test runs against cm2-emu and powers the machine off, and the run
+#    ends "exit" with a clean clock. The recording replays, a second run
+#    on the session starts its clock where the first left it, and no file
+#    of the disk's chain has changed.
 #
 # This is a smoke test of the three programs together. It stands in for
 # none of design-frontend.md's firmware-level tests (section 11.3) or

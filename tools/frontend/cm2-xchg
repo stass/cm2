@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Write and read exchange disks, which move files between the host and a
-# SunOS guest: "cm2 run -x DISK" attaches one as the guest's sd1, the guest
-# extracts it with "tar xmf /dev/rsd1a" and writes results back with
+# SunOS guest: "cm2-launcher run -x DISK" attaches one as the guest's sd1,
+# the guest extracts it with "tar xmf /dev/rsd1a" and writes results back with
 # "tar cf /dev/rsd1a FILE ...".
 #
 # usage: cm2-xchg pack [-B size] -o disk file ...

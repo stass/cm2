@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# cm2 image-seal, in its two forms (design-frontend.md section 7.1):
+# cm2-launcher image-seal, in its two forms (design-frontend.md section 7.1):
 #
 # - seal (-S sessiondir -c config imagedir) writes the manifest of the
 #   image a session made: the image's hash, checked with its header in
@@ -33,8 +33,8 @@ require_relative "session"
 require_relative "shown"
 
 module Cm2fe
-  # cm2 image-seal's arguments, as the command parsed them. adopt is the
-  # -a form, which names no session and no configuration.
+  # cm2-launcher image-seal's arguments, as the command parsed them. adopt
+  # is the -a form, which names no session and no configuration.
   ImageSealRequest = Struct.new(:image_dir, :session_dir, :config_path,
                                 :adopt, keyword_init: true)
 
@@ -164,7 +164,7 @@ module Cm2fe
     def say(message)
       return if @stderr_lost
 
-      @err.write("cm2: #{message}\n")
+      @err.write("cm2-launcher: #{message}\n")
     rescue SystemCallError, IOError
       @stderr_lost = true
     end

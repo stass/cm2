@@ -1,7 +1,7 @@
 # Front-panel page design
 
-The front panel's page is what a visitor sees of a cm2 run: the CM-2's
-cabinet in three dimensions with its lights glowing, and around it what
+The front panel's page is what a visitor sees of a cm2-launcher run: the
+CM-2's cabinet in three dimensions with its lights glowing, and around it what
 the machine is and how the run goes. This document specifies that page:
 its layout around the view, the speed shown as a large number in
 megahertz, the run statistics and machine signals it shows, a glimpse
@@ -1690,13 +1690,13 @@ microcode through the FEBI from the guest's own disk, so `cm2-emu` never
 sees a host path to the image the run loads, and nothing on the host
 pairs that image with a symbol file. The file therefore comes from the
 command line, `-y FILE`, on `cm2-emu serve` and `cm2-emu replay` and on
-the launcher's `cm2 run`, `cm2 restore` and `cm2 replay`;
-`design-panel.md` §7.4 specifies the flag and the launcher's default,
-the image directory's copy of the symbol file that lies beside the
-image the guest loads. That image is the CM-2 runtime's: the guest
-configuration generator maps only the model `cm-2`, and the launcher,
-which runs it at every launch, refuses any other model before it starts
-anything, so the full-system route runs only a CM-2
+the launcher's `cm2-launcher run`, `cm2-launcher restore` and
+`cm2-launcher replay`; `design-panel.md` §7.4 specifies the flag and the
+launcher's default, the image directory's copy of the symbol file that
+lies beside the image the guest loads. That image is the CM-2 runtime's:
+the guest configuration generator maps only the model `cm-2`, and the
+launcher, which runs it at every launch, refuses any other model before it
+starts anything, so the full-system route runs only a CM-2
 (`design-frontend.md` §6.9, invariant I7) and the default always meets
 a machine of its model. A symbol file built for another model than
 the configuration's, such as a CM-2's given to a CM-200 that
@@ -2158,7 +2158,7 @@ gives as hexadecimal.
 | load and assets | the two name-only lookups and the index by code; `cm2_known_file_by_hex()` |
 | core | the catalogue, `cm2_inspect_stats()` and `cm2_inspect_microcode()` in `src/core/inspect.c` (`design-panel.md` §7.2); decision D37 in `design.md` |
 | panel (`design-panel.md`) | channel version 2: HELLO's title, symbol-file hash and configuration text, CATALOGUE, STATS and MICROCODE with its feed; the statistics sample after a frame due; the final STATS among the messages that must arrive; the viewer's latest statistics sample and glimpses and their events; `model.json` format 5 with `title`, `configuration`, `symbols` and `statistics`; `-y` (§§5.4, 5.5, 6.3, 6.4, 6.8, 7.2-7.7, 8) |
-| front end (`design-frontend.md`) | `-y` on `cm2 run`, `cm2 restore` and `cm2 replay`, passed to `cm2-emu`; `cm2-mkimage` copies the CM-2 runtime's symbol file, taken from the archive whose SHA-256 it checks, into the image directory (§§5.4, 6.9, 7.1) |
+| front end (`design-frontend.md`) | `-y` on `cm2-launcher run`, `cm2-launcher restore` and `cm2-launcher replay`, passed to `cm2-emu`; `cm2-mkimage` copies the CM-2 runtime's symbol file, taken from the archive whose SHA-256 it checks, into the image directory (§§5.4, 6.9, 7.1) |
 | microword | nothing: `cm2_microword_describe()` serves as it is |
 | framebuffer (`design-framebuffer.md`) | its picture shows in the page's card; its tiles extend channel version 2 as version 3 (section 6.8; its §7.5) |
 | FEBI, timing, router | nothing |
@@ -2183,11 +2183,11 @@ gives as hexadecimal.
   page, not a behavior of the machine, and it is labelled where it is
   stated (section 6.5).
 - **Commands.** `-y` is an addition to `cm2-emu serve`, `cm2-emu
-  replay`, `cm2 run`, `cm2 restore` and `cm2 replay`; a command line
-  without it means what it meant. The launcher's default for `-y`
-  applies only with `-P` and an image directory that holds the symbol
-  file (`design-panel.md` §7.4), so an image directory without the file
-  gives the page no names, and building the image again with
+  replay`, `cm2-launcher run`, `cm2-launcher restore` and `cm2-launcher
+  replay`; a command line without it means what it meant. The launcher's
+  default for `-y` applies only with `-P` and an image directory that
+  holds the symbol file (`design-panel.md` §7.4), so an image directory
+  without the file gives the page no names, and building the image again with
   `cm2-mkimage` adds it.
 - **The symbol reader.** The index by code is built from what the parse
   already reads; a file the reader accepted before it accepts still.
@@ -2805,7 +2805,7 @@ a gap.
 None. Two points are the project owner's choices: a divide and a
 square root count one floating-point operation each, labelled as cm2's
 choice (section 5.4), and the native tools `cm2-dis` and `cm2-bench`
-take a symbol file as `-s`, where `cm2` and `cm2-emu` take `-y`
+take a symbol file as `-s`, where `cm2-launcher` and `cm2-emu` take `-y`
 (`design-frontend.md` §7.1, decision M16).
 
 ## 17. References

@@ -1832,7 +1832,8 @@ skipping have off switches and differential coverage (design §12.1).
 The cost-model version names HBUS and EEPROM timing choices. Benchmarks
 cover polling, FIFO traffic, waits, IRQ and loading on the primary host,
 naming compiler, flags, workload and baseline; front-end responsiveness
-uses plan gate FR. `cm2 run -o recording` writes a full-system recording.
+uses plan gate FR. `cm2-launcher run -o recording` writes a full-system
+recording.
 
 ## 13. Portability and compatibility
 
@@ -1854,7 +1855,7 @@ only, duplicates refused and cross-field validation. There are no
 defaults, and each key appears exactly once. The configuration
 describes the CM-2 and its FEBI boards and nothing about the front end
 that drives them; the full-system front end's own settings are the
-`frontend.` keys of the `cm2` launcher's configuration (design §9.4,
+`frontend.` keys of `cm2-launcher`'s configuration (design §9.4,
 decision D30; `design-frontend.md` §5.7). Besides a file, `cm2-emu`
 takes the same entries as `-s key=value` flags, one per key, each held
 to the rules of a file's line by the same per-entry code
@@ -1911,7 +1912,7 @@ and the machine only records it (`design-frontend.md` §§5.7, 6.6).
 
 ### 14.2 Dependencies
 
-No dependency is added. QEMU is a subprocess of the `cm2` launcher,
+No dependency is added. QEMU is a subprocess of the `cm2-launcher`,
 never of `cm2-emu` (design §2.2, decision D30).
 
 ## 15. Alternatives considered

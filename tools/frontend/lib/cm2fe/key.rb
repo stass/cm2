@@ -342,11 +342,11 @@ module Cm2fe
     end
     private_class_method :remove_quietly
 
-    # Write "cm2: warning:" and what failed on path to err, for a step
-    # that failed once a key had its name. A warning that cannot be
+    # Write "cm2-launcher: warning:" and what failed on path to err, for a
+    # step that failed once a key had its name. A warning that cannot be
     # written is dropped: the key exists either way.
     def self.warn_key_exists(err, what, path, error)
-      err.write("cm2: warning: #{what} #{Cm2fe.shown_path(path)}: " \
+      err.write("cm2-launcher: warning: #{what} #{Cm2fe.shown_path(path)}: " \
                 "#{Cm2fe.error_text(error)}\n")
     rescue SystemCallError, IOError
       nil

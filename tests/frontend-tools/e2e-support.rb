@@ -35,7 +35,7 @@ EMU = if ENV.fetch("CM2_EMU", "").empty?
       else
         ENV.fetch("CM2_EMU")
       end
-LAUNCHER = File.join(TOOLS_DIR, "cm2")
+LAUNCHER = File.join(TOOLS_DIR, "cm2-launcher")
 
 # Host-time bounds, in seconds, of the steps every run has. On an idle
 # primary host the launcher has QEMU listening for its console within a
@@ -146,7 +146,7 @@ def fingerprints(paths)
   end
 end
 
-# cm2 session-import of disk into session, with the import's mark.
+# cm2-launcher session-import of disk into session, with the import's mark.
 # Returns whether the session was made.
 def import_session(scratch, session, disk)
   import = start_cm2(scratch, ["session-import", "-S", session, disk,

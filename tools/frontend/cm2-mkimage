@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # cm2-mkimage, the guest disk builder: makes the sealed image directory
-# that "cm2 run -g" boots (design-frontend.md section 6.9). SunOS 4.1.4
-# is installed from its CD on a blank disk by answering the installer on
+# that "cm2-launcher run -g" boots (design-frontend.md section 6.9). SunOS
+# 4.1.4 is installed from its CD on a blank disk by answering the installer on
 # the guest console; the CM driver is built into its kernel and the CM
 # system software installed and configured for the machine of the
 # launcher configuration. Every boot goes through the launcher beside
-# this script (cm2 run).
+# this script (cm2-launcher run).
 #
 # usage: cm2-mkimage [-q qemudir] -c config -m mediadir -o imagedir
 #
@@ -46,31 +46,32 @@
 # directory, named by its real path, and every directory above it must
 # therefore be the user's or root's, and writable by no other user unless
 # sticky, as /tmp is; otherwise the build is refused. It runs the steps of
-# STEPS in order. Each step but prepare and seal is one cm2 run on the
-# session WORK/session:
+# STEPS in order. Each step but prepare and seal is one cm2-launcher run
+# on the session WORK/session:
 #
 #   prepare    on the host: take the payload from the archives
 #              (lib/cm2fe/payload.rb gives its layout) with the guest
 #              configuration generator's files and guest/setup.sh, and
 #              write it to the exchange disk WORK/exchange.disk
-#   install    cm2 run -f -B 2048 -C CD: a blank disk of 2 GiB with the
-#              CD at SCSI target 6, stopped at the firmware prompt; the
-#              installer's questions are answered as research-methods
-#              section 6.1 gives them, with the differences of the 600MP
+#   install    cm2-launcher run -f -B 2048 -C CD: a blank disk of 2 GiB
+#              with the CD at SCSI target 6, stopped at the firmware
+#              prompt; the installer's questions are answered as
+#              research-methods section 6.1 gives them, with the
+#              differences of the 600MP
 #              under OpenBIOS (research survey section 12); the guest
 #              halts and powers the machine off
-#   customize  cm2 run -x exchange.disk: boot multi-user, log in as root,
-#              extract the payload into /home/cm2-payload, run its
+#   customize  cm2-launcher run -x exchange.disk: boot multi-user, log in
+#              as root, extract the payload into /home/cm2-payload, run its
 #              setup.sh, which builds and installs the kernel CMFE and
 #              installs the CM software, write its log back to the
 #              exchange disk, and halt
-#   verify     cm2 run: boot the built kernel multi-user; it attaches one
-#              FEBI unit per device cm line, the /dev/cm nodes have major
-#              110, and cmlist lists the configured machine; halt
+#   verify     cm2-launcher run: boot the built kernel multi-user; it
+#              attaches one FEBI unit per device cm line, the /dev/cm
+#              nodes have major 110, and cmlist lists the configured machine; halt
 #   seal       on the host: convert the session's disk to image.qcow2,
-#              write the manifest with cm2 image-seal, add the runtime's
-#              paris-ucode.mis and build-info, and leave only those and
-#              the logs, read-only
+#              write the manifest with cm2-launcher image-seal, add the
+#              runtime's paris-ucode.mis and build-info, and leave only
+#              those and the logs, read-only
 #
 # Each guest step keeps in WORK/logs STEP.console.log, the guest
 # console's transcript, STEP.launcher.log, the launcher's output, and
@@ -113,7 +114,7 @@ require "cm2fe/payload"
 require "cm2fe/shown"
 require "cm2fe/vector"
 
-LAUNCHER = File.join(MKIMAGE_DIR, "cm2")
+LAUNCHER = File.join(MKIMAGE_DIR, "cm2-launcher")
 XCHG = File.join(MKIMAGE_DIR, "cm2-xchg")
 FETCH = File.join(MKIMAGE_DIR, "cm2-fetch")
 SETUP_SCRIPT = File.join(MKIMAGE_DIR, "guest", "setup.sh")
@@ -474,8 +475,8 @@ Deadline = Data.define(:ends_at) do
   end
 end
 
-# One cm2 run: the launcher, started with its standard output and error
-# in a log file, and the run directory it was given with -w.
+# One cm2-launcher run: the launcher, started with its standard output and
+# error in a log file, and the run directory it was given with -w.
 class LauncherRun
   POLL_S = 0.1
   # How long the launcher may take to end its run after each SIGTERM.
@@ -777,11 +778,11 @@ class Build
   end
 
   # Step seal: make the image directory of the work directory. The
-  # session's disk becomes a standalone, compacted image.qcow2, which cm2
-  # image-seal hashes into the manifest with the guest files' hash and the
-  # session's clock; build-info records what the image was built from.
-  # Then everything but the image directory's files and the logs goes,
-  # and the files are made read-only.
+  # session's disk becomes a standalone, compacted image.qcow2, which
+  # cm2-launcher image-seal hashes into the manifest with the guest files'
+  # hash and the session's clock; build-info records what the image was
+  # built from. Then everything but the image directory's files and the
+  # logs goes, and the files are made read-only.
   def seal_image
     installation = qemu_installation
     image = File.join(@work, IMAGE)

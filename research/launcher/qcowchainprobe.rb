@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# qcowchainprobe.rb: what qemu-img does with the JSON names cm2
+# qcowchainprobe.rb: what qemu-img does with the JSON names cm2-launcher
 # session-import can give it. Builds, in SCRATCH, a three-level qcow2
 # chain whose top names its backing file by an absolute path and whose
 # middle names its own by a relative one, each level holding a 64 KiB

@@ -445,7 +445,7 @@ with_state_home do |env, dir|
   check("once the link has succeeded, a failing removal of the temporary " \
         "warns, naming it, and the key loads",
         key.bytesize == 32 && left.size == 1 &&
-        err.string.start_with?("cm2: warning: cannot remove ") &&
+        err.string.start_with?("cm2-launcher: warning: cannot remove ") &&
         err.string.include?(left.first) &&
         Key.load(create: false, env: env) == key, [key, left, err.string])
 end
@@ -461,8 +461,8 @@ with_state_home do |env, dir|
   check("once the link has succeeded, a failing flush of the directory " \
         "warns, naming it, and the key loads with no temporary left",
         key.bytesize == 32 && temporaries_in(dir).empty? &&
-        err.string == "cm2: warning: cannot flush the directory #{dir}: " \
-                      "Input/output error\n" &&
+        err.string == "cm2-launcher: warning: cannot flush the directory " \
+                      "#{dir}: Input/output error\n" &&
         Key.load(create: false, env: env) == key, [key, err.string])
 end
 

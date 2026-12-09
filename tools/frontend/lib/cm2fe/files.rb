@@ -77,7 +77,7 @@ module Cm2fe
     # descriptor, so the file checked is the file read. Reads of a
     # regular file ignore O_NONBLOCK. Without a block, return the open
     # file and its stat instead, for a caller that keeps the file open
-    # past its check, as cm2 session-import keeps a chain's files for
+    # past its check, as cm2-launcher session-import keeps a chain's files for
     # qemu-img; that caller closes it. Raises Refused, with nothing left
     # open.
     def self.open_input(path, max_bytes:, nofollow: false)

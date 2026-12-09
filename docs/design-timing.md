@@ -1510,7 +1510,7 @@ newest, `CM2_COST_MODEL_VERSION` (`cm2_machine_params_cost_model()`):
 |---|---|
 | `cm2-emu serve` without `-r`, `cm2-emu boot`, `cm2-bench`, and the user-mode route if it is ever built (design §10.4) | the newest: each leaves `cost_model` 0 |
 | `cm2-emu replay` | the one the recording's header names (`design-frontend.md` §5.3) |
-| `cm2-emu serve -r`, and through it `cm2 restore` | the one the machine snapshot's identity names (`design-snapshot.md` §5.4) |
+| `cm2-emu serve -r`, and through it `cm2-launcher restore` | the one the machine snapshot's identity names (`design-snapshot.md` §5.4) |
 | any other caller of `cm2_machine_create()` | the one it names, or the newest for 0 |
 
 The test-program runner builds the array alone, with no sequencer and no

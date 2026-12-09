@@ -4,7 +4,7 @@
 # The guest configuration generator: the files that tell the SunOS guest
 # which machine it drives, its host name, and the addresses of its
 # Ethernet interface on the guest network. The image builder installs
-# them; cm2 image-seal and every launch regenerate them in memory and
+# them; cm2-launcher image-seal and every launch regenerate them in memory and
 # hash them, and a launch boots an image only when that hash equals the
 # one its manifest records, so the guest and the model agree.
 #

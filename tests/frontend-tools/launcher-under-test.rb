@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Runs tools/frontend/cm2 for the launcher's tests, with the fake cm2-qemu
-# installation's firmware added to the table of known firmware, and with
-# the failures a test asks for through the environment:
+# Runs tools/frontend/cm2-launcher for the launcher's tests, with the fake
+# cm2-qemu installation's firmware added to the table of known firmware,
+# and with the failures a test asks for through the environment:
 #
 #   CM2_TEST_FIRMWARE_HAS_NODE=1     the fake firmware has the VME node
 #   CM2_TEST_SESSION_RENAMES_OK=N    every rename onto a session file after
@@ -183,4 +183,4 @@ if (kill_log = ENV.fetch("CM2_TEST_KILL_LOG", nil))
   end)
 end
 
-load File.join(TOOLS_DIR, "cm2")
+load File.join(TOOLS_DIR, "cm2-launcher")

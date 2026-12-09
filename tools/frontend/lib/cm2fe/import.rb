@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# cm2 session-import: make a session whose disk is a standalone copy of
-# a qcow2 disk the user already has, such as a SunOS installation made
+# cm2-launcher session-import: make a session whose disk is a standalone
+# copy of a qcow2 disk the user already has, such as a SunOS installation made
 # before the launcher existed (design-frontend.md section 7.1).
 #
 # The source is untrusted: a qcow2 header can name other files, a
@@ -54,7 +54,7 @@ require_relative "shown"
 require_relative "vector"
 
 module Cm2fe
-  # cm2 session-import's arguments, as the command parsed them.
+  # cm2-launcher session-import's arguments, as the command parsed them.
   ImportRequest = Struct.new(:session_dir, :qemu_dir, :disk, :clock_s,
                              keyword_init: true)
 
@@ -77,8 +77,8 @@ module Cm2fe
     end
 
     # Import, and return the exit status. A refusal names its rule; any
-    # other error is reported as a launcher error, escaped, as cm2 run
-    # reports one.
+    # other error is reported as a launcher error, escaped, as
+    # cm2-launcher run reports one.
     def main
       @signals = Signals.new
       import
@@ -235,7 +235,7 @@ module Cm2fe
     def say(message)
       return if @stderr_lost
 
-      @err.write("cm2: #{message}\n")
+      @err.write("cm2-launcher: #{message}\n")
     rescue SystemCallError, IOError
       @stderr_lost = true
     end

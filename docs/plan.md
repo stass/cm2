@@ -429,7 +429,7 @@ forwarding cost of a cold boot (`design-frontend.md` §17.2, decision Q2).
 
 **Needs first:** gate FE; `design-frontend.md`, with design D30's
 division of the work between the emulator's program `cm2-emu` and
-the launcher `cm2`; from `design-snapshot.md`, where the per-user key
+the `cm2-launcher`; from `design-snapshot.md`, where the per-user key
 lives, how it is created and the label of each use (design §2.4),
 because the key also tags image manifests.
 
@@ -462,9 +462,9 @@ below are that document's):
   and taking the CM-2's settings from a cm2 configuration file or as
   `-s key=value` flags, which `cm2_config_parse_settings()` parses by
   the file's per-entry rules (§5.7, §7.1; design D30);
-- the launcher `cm2`, in Ruby, which starts `cm2-emu` and QEMU, connects
-  them and supervises the run: `cm2 run`, `cm2 replay`, the launcher
-  configuration with its shipped files in `tools/frontend/conf/`,
+- the `cm2-launcher`, in Ruby, which starts `cm2-emu` and QEMU, connects
+  them and supervises the run: `cm2-launcher run`, `cm2-launcher replay`,
+  the launcher configuration with its shipped files in `tools/frontend/conf/`,
   session directories, the result file, QEMU's argument vector and the
   guest clock's lineage per disk (§5.5, §5.7, §6.7, §6.8, §7.4);
 - the guest configuration generator, in the launcher's library, whose
@@ -475,8 +475,8 @@ below are that document's):
   `/cm` tree), the exchange disk tool `cm2-xchg` and the console harness
   `cm2-guest` (§6.9 to §6.12);
 - image manifests tagged with an HMAC under the per-user key, which the
-  launcher's key module creates and checks, and `cm2 image-seal` (§5.4,
-  §7.1; `design-snapshot.md` §6.6);
+  launcher's key module creates and checks, and `cm2-launcher image-seal`
+  (§5.4, §7.1; `design-snapshot.md` §6.6);
 - the firmware's backup configuration, QEMU's bundled OpenBIOS with the
   launcher's NVRAM script (§6.13);
 - the tests of §11, qtests and cm2-qemu tests included; fuzz targets for
@@ -640,19 +640,19 @@ turn LATCH-LED from no action into a latch.
 and the observer hook in the felink session and `fe_replay()`; pacing
 (`-R`); the panel library and `-P` on `cm2-emu serve` and
 `cm2-emu replay`, the descriptor the lights are written to; the
-launcher's start of the viewer for `-P` on `cm2 run`, `cm2 restore` and
-`cm2 replay`, its URL and its end; the Ruby viewer, its page and the
-vendored three.js; the import check of host time, the restricted reads
-and the panel's imports. Then the page of `design-panel-page.md`: the
-view under a top bar, a strip of cards and a drawer, the effective clock
-as its large number, the statistics catalogue and its samples, the
-microcode glimpses and the macroinstruction feed named from the user's
-symbol file (`-y`, with the image directory's `paris-ucode.mis` as the
-launcher's default), and the counters they read: the FIFO word counters,
-the macroinstructions, the identification cache, the array's activity
-histogram and the FPU operation count behind MFLOPS (decision D37). Its
-messages are the channel's version 2 and `model.json` format 5, which
-the framebuffer's tiles extend as version 3 and format 6
+launcher's start of the viewer for `-P` on `cm2-launcher run`,
+`cm2-launcher restore` and `cm2-launcher replay`, its URL and its end; the
+Ruby viewer, its page and the vendored three.js; the import check of host
+time, the restricted reads and the panel's imports. Then the page of
+`design-panel-page.md`: the view under a top bar, a strip of cards and a
+drawer, the effective clock as its large number, the statistics catalogue
+and its samples, the microcode glimpses and the macroinstruction feed
+named from the user's symbol file (`-y`, with the image directory's
+`paris-ucode.mis` as the launcher's default), and the counters they read:
+the FIFO word counters, the macroinstructions, the identification cache,
+the array's activity histogram and the FPU operation count behind MFLOPS
+(decision D37). Its messages are the channel's version 2 and `model.json`
+format 5, which the framebuffer's tiles extend as version 3 and format 6
 (`docs/todo-framebuffer.md`, step 2). The framebuffer's card appears
 only on a machine with a framebuffer, which Stage 9 brings
 (`design-framebuffer.md`).
@@ -766,7 +766,8 @@ sequencer's rig; with them the larger target machines, 16K to 64K
 processors; snapshots, so tests and benchmarks start from a cold-booted
 machine instead of repeating cold boot: machine snapshots, which carry
 the configuration's canonical text, and paired snapshots with the
-launcher's `cm2 run -O` and `cm2 restore` (`design-snapshot.md`).
+launcher's `cm2-launcher run -O` and `cm2-launcher restore`
+(`design-snapshot.md`).
 
 **Order.** The 64K machine of one front end comes first: four ganged
 sequencers on 65,536 processors (manual §3.1, §3.2), driven through
@@ -1022,6 +1023,6 @@ manual §22.
    change 9, which migrates the clock's offset; and, in Stage 4's
    launcher, which already holds the per-user key for its manifests, the
    QMP client, the paired file, the attempt and the joining, with their
-   tests against a fake `cm2-emu` and a fake QEMU, `cm2 run -O`,
-   `cm2 restore`, binary traces, and the scenarios with QEMU
+   tests against a fake `cm2-emu` and a fake QEMU, `cm2-launcher run -O`,
+   `cm2-launcher restore`, binary traces, and the scenarios with QEMU
    (`design-snapshot.md` §§11.4, 11.5).

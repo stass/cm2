@@ -16,17 +16,17 @@
 # 4 and 6, runs B and N6). The scenario therefore pins the front end's
 # rate against TMC's Lisp cold boot.
 #
-# The run: "cm2 session-import" copies the disk CM2_COLDBOOT_DISK names
-# into a session, cm2-xchg packs the band CM2_STARLISP_BAND names onto an
-# exchange disk, and "cm2 run -1 -x DISK -o RECORDING" boots the session
-# single-user with cm2-8k.conf. At the root shell the run checks and
-# mounts the file systems, installs the configuration.lisp that the
-# launcher's guest configuration generator makes for the configuration,
-# unpacks the band from the exchange disk with SunOS's tar and starts it.
-# At the band's prompt it types (*lisp), (cm:attach) and (*cold-boot),
-# then, with no second call of ROUTER-INIT-CODE, reverses the processor
-# address through *pset :no-collisions into a pvar r and reads r back.
-# Then it quits the band and halts the guest. The checks:
+# The run: "cm2-launcher session-import" copies the disk CM2_COLDBOOT_DISK
+# names into a session, cm2-xchg packs the band CM2_STARLISP_BAND names
+# onto an exchange disk, and "cm2-launcher run -1 -x DISK -o RECORDING"
+# boots the session single-user with cm2-8k.conf. At the root shell the
+# run checks and mounts the file systems, installs the configuration.lisp
+# that the launcher's guest configuration generator makes for the
+# configuration, unpacks the band from the exchange disk with SunOS's tar
+# and starts it. At the band's prompt it types (*lisp), (cm:attach) and
+# (*cold-boot), then, with no second call of ROUTER-INIT-CODE, reverses
+# the processor address through *pset :no-collisions into a pvar r and
+# reads r back. Then it quits the band and halts the guest. The checks:
 #
 # - (cm:attach) attaches the 8,192 processors, and (*cold-boot) cold
 #   boots them and reports the machine's grid of 128 by 64;

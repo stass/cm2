@@ -13,7 +13,7 @@ module Cm2fe
   # text with the backslash and every byte outside printable ASCII
   # written as \xNN, with lowercase hex digits, and nothing else changed:
   # the escape of the control channel's free text and of the result
-  # file's, and of a text printed bare, such as "cm2: warning: TEXT".
+  # file's, and of a text printed bare, such as "cm2-launcher: warning: TEXT".
   def self.escaped(text)
     text.b.each_byte.map do |byte|
       if byte >= 0x20 && byte <= 0x7e && byte != 0x5c

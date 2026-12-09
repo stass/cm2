@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # qcow2 headers for the launcher's tests of the header checks and of
-# cm2 session-import's backing chains.
+# cm2-launcher session-import's backing chains.
 
 # The first 112 bytes qemu-img 11.1.2 (Homebrew, on the primary host)
 # wrote for "qemu-img create -f qcow2 A.qcow2 64M"; "qemu-img convert -O

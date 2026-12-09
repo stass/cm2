@@ -113,7 +113,7 @@ module Cm2fe
     #   :named      a created session that has taken its final name; undo
     #               renames it away and removes it
     #
-    # cm2 run asks a session run's handle, as it asks a batch run's
+    # cm2-launcher run asks a session run's handle, as it asks a batch run's
     # Run::BatchOverlay, which has the same methods, for everything that
     # differs between the two: the clock base, the disk QEMU writes and
     # the one step 6 makes, the lock QEMU inherits, the clock marks, and

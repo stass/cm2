@@ -10,7 +10,7 @@ specifies how cm2 models the lights and how it shows them. The model is
 part of the array side: it latches, per chip, whether the light is lit,
 and counts the cycles each light has been lit. The view is a separate
 Ruby process that serves a three.js rendering of the cabinet to a
-browser on the local host; the `cm2` launcher starts it beside the
+browser on the local host; the `cm2-launcher` starts it beside the
 emulator. The key idea is that the lights are machine state that nothing
 in the machine reads, and the view is an observer outside the machine:
 the emulator's run loop reads the lights between machine steps and
@@ -201,9 +201,9 @@ Four constraints of the architecture shape the design:
 The lights model sits on the array side, below the nanoinstruction
 interface (design §3). The panel sits outside the machine, in the run loop
 of `cm2-emu serve` and `cm2-emu replay`, beside the front-end route
-(design §10). The viewer is a process of its own, which the `cm2`
-launcher starts, watches and ends as it does QEMU and `cm2-emu`
-(design D30). This document refines these parts of the architecture:
+(design §10). The viewer is a process of its own, which the `cm2-launcher`
+starts, watches and ends as it does QEMU and `cm2-emu` (design D30). This
+document refines these parts of the architecture:
 
 | Design section | Refined here |
 |---|---|
@@ -234,7 +234,7 @@ the picture's tiles on this document's channel).
 - **cm2**, in plain text, is the emulator, whose program is
   **`cm2-emu`**; the panel's C side runs in it, in `cm2-emu serve` and
   `cm2-emu replay` (`design-frontend.md` §7.1). **The launcher** is the
-  user's command `cm2`, always written as code: the Ruby program that
+  user's command `cm2-launcher`, always written as code: the Ruby program that
   starts QEMU, `cm2-emu` and the viewer and connects them
   (`design-frontend.md` §6.8).
 - **Light**: one front-panel light; there is one per processor chip of the
@@ -357,11 +357,11 @@ This design reuses:
 In scope: the lights model (its state, strobe and reads), the inspection
 handle and the observer hook, frames, the channel, pacing, the panel's
 hosts (`cm2-emu serve` and `cm2-emu replay`), the launcher's part in
-the view (the viewer's spawn, its URL and its end, for `cm2 run`,
-`cm2 restore` and `cm2 replay`), the viewer process, its HTTP server
-and its page, the geometry table and the layout function, the scene the
-page draws (the cabinet's exterior, the room, the lights' look and the
-camera), and the framebuffer's picture on the channel and the page
+the view (the viewer's spawn, its URL and its end, for `cm2-launcher run`,
+`cm2-launcher restore` and `cm2-launcher replay`), the viewer process, its
+HTTP server and its page, the geometry table and the layout function, the
+scene the page draws (the cabinet's exterior, the room, the lights' look
+and the camera), and the framebuffer's picture on the channel and the page
 (section 6.13).
 
 Out of scope, with their owners: the chips' computation of the global
@@ -426,7 +426,7 @@ known pattern (manual §11.4, "Defaults").
 | F4 | Take frames at most 60 times per second of host time, each giving every light its duty over the cycles since the previous frame and naming the sequencers that run, and end a run with the final frame and the run's state (sections 6.3, 6.5). |
 | F5 | Show the cabinet in three dimensions in a browser on the local host, each light at its position with its duty as brightness, filling the window, with the machine's identity, the effective clock, the run's state and the frames dropped around it (sections 6.10, 6.11, 7.6; `design-panel-page.md` §6.1). |
 | F6 | Pace modeled time to host time on request (`-R`), off by default (section 6.6). |
-| F7 | Host the panel and pacing in `cm2-emu serve` and `cm2-emu replay`, and spawn the viewer from the launcher's `cm2 run`, `cm2 restore` and `cm2 replay` (sections 6.9, 7.4). |
+| F7 | Host the panel and pacing in `cm2-emu serve` and `cm2-emu replay`, and spawn the viewer from the launcher's `cm2-launcher run`, `cm2-launcher restore` and `cm2-launcher replay` (sections 6.9, 7.4). |
 | F8 | Show the configured machine: its lights at their positions, the positions of chips outside it dark, its sections distinguishable; refuse a model the geometry table lacks (sections 5.5, 5.6). |
 | F9 | Give the viewer no way to change the machine or the run (section 4, P5; section 10). |
 | F10 | Draw the cabinet as the photographs show it, eight subcubes with doors, recessed bands and a plinth, in a machine room of the period (raised floor, suspended ceiling, fluorescent lamps) holding THIELPH's arrangement: the DataVault beside the cabinet, a colour display on a ledge, and the front end; every drawn value that is not established is a labelled reading that `model.json` lists, and no decoration shows machine state (sections 5.2, 5.6, 5.7, 6.11; P11). |
@@ -441,7 +441,7 @@ known pattern (manual §11.4, "Defaults").
 | # | Requirement |
 |---|---|
 | N1 | Determinism: a run's results (design §1.2) and its final canonical state are the same with and without the panel and pacing (section 4, P2). |
-| N2 | The emulator never waits for the viewer while a route runs: its one wait on the viewer is bounded and comes after the route has ended. The launcher's waits on the viewer are bounded and never hold the emulator; in `cm2 run` and `cm2 restore` they fall before QEMU starts and after `cm2-emu` exits, and in `cm2 replay` the replay runs during the wait for the viewer's URL, and a failed report ends the replay as the user's first signal would (section 4, P4; section 6.9). |
+| N2 | The emulator never waits for the viewer while a route runs: its one wait on the viewer is bounded and comes after the route has ended. The launcher's waits on the viewer are bounded and never hold the emulator; in `cm2-launcher run` and `cm2-launcher restore` they fall before QEMU starts and after `cm2-emu` exits, and in `cm2-launcher replay` the replay runs during the wait for the viewer's URL, and a failed report ends the replay as the user's first signal would (section 4, P4; section 6.9). |
 | N3 | Cost: a strobe at most 2 µs at 4,096 lights in the packed engine, and so under 0.1% of host time on the blinking display; frames at most 0.5% of one core; the framebuffer's picture at most 10% of the emulation thread while TMC's demos draw, and nothing while it stays the same; the statistics, the glimpses and the counting behind them measured before and after with `cm2-bench` (`design-panel-page.md` §12.3); all on the primary host (section 12). |
 | N4 | Security, in proportion to a tool on the loopback interface: the viewer listens on 127.0.0.1 only, serves only fixed content to requests that carry the run's token and a local Host, bounds every request, and loads nothing from another host; the launcher takes from it one URL line of a fixed form (section 10). |
 | N5 | Portability: platform calls behind `src/platform/`; the viewer runs on Ruby 3.2 or later with its standard library only (sections 13, 14). |
@@ -546,7 +546,7 @@ a browser, and new evidence changes a table, not the page.
 ### 3.2 Diagram
 
 ```text
-  launcher cm2 (Ruby): makes the channel and the report pipe; spawns
+  cm2-launcher (Ruby): makes the channel and the report pipe; spawns
   the viewer, then cm2-emu; takes the viewer's URL; reaps both; writes
   the result's panel line
         |                                         |           ^
@@ -859,9 +859,9 @@ the viewer.
   more, once `cm2-emu` has exited and the viewer has reported (section
   6.9). Neither holds the emulator, since the launcher waits in its own
   loop, which goes on reading the control channel (`design-frontend.md`
-  §6.8). In a run the first ends before QEMU starts; in `cm2 replay` the
-  replay runs during it, and a failed report ends the replay as the
-  user's first signal would.
+  §6.8). In a run the first ends before QEMU starts; in `cm2-launcher
+  replay` the replay runs during it, and a failed report ends the replay
+  as the user's first signal would.
 - *What would break it.* A blocking descriptor, a retry loop on a full
   socket, a read from the channel, a wait on the viewer added to
   `cm2-emu`, or `panel_close()` called while QEMU still waits for a
@@ -3094,7 +3094,7 @@ Every end, a modeled stop, a protocol error, QEMU's exit, the launcher's
 | 6. Once it has reaped `cm2-emu` and accepted the viewer's report, the launcher gives the viewer 2 s to exit, then sends SIGTERM, gives it 2 s more, then sends SIGKILL, and reaps it (section 6.9). | the launcher | at most 4 s, in its loop, after the later of the two |
 | 7. Once QEMU, `cm2-emu` and the viewer have all been reaped, the launcher writes the result file with its `panel` line (section 6.9; `design-frontend.md` §5.5). | the launcher | no |
 
-`cm2 replay` takes the same steps but the last: it has no QEMU and no
+`cm2-launcher replay` takes the same steps but the last: it has no QEMU and no
 result file.
 
 The final frame gives each light 255 for a lit latch and 0 for a dark
@@ -3229,8 +3229,8 @@ instead of keeping a view across one; a sequencer that kept one would
 fail loudly, never compute from old state.
 
 A recording replays the lights exactly: their state is a function of the
-bundle stream, so `cm2 replay -P` shows a recorded session's lights as
-they were, at real-time speed with `-R`.
+bundle stream, so `cm2-launcher replay -P` shows a recorded session's
+lights as they were, at real-time speed with `-R`.
 
 ### 6.7 Idle skipping and the display's wait
 
@@ -3426,12 +3426,13 @@ The launcher starts the viewer, takes its URL and ends it; `cm2-emu`
 only writes to the channel it inherits (design D30; the project owner's
 decision, `design-frontend.md` decision M14, §17.2). One module of the
 launcher, `tools/frontend/lib/cm2fe/panel.rb`, holds the three parts,
-for `cm2 run`, `cm2 restore` and `cm2 replay` given `-P port`, and
-spawns through the launcher's one spawn function, `Process.spawn` with
-an argument vector and an exact descriptor map (`design-frontend.md`
-§§3.5, 10.5). It takes the viewer's directory and its time limits as
-arguments: the command passes the values of this section, and the tests
-pass stand-in viewers and shortened limits (section 11.5).
+for `cm2-launcher run`, `cm2-launcher restore` and `cm2-launcher replay`
+given `-P port`, and spawns through the launcher's one spawn function,
+`Process.spawn` with an argument vector and an exact descriptor map
+(`design-frontend.md` §§3.5, 10.5). It takes the viewer's directory and
+its time limits as arguments: the command passes the values of this
+section, and the tests pass stand-in viewers and shortened limits (section
+11.5).
 
 **Start.** In the launch of `design-frontend.md` §6.8, the channels' step
 and the machine's step (steps 8 and 9 there) do this with `-P`:
@@ -3440,8 +3441,9 @@ and the machine's step (steps 8 and 9 there) do this with `-P`:
    pipe (`IO.pipe`), close-on-exec, as Ruby makes every descriptor
    (host-measurements.md §§10, 12).
 2. For a run, create `RUN/panel.log`, mode 0600, with `File::WRONLY |
-   File::CREAT | File::EXCL | File::NOFOLLOW`. `cm2 replay`, which has no
-   run directory, gives the viewer its own standard error instead.
+   File::CREAT | File::EXCL | File::NOFOLLOW`. `cm2-launcher replay`,
+   which has no run directory, gives the viewer its own standard error
+   instead.
 3. Spawn the viewer, before `cm2-emu`, as section 7.5 says, and close the
    launcher's copies of the viewer's channel end, the pipe's write end
    and `panel.log` at once. Every other child is spawned with
@@ -3473,7 +3475,7 @@ and the machine's step (steps 8 and 9 there) do this with `-P`:
    wrote it: a pass that comes after the limit fails the report before
    it reads, so a launcher descheduled past the limit never starts QEMU
    on a report it took late. The
-   launcher then prints `cm2: panel at URL` on standard error and, for a
+   launcher then prints `cm2-launcher: panel at URL` on standard error and, for a
    run, writes the line it accepted to `RUN/panel.url`, mode 0600,
    created with `File::WRONLY | File::CREAT | File::EXCL |
    File::NOFOLLOW`. A run spawns QEMU only once it has both `ready` and
@@ -3527,7 +3529,7 @@ result then reads `launch-failed` with `panel ok`, and both are right:
 the `panel` line says how the viewer ended, and the run's failure is in
 the run's own lines (*Outcome*, below).
 
-`cm2 replay` has no QEMU and no result file. Its loop
+`cm2-launcher replay` has no QEMU and no result file. Its loop
 (`design-frontend.md` §7.1) watches the pipe and the viewer by the same
 rules, and acts on a failed report at once, since it has no control
 channel: the viewer gets SIGKILL and `cm2-emu replay` SIGTERM, each
@@ -3551,17 +3553,17 @@ may own the terminal. `cm2-emu` learns of the loss from a failed
 rest of the run, writes one line on its standard error (`machine.err` in
 a run) and reports nothing on the control channel. Once every child has
 been reaped, before the result file, the launcher prints one line for a
-lost viewer, `cm2: panel: viewer exited with status N; see panel.log`
+lost viewer, `cm2-launcher: panel: viewer exited with status N; see panel.log`
 (`killed by signal S` in place of `exited with status N` when a signal
 it did not send ended the viewer), and one for a viewer it had to signal
-at the end, `cm2: panel: viewer did not exit after the run; see
+at the end, `cm2-launcher: panel: viewer did not exit after the run; see
 panel.log`. There is no line for a viewer whose start failed, which has
 had its message already, or whose machine failed first and gave the
 run's message, nor for one that a second signal from the user killed,
 since the user asked for that. A run directory that the launcher
 created is kept, not removed after an exit status of 0, when the
 `panel` word is `lost` or `killed`, so the `panel.log` the line names
-is there to read (`design-frontend.md` §5.5). `cm2 replay` leaves out
+is there to read (`design-frontend.md` §5.5). `cm2-launcher replay` leaves out
 `; see panel.log`.
 
 **End.** `cm2-emu` closes the channel as its run ends, after its last
@@ -4574,9 +4576,10 @@ The panel's three letters, in the launcher's commands and in the
 emulator's; `design-frontend.md` §7.1 gives the full synopses:
 
 ```text
-cm2 run [-1FIRfil] ... [-P port] ... [-y symbols] -c config ...
-cm2 restore [-FRil] ... [-P port] ... [-y symbols]
-cm2 replay [-Rv] [-P port] [-c config] [-y symbols] recording [snapshot]
+cm2-launcher run [-1FIRfil] ... [-P port] ... [-y symbols] -c config ...
+cm2-launcher restore [-FRil] ... [-P port] ... [-y symbols]
+cm2-launcher replay [-Rv] [-P port] [-c config] [-y symbols] recording
+        [snapshot]
 cm2-emu serve ... [-P fd] ... [-y symbols]
 cm2-emu replay [-Rv] [-P fd] [-c config | -s key=value ...]
         [-y symbols] recording [snapshot]
@@ -4584,10 +4587,10 @@ cm2-emu replay [-Rv] [-P fd] [-c config | -s key=value ...]
 
 | Flag | Meaning |
 |---|---|
-| `-P port`, in `cm2 run`, `cm2 restore` and `cm2 replay` | show the front panel: the launcher starts the viewer, which listens on 127.0.0.1 at this port, 0 for any free one, and prints the page's URL; decimal 0 to 65,535 without leading zeros |
+| `-P port`, in `cm2-launcher run`, `cm2-launcher restore` and `cm2-launcher replay` | show the front panel: the launcher starts the viewer, which listens on 127.0.0.1 at this port, 0 for any free one, and prints the page's URL; decimal 0 to 65,535 without leading zeros |
 | `-P fd`, in `cm2-emu serve` and `cm2-emu replay` | write the lights to the front panel's channel on this inherited descriptor, an open stream socket; decimal, 5 or above, so never a standard descriptor or one of `serve`'s channels on 3 and 4 (section 7.3) |
 | `-R` | pace modeled time to host time (section 6.6); the launcher passes it to `cm2-emu` |
-| `-y symbols` | the symbol file from which the page names routines and macroinstructions, read and checked before `ready` or the first record (`design-panel-page.md` §6.6); in `cm2-emu serve` and `cm2-emu replay` only with `-P`. The launcher passes it to `cm2-emu` with its path made absolute. Its default: with `-P` and without `-y`, `cm2 run` and `cm2 restore` pass the `paris-ucode.mis` of the run's image directory, the one `-g` names or the session records, when that directory holds one, the copy `cm2-mkimage` makes of the symbol file beside the image the guest loads (`design-frontend.md` §§5.4, 6.9); a run on no image, and `cm2 replay`, pass none. That file is the CM-2 runtime's: the full-system route runs only a CM-2, since the guest configuration generator maps no other model (`design-frontend.md` §6.9), so the default always meets a configuration of its model |
+| `-y symbols` | the symbol file from which the page names routines and macroinstructions, read and checked before `ready` or the first record (`design-panel-page.md` §6.6); in `cm2-emu serve` and `cm2-emu replay` only with `-P`. The launcher passes it to `cm2-emu` with its path made absolute. Its default: with `-P` and without `-y`, `cm2-launcher run` and `cm2-launcher restore` pass the `paris-ucode.mis` of the run's image directory, the one `-g` names or the session records, when that directory holds one, the copy `cm2-mkimage` makes of the symbol file beside the image the guest loads (`design-frontend.md` §§5.4, 6.9); a run on no image, and `cm2-launcher replay`, pass none. That file is the CM-2 runtime's: the full-system route runs only a CM-2, since the guest configuration generator maps no other model (`design-frontend.md` §6.9), so the default always meets a configuration of its model |
 
 The letters keep these meanings in every command that takes them, as
 `design-frontend.md` §7.1 asks of its letters: `-P` is the front panel,
@@ -4603,15 +4606,15 @@ exact yields. The user-facing documentation recommends `-P 0 -R` for
 watching the lights: a port chosen afresh for each run shares its
 browser origin with no other local web application (section 10.2).
 
-`cm2 run -P` and `cm2 restore -P` start the viewer as section 6.9 says,
-before `cm2-emu` and once the launcher has checked its configuration and
-inputs, and spawn QEMU only after the viewer has reported its URL
-(`design-frontend.md` §6.8, steps 8 and 9). They print
-`cm2: panel at URL` on standard error before QEMU takes the terminal,
+`cm2-launcher run -P` and `cm2-launcher restore -P` start the viewer as
+section 6.9 says, before `cm2-emu` and once the launcher has checked its
+configuration and inputs, and spawn QEMU only after the viewer has
+reported its URL (`design-frontend.md` §6.8, steps 8 and 9). They print
+`cm2-launcher: panel at URL` on standard error before QEMU takes the terminal,
 and write the URL's line to `panel.url` in the run directory, mode 0600,
 created with `O_CREAT | O_EXCL | O_NOFOLLOW`, for harnesses. The
 viewer's output goes to `panel.log` in the run directory, created the
-same way. `cm2 replay -P` prints the URL and gives the viewer its own
+same way. `cm2-launcher replay -P` prints the URL and gives the viewer its own
 standard error. The result file has a line `panel`, with `none`, `ok`
 (the viewer exited by itself with status 0, which it does only at end of
 file after HELLO), `lost` (it exited by itself with another status, or
@@ -4639,7 +4642,7 @@ The launcher spawns the viewer through its one spawn function, with
 | Descriptor | What |
 |---|---|
 | 0 | `/dev/null` |
-| 1, 2 | `RUN/panel.log` for a run; the launcher's standard error for `cm2 replay` |
+| 1, 2 | `RUN/panel.log` for a run; the launcher's standard error for `cm2-launcher replay` |
 | 3 | the viewer's end of the channel |
 | 4 | the report pipe's write end, to which the viewer writes its URL's line and which it then closes |
 
@@ -4759,7 +4762,7 @@ strings are printable ASCII the validator has checked, goes through
 |---|---|
 | array (`design-array.md`) | the built-in lights, their items, `cm2_array_read_lights()`; the observation-only class of item, refused by `cm2_array_read()` and served by the restricted `cm2_array_read_observation()`, and `cm2_array_trace_attach()` restricted too; the canonical traversal derived from the item tables; the owner test `array_cycle_chips_only()` of fusion and the audits; the one-pass step's admission, under which the lights' action is off the buses, and the lights' receive after every range's receives on both steps; the step's light inputs and the two step functions; `array_step_read()` refuses the lights' items; LATCH-LED acts on the lights (§2.3, §6.10, §6.12, §6.14, §6.15, §7.1, §7.2, §7.8, §11.2, §11.4); the activity histogram, counted where `section_clocked()` advances a section's clock count, the skipped cycles, `cm2_array_read_activity()` and `cm2_array_opcode_name()` (`design-panel-page.md` §§5.3, 7.3) |
 | router (`design-router.md`) | supplies the message-present term per chip through its `value` hook, `value(MESSAGE_PRESENT)`, which the chips' global drive in ROUTE reads and copies into the step's light inputs where the lights act (§6.15, §7.1) |
-| frontend (`design-frontend.md`) | the observer hook in the session loop and in `fe_replay()`; `-P fd`, `-R` and `-y` on `cm2-emu serve` and `cm2-emu replay`; `-P port`, `-R` and `-y` on `cm2 run`, `cm2 restore` and `cm2 replay`, and `-y`'s default from the image directory, whose `paris-ucode.mis` `cm2-mkimage` copies from the runtime it installs (section 7.4); the launcher's part, `panel.rb`: the viewer's spawn, the wait for its URL and its end; `panel.url`, `panel.log` and the result file's `panel` line (§3.5, §5.5, §6.5, §6.8, §7.1, §7.2, §7.3, §13) |
+| frontend (`design-frontend.md`) | the observer hook in the session loop and in `fe_replay()`; `-P fd`, `-R` and `-y` on `cm2-emu serve` and `cm2-emu replay`; `-P port`, `-R` and `-y` on `cm2-launcher run`, `cm2-launcher restore` and `cm2-launcher replay`, and `-y`'s default from the image directory, whose `paris-ucode.mis` `cm2-mkimage` copies from the runtime it installs (section 7.4); the launcher's part, `panel.rb`: the viewer's spawn, the wait for its URL and its end; `panel.url`, `panel.log` and the result file's `panel` line (§3.5, §5.5, §6.5, §6.8, §7.1, §7.2, §7.3, §13) |
 | sequencer (`design-sequencer.md`) | keeps no array view across a return to the route's loop (section 6.6; `design-sequencer.md` §6.14); idle skipping covers the display's counted wait (section 6.7; `design-sequencer.md` §6.9); the counts of FIFO words and macroinstructions at the slot commit, the effect `SEQ_FX_MACRO`, the identification cache, and `cm2_machine_seq_macros()`, `cm2_machine_store_identified()`, `cm2_machine_store_word()` and the two pseudo-registers that read them (`design-panel-page.md` §§5.5, 6.5, 7.3) |
 | SPRINT and the FPU models (`design-sprint-fpu.md`, `design-fpu.md`) | the FPU operation count at the part's commit, from the weight `fpu_word()` returns, and `sprint_read_fpu_operations()` (`design-panel-page.md` §§5.4, 7.3) |
 | platform | in `cm2-emu`, only what the panel's C side needs: `SIGPIPE` suppression on the channel and nonblocking sockets, which the felink session uses too; a host sleep (`cm2_host_sleep_ns()`, one `nanosleep` that returns early, without resuming, when a signal handler runs); and the monotonic clock, which exists. No spawn helper, loopback listener or host random bytes serves the panel |
@@ -4848,19 +4851,19 @@ own (below):
 
 | Failure | Detected by | State left | Cleanup | What the user sees |
 |---|---|---|---|---|
-| the viewer's or three.js's directory missing | the launcher, before anything starts (section 7.4) | nothing started | none | `cm2: panel: ...` naming what is missing; result `launch-failed` |
-| the channel, the pipe, `panel.log` or the viewer's spawn fails | the launcher (section 6.9) | `cm2-emu` not spawned | descriptors closed | `cm2: panel: ...` with the system error; result `launch-failed` |
+| the viewer's or three.js's directory missing | the launcher, before anything starts (section 7.4) | nothing started | none | `cm2-launcher: panel: ...` naming what is missing; result `launch-failed` |
+| the channel, the pipe, `panel.log` or the viewer's spawn fails | the launcher (section 6.9) | `cm2-emu` not spawned | descriptors closed | `cm2-launcher: panel: ...` with the system error; result `launch-failed` |
 | `-P` names a descriptor that is not an open stream socket, or `panel_open()` fails otherwise | `panel_open()` in `cm2-emu` | `cm2-emu` refuses to start, before `ready` or the first record | none | its diagnostic in `machine.err`; result `launch-failed` (`design-frontend.md` §9.1) |
-| the viewer exits during startup (an old Ruby, a port in use or not allowed, a hash mismatch, a model with no geometry row) | the launcher's wait: end of file without a valid report | QEMU not started | SIGKILL if still there, reaped; `end` to `cm2-emu` | `cm2: panel: viewer exited during startup with status N; see panel.log`; its line in `panel.log`, such as `cannot listen on 127.0.0.1:PORT: ...`; result `launch-failed` |
-| the viewer closes the pipe without a valid report, or writes a malformed line, a second line, bytes after the line or more than 128 bytes | the launcher's wait | QEMU not started | SIGKILL, reaped; `end` to `cm2-emu` | `cm2: panel: viewer did not report its URL; see panel.log`; result `launch-failed` |
-| the viewer does not report in time | the launcher's 10 s wait | QEMU not started | SIGKILL, reaped; `end` to `cm2-emu` | `cm2: panel: viewer not ready within 10 s`; result `launch-failed` |
-| the viewer exits during the run | the launcher reaps it; `cm2-emu`'s next `send()` fails with `EPIPE` or `ECONNRESET` | the panel closed; the run goes on | none | one line from `cm2-emu` in `machine.err`; after the run, `cm2: panel: viewer exited with status N; see panel.log`; result `panel lost` |
+| the viewer exits during startup (an old Ruby, a port in use or not allowed, a hash mismatch, a model with no geometry row) | the launcher's wait: end of file without a valid report | QEMU not started | SIGKILL if still there, reaped; `end` to `cm2-emu` | `cm2-launcher: panel: viewer exited during startup with status N; see panel.log`; its line in `panel.log`, such as `cannot listen on 127.0.0.1:PORT: ...`; result `launch-failed` |
+| the viewer closes the pipe without a valid report, or writes a malformed line, a second line, bytes after the line or more than 128 bytes | the launcher's wait | QEMU not started | SIGKILL, reaped; `end` to `cm2-emu` | `cm2-launcher: panel: viewer did not report its URL; see panel.log`; result `launch-failed` |
+| the viewer does not report in time | the launcher's 10 s wait | QEMU not started | SIGKILL, reaped; `end` to `cm2-emu` | `cm2-launcher: panel: viewer not ready within 10 s`; result `launch-failed` |
+| the viewer exits during the run | the launcher reaps it; `cm2-emu`'s next `send()` fails with `EPIPE` or `ECONNRESET` | the panel closed; the run goes on | none | one line from `cm2-emu` in `machine.err`; after the run, `cm2-launcher: panel: viewer exited with status N; see panel.log`; result `panel lost` |
 | the viewer is slow | `send()` returns `EAGAIN` or `ENOBUFS` | frames, samples and glimpses dropped; tiles keep their marks until the socket drains (section 6.3) | none | the page shows the counts of dropped frames and samples |
 | on a machine with a framebuffer, the panel cannot allocate its two pictures | `panel_open()` | the panel without the picture; HELLO's bit 1 set, so the page's card stays empty | none | one warning from `cm2-emu` in `machine.err`; the lights work |
 | the symbol file given with `-y` cannot be read, is too large or does not parse, or, under `serve`'s `-I`, is unknown or built for another model | `cm2-emu`'s load of it before `panel_open()` (`design-panel-page.md` §6.6) | nothing started | the input freed | its diagnostic without the path on standard error; result `launch-failed` |
 | a statistics read or a glimpse fails | its status in `stats_frame()` (section 6.3) | the array failed; no more statistics or glimpses that time | none | nothing of the panel's own: the run's next step reports the array's failure (section 7.2) |
 | a picture function fails in the picture step | the step's status (section 6.3) | the array failed; the panel sends no more tiles, and the lights go on | none | nothing of the panel's own: the run's next step reports the array's failure (section 7.2) |
-| the viewer does not exit at the end | the end wait, 2 s from when the launcher has reaped `cm2-emu` and accepted the viewer's report, whichever comes last (section 6.9) | none | SIGTERM, then SIGKILL after 2 s more, then reaped | after the run, `cm2: panel: viewer did not exit after the run; see panel.log`; result `panel killed` |
+| the viewer does not exit at the end | the end wait, 2 s from when the launcher has reaped `cm2-emu` and accepted the viewer's report, whichever comes last (section 6.9) | none | SIGTERM, then SIGKILL after 2 s more, then reaped | after the run, `cm2-launcher: panel: viewer did not exit after the run; see panel.log`; result `panel killed` |
 | the pending messages cannot be flushed within 1 s at the end | `panel_close()` | the channel closed mid-message | none | the viewer logs `channel ended inside a message` and exits 1; the page keeps its last frame; result `panel lost` |
 | a malformed channel message, or an RGB-TILE after a HELLO without `flags` bit 1 (a `cm2-emu` bug) | the viewer's validator | the viewer exits 1 | `cm2-emu` sees `EPIPE` | `panel.log` names the message's sequence number, field and value; then as for a viewer that exits during the run |
 | a CATALOGUE, STATS or MICROCODE that breaks a rule, or a STATS before the CATALOGUE (a `cm2-emu` bug) | the viewer's validator | the message ignored; the viewer goes on | none | one line in `panel.log`; the page lacks that sample or glimpse |
@@ -4879,8 +4882,8 @@ own (below):
 | the run ends | the route's loop | the machine stopped | section 6.5 | the page shows `stopped: REASON` or `ended: REASON` with the lights held |
 | pacing cannot keep up | `pace_wait()` | re-anchored after 100 ms of lag | none | the page shows a speed below 1 |
 
-`cm2 replay`, which has no result file, ends a startup failure with the
-same message, less `; see panel.log`, and exit status 1.
+`cm2-launcher replay`, which has no result file, ends a startup failure
+with the same message, less `; see panel.log`, and exit status 1.
 
 A failure of the panel never ends a run once QEMU has started: the run's
 outcome is its own (P2, P4). A panel the user asked for that cannot
@@ -5602,7 +5605,7 @@ descriptors and behave as each test asks. `panel.rb` takes the viewer's
 directory and its limits as arguments (section 6.9), so the tests pass a
 stand-in's directory, a URL limit of 200 ms and end waits of 100 ms:
 
-- **A valid report.** The launcher prints `cm2: panel at URL`, writes
+- **A valid report.** The launcher prints `cm2-launcher: panel at URL`, writes
   `panel.url` with the line, mode 0600, and spawns QEMU only once it has
   both the line and `ready`, in either order. With `-P 0` any valid port
   is accepted; with `-P N`, a line naming another port is refused.
@@ -5649,7 +5652,7 @@ stand-in's directory, a URL limit of 200 ms and end waits of 100 ms:
   the vector of section 7.5 with no token, `LC_ALL=C` alone, an empty
   mask and a group of its own; the machine's stand-in holds its end of
   the channel as descriptor 5 and has `-P 5`.
-- **Replay.** For `cm2 replay -P`, a bad report sends the fake
+- **Replay.** For `cm2-launcher replay -P`, a bad report sends the fake
   `cm2-emu replay` SIGTERM, and the command exits 1 once both have been
   reaped. A fake `cm2-emu replay` that finishes at once, with a stand-in
   that reports after 150 ms of a 200 ms limit: the report is accepted,

@@ -30,10 +30,10 @@ history records them.
   the launcher, the QMP client, the paired file, the attempt table and
   the joining, with the attempt, joining and restore-refusal tests
   against a fake `cm2-emu` and a fake QEMU and the property tests of the
-  QMP reader and the paired header (§§11.4, 11.6), `cm2 run -O`,
-  `cm2 restore` and `cm2 replay`'s snapshot operand, each loading the
-  per-user key through `Cm2fe::Key` (§§5.6, 6.6); (4) the scenarios
-  with QEMU (§11.5) and the `snapshot-save`, `snapshot-restore` and
+  QMP reader and the paired header (§§11.4, 11.6), `cm2-launcher run -O`,
+  `cm2-launcher restore` and `cm2-launcher replay`'s snapshot operand,
+  each loading the per-user key through `Cm2fe::Key` (§§5.6, 6.6); (4) the
+  scenarios with QEMU (§11.5) and the `snapshot-save`, `snapshot-restore` and
   `snapshot-restore-written` workloads in `cm2-bench` (§12), measured
   against the budgets there.
 
@@ -284,8 +284,8 @@ history records them.
     an idle primary host, into `docs/host-measurements.md`: q from a
     guest compute loop timed before and after a cold boot at 64 ns, the
     measurement of `fe-coldboot` (§12.4), which `cm2-bench` lacks, so
-    the loop runs through `cm2 run` with a recording until the workload
-    exists; and C again with `cm2-bench -g 1`, `-g 2` and `-g 4
+    the loop runs through `cm2-launcher run` with a recording until the
+    workload exists; and C again with `cm2-bench -g 1`, `-g 2` and `-g 4
     fe-idle-blink`, since host measurements §18 measured it at load
     averages of 200 to 300. No `cm2-bench` workload reads the
     instruction time, so its numbers do not move with the rate. Gate FR
@@ -1436,18 +1436,18 @@ history records them.
   `foreground-cm2` script, its `tail +2`, the memory size). Ship it as a
   built package once a trivial program runs on the machine.
 - **[Medium] Front end: the guest network's remaining parts**
-  (`tools/frontend/cm2`, `tests/frontend-tools/test-launcher-network.rb`,
-  `test-launcher-x11.rb`, `README.md`; `docs/design-frontend.md` §6.14,
-  §11.4, decision M23). `cm2 run -N`, the generated network files and
-  scenarios `network` and `x11` are built; the scenarios run on an
-  imported copy of the research disk, to which they give the network
-  files themselves. Left: (1) `-N` on `cm2 restore`, with `-O` and `-N`
-  refused there too, and scenario `network`'s leg that restores with
-  `-N` a paired snapshot taken without it, which come with
-  `cm2 restore` (the snapshots item above); (2) the two scenarios on
-  the image `cm2-mkimage` builds, whose setup step 9 configures the
-  network; (3) scenario `x11` against
-  XQuartz set up as `README.md` says, which checks those steps and
+  (`tools/frontend/cm2-launcher`,
+  `tests/frontend-tools/test-launcher-network.rb`, `test-launcher-x11.rb`,
+  `README.md`; `docs/design-frontend.md` §6.14, §11.4, decision M23).
+  `cm2-launcher run -N`, the generated network files and scenarios
+  `network` and `x11` are built; the scenarios run on an imported copy of
+  the research disk, to which they give the network files themselves.
+  Left: (1) `-N` on `cm2-launcher restore`, with `-O` and `-N` refused
+  there too, and scenario `network`'s leg that restores with `-N` a paired
+  snapshot taken without it, which come with `cm2-launcher restore` (the
+  snapshots item above); (2) the two scenarios on the image `cm2-mkimage`
+  builds, whose setup step 9 configures the network; (3) scenario `x11`
+  against XQuartz set up as `README.md` says, which checks those steps and
   §10.6's account of what an X server listening on TCP exposes.
 - **[Medium] Front panel: the manual checks of the lit picture**
   (`tools/panel/web/scene.js`; `docs/design-panel.md` §§6.11, 11.7,
@@ -1505,27 +1505,28 @@ history records them.
   `cm2_inspect_lights()` and the frame's encoding at 512 and 4,096
   lights on a quiescent array is not written; `lights-strobe` and
   `fe-idle-blink` with the panel are.
-- **[Low] Front panel: `-P` and `-y` on `cm2 restore` and `cm2 replay`**
-  (`tools/frontend/cm2`, `tools/frontend/lib/cm2fe/panel.rb`;
-  `docs/design-panel.md` §§6.9, 7.4). Only `cm2 run` takes `-P` and
-  `-y`, since the launcher has neither command yet. When they land, each
-  starts the viewer through `Panel::Viewer` as `cm2 run` does and passes
-  `-y` through `Panel.symbols_path()`, `cm2 restore` with the default of
-  §7.4; `cm2 replay` also gives the viewer its own standard error,
+- **[Low] Front panel: `-P` and `-y` on `cm2-launcher restore` and
+  `cm2-launcher replay`** (`tools/frontend/cm2-launcher`,
+  `tools/frontend/lib/cm2fe/panel.rb`; `docs/design-panel.md` §§6.9, 7.4).
+  Only `cm2-launcher run` takes `-P` and `-y`, since the launcher has
+  neither command yet. When they land, each starts the viewer through
+  `Panel::Viewer` as `cm2-launcher run` does and passes `-y` through
+  `Panel.symbols_path()`, `cm2-launcher restore` with the default of §7.4;
+  `cm2-launcher replay` also gives the viewer its own standard error,
   watches the pipe without a control channel, sends `cm2-emu replay`
-  SIGTERM at a failed report, and prints the viewer's messages without
-  "; see panel.log", which `panel.rb` writes into every message. A
-  viewer in its own process group whose standard error is the terminal
-  is stopped by SIGTTOU when the terminal has `tostop` set, so `cm2
-  replay` must not leave it stopped: put it in the launcher's group, or
-  give its output a pipe the launcher copies.
+  SIGTERM at a failed report, and prints the viewer's messages without ";
+  see panel.log", which `panel.rb` writes into every message. A viewer in
+  its own process group whose standard error is the terminal is stopped by
+  SIGTTOU when the terminal has `tostop` set, so `cm2-launcher replay` must not
+  leave it stopped: put it in the launcher's group, or give its output a
+  pipe the launcher copies.
 
 - **[Low] Front end: `cm2-emu replay` has no `-v`**
   (`tools/cm2-emu/replay.c`, `src/frontend/replay.c`;
   `docs/design-frontend.md` §7.1). The design's `-v` prints each record
   as it is replayed and the digest of the starting snapshot the header
-  names, and the launcher passes it on from `cm2 replay -v`; the command
-  refuses the flag as unknown. It needs an observer of each record in
+  names, and the launcher passes it on from `cm2-launcher replay -v`; the
+  command refuses the flag as unknown. It needs an observer of each record in
   `fe_replay()`, which the front panel's observer hook
   (`docs/design-panel.md` §7.3) may share.
 - **[Low] State schema generator: port the reader and emitter to Ruby**
@@ -1564,12 +1565,12 @@ history records them.
   speak the socket channel of commit a69cf87 of the archived patch-set
   repository, cm2-qemu-patches, which the cm2-qemu fork has not had since
   commit dc0b458 of that repository: its vme-remote forwards the FEBI window
-  over the vme-remote protocol. `cm2 run` connects that vme-remote to
+  over the vme-remote protocol. `cm2-launcher run` connects that vme-remote to
   `cm2-emu serve`, and `tests/frontend-tools/test-launcher-e2e.rb` boots
   the round-trip disk through it, but no dated record repeats research
   survey §10's measurements there: the access count and order, the
   stamps, and the host time per round trip. Repeat them through
-  `cm2 run`, then retire these tools, or move them to felink if a
+  `cm2-launcher run`, then retire these tools, or move them to felink if a
   research use remains.
 - **[Low] Historical material: offer the merged CMSS 6.1 tape 1 image
   to Bitsavers** (`historical/archive/cmss61-zip/recovered/`; research

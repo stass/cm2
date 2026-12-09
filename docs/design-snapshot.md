@@ -4,7 +4,7 @@ A snapshot is a file that holds everything a cm2 machine needs to go on
 exactly as it would have gone on, modeled time included. Two formats
 exist. `cm2-emu` and the native API write and read **machine
 snapshots**: of a native API stream, or, at a `pause` request on the
-control channel, of a full-system stream. The `cm2` launcher writes and
+control channel, of a full-system stream. The `cm2-launcher` writes and
 reads **paired snapshots**: one file that holds a header of the
 launcher's, the machine snapshot of a full-system run, and QEMU's half.
 
@@ -81,15 +81,15 @@ Decisions every reader must know:
   names the front end's identity, which the restore's launch must match
   (sections 5.4, 6.2, 6.4).
 - **Paired snapshots on request, assembled by the launcher.** SIGUSR1 to
-  `cm2 run -O FILE` or `cm2 restore -O FILE` makes the launcher send
-  `pause` once QMP is idle, after a restore's joining; at the next
-  pausable yield the machine writes its snapshot, reports `paused`, and
-  only then replies with PAUSE. The launcher reads every report before
-  it acts on a QMP message, so every message QEMU made after the PAUSE
-  reply finds its attempt. One request makes one attempt. The attempt is
-  a table that gives an action for every report and QMP message in every
-  state, replies matched to their commands whatever the state. It stops
-  the VM itself with QMP's `stop`, after which nothing of the PAUSE's
+  `cm2-launcher run -O FILE` or `cm2-launcher restore -O FILE` makes the
+  launcher send `pause` once QMP is idle, after a restore's joining; at
+  the next pausable yield the machine writes its snapshot, reports
+  `paused`, and only then replies with PAUSE. The launcher reads every
+  report before it acts on a QMP message, so every message QEMU made after
+  the PAUSE reply finds its attempt. One request makes one attempt. The
+  attempt is a table that gives an action for every report and QMP message
+  in every state, replies matched to their commands whatever the state. It
+  stops the VM itself with QMP's `stop`, after which nothing of the PAUSE's
   can stop a running VM, and it ends only at the success of its `cont`, or
   with the run, which ends QEMU (section 6.3).
 - **One file.** A paired snapshot is the launcher's header of 256 bytes,
@@ -97,8 +97,8 @@ Decisions every reader must know:
   overlay, in that order. The header ends with a tag, an HMAC-SHA-256 of
   the header's other bytes, which hold each part's length and SHA-256
   (section 5.2).
-- **`cm2 restore`** restores a paired snapshot as a batch run or into a
-  session it creates. It copies the parts out, starts `cm2-emu serve
+- **`cm2-launcher restore`** restores a paired snapshot as a batch run or
+  into a session it creates. It copies the parts out, starts `cm2-emu serve
   -r` on the machine half and QEMU with `-S` and `-incoming defer`;
   vme-remote sends nothing until the restored VM first starts, at the
   launcher's `cont`, and then a HELLO that sets RESUME, at which the
@@ -110,14 +110,14 @@ Decisions every reader must know:
   labels are `cm2 snapshot` and `cm2 image manifest` (section 5.6).
 - **Binary traces.** A binary trace is a machine snapshot and a recording
   that starts from it, whose header names the snapshot digest;
-  `cm2-emu replay` replays one, and `cm2 replay` hands it a paired
+  `cm2-emu replay` replays one, and `cm2-launcher replay` hands it a paired
   snapshot's machine half, which it checks against damage but not by
   its tag (section 6.7).
 - **The project owner's decisions** (section 16): one key per user; a
   paired snapshot records the exchange disk's size, not its contents; one
   snapshot per run; SIGUSR1 as the only trigger; no compatibility across
-  layouts; no restore into an existing session; `cm2 replay` checks no
-  tag; the configuration travels with the machine snapshot.
+  layouts; no restore into an existing session; `cm2-launcher replay`
+  checks no tag; the configuration travels with the machine snapshot.
 
 ## 1. Context
 
@@ -150,7 +150,7 @@ subsystems.
 A `cm2_machine_t` owns all state (design §3; the struct is at
 `src/core/machine.c:84-112`). Decision D30 divides the work: `cm2-emu`
 writes and reads machine snapshots and knows nothing of QEMU or of the
-key, and the `cm2` launcher, which starts and connects the processes of a
+key, and the `cm2-launcher`, which starts and connects the processes of a
 run, builds the paired file around a machine snapshot. This design
 refines design §2.4's snapshot rule and key, decisions D13 and D28 and
 item 5 of the front-end contract (design §10.2), and applies decision D30
@@ -269,8 +269,8 @@ What other documents leave to this one:
   `cm2_machine_restore()`.
 - **F2. Paired snapshots.** A full-system run takes one at the user's
   request, at a pausable yield: `cm2-emu` writes the machine half,
-  and the launcher pairs it with QEMU's half. `cm2 restore` restores one
-  as a batch run or as a session.
+  and the launcher pairs it with QEMU's half. `cm2-launcher restore`
+  restores one as a batch run or as a session.
 - **F3. Exact continuation.** A restored machine goes on exactly as the
   saved one would have: the same replies, completion times and credits,
   the same state digests, inference record and stop record, budget stops
@@ -338,8 +338,8 @@ What other documents leave to this one:
 - **More than one snapshot per run, snapshots at a modeled time, and
   retried attempts:** a run takes one snapshot, on SIGUSR1, and a user
   whose attempt was discarded sends SIGUSR1 again (sections 6.3, 16).
-- **A paired snapshot with a CD or the guest network attached** (`cm2
-  run -C`, `cm2 run -N`; section 6.3).
+- **A paired snapshot with a CD or the guest network attached**
+  (`cm2-launcher run -C`, `cm2-launcher run -N`; section 6.3).
 - **QEMU's internal snapshots** (`savevm`, `loadvm`); a `loadvm` ends
   vme-remote's exchange (`design-frontend.md` §6.4).
 - **Compression and encryption** of snapshot files.
@@ -564,8 +564,8 @@ the guest stopped: the run's own end ends QEMU or finds it gone.
   believed and before anything is copied; the magic and the version,
   read before it, only choose the diagnostic. Each part is hashed as it
   is copied into a private directory, and the machine and QEMU are
-  spawned only after every hash matches. `cm2 replay`, which checks no
-  tag, starts no QEMU: it hands only the machine half to `cm2-emu
+  spawned only after every hash matches. `cm2-launcher replay`, which
+  checks no tag, starts no QEMU: it hands only the machine half to `cm2-emu
   replay`, which reads it as any untrusted machine snapshot (section
   6.7).
 - *What would violate it.* A copy QEMU opens that is not the one hashed;
@@ -1392,21 +1392,22 @@ field pending owner:cm2_timing_record count=4
   caller passes a label, and no other file of the launcher's library
   calls `OpenSSL::HMAC`, which a test checks.
 - **When it is read.** Each use loads the key, uses it and drops it:
-  `cm2 image-seal` around its tag; `cm2 run -O` at launch, to check it
-  and create it if missing, so that a missing or unsafe key fails before
-  anything starts; `cm2 restore`, with or without `-O`, before it reads
-  the snapshot; and an attempt when it computes its tag (section 6.3).
-  `cm2 replay` reads no key, since it checks no tag (section 6.7). A
-  session that lasts days holds no key between uses.
+  `cm2-launcher image-seal` around its tag; `cm2-launcher run -O` at
+  launch, to check it and create it if missing, so that a missing or
+  unsafe key fails before anything starts; `cm2-launcher restore`, with or
+  without `-O`, before it reads the snapshot; and an attempt when it
+  computes its tag (section 6.3). `cm2-launcher replay` reads no key,
+  since it checks no tag (section 6.7). A session that lasts days holds no
+  key between uses.
 - **Who creates it.** The first use that may create finds none and makes
-  it: `cm2 image-seal` in every form, `cm2 run -O`, and `cm2-mkimage`'s
-  first step. No form of `cm2 restore` creates it, since a key made then
-  could verify nothing; a restore with `-O` tags its snapshot with the
-  key that verified its input. An attempt's load never creates either:
-  the key exists unless it was removed since the launch, and then the
-  attempt is discarded, naming the key's state. Sealed images and paired
-  snapshots share the one key file, so whichever use comes first creates
-  it.
+  it: `cm2-launcher image-seal` in every form, `cm2-launcher run -O`, and
+  `cm2-mkimage`'s first step. No form of `cm2-launcher restore` creates
+  it, since a key made then could verify nothing; a restore with `-O` tags
+  its snapshot with the key that verified its input. An attempt's load
+  never creates either: the key exists unless it was removed since the
+  launch, and then the attempt is discarded, naming the key's state.
+  Sealed images and paired snapshots share the one key file, so whichever
+  use comes first creates it.
 
 A home directory shared between hosts shares the key, so the same user's
 snapshots and sealed images verify on each of those hosts (section 10).
@@ -1460,7 +1461,7 @@ refuses with a diagnostic naming the file, the field and the rule:
 
 | Input | Limit |
 |---|---|
-| paired header | exactly 256 bytes; the magic and then the version are read first, only to choose the diagnostic for a file that is not a paired snapshot of version 1; the tag is checked before any other field is believed, except by `cm2 replay`, which does not check it (section 6.7); then the reserved bytes zero; B below 2^31; T below 2^63; the exchange disk's size at most 2^40; each part's length within its range in section 5.2 |
+| paired header | exactly 256 bytes; the magic and then the version are read first, only to choose the diagnostic for a file that is not a paired snapshot of version 1; the tag is checked before any other field is believed, except by `cm2-launcher replay`, which does not check it (section 6.7); then the reserved bytes zero; B below 2^31; T below 2^63; the exchange disk's size at most 2^40; each part's length within its range in section 5.2 |
 | the file's length | exactly 256 bytes plus the three parts' lengths |
 | each part copied | its length and SHA-256 in the header; the disk part passes the image header check (`design-frontend.md` §5.4) |
 | key file | exactly 32 bytes, with the checks of section 6.6 |
@@ -1625,28 +1626,28 @@ the programs keep by construction (`design-frontend.md` §5.9): the
 machine reports its half before it sends the reply that carries PAUSE,
 and the launcher reads every report before it acts on a QMP message.
 
-**The request.** `cm2 run -O FILE` and `cm2 restore -O FILE` take one
-snapshot into FILE when the launcher receives SIGUSR1. At launch the
-launcher refuses a FILE that exists or whose directory does not, so a
-mistyped name fails before the guest boots, and it starts `cm2-emu`
+**The request.** `cm2-launcher run -O FILE` and `cm2-launcher restore -O
+FILE` take one snapshot into FILE when the launcher receives SIGUSR1. At
+launch the launcher refuses a FILE that exists or whose directory does
+not, so a mistyped name fails before the guest boots, and it starts `cm2-emu`
 with `-O RUN/machine.snapshot` (`design-frontend.md` §6.8); publishing
 refuses a FILE that has appeared since (below). A run without `-O`
 handles SIGUSR1 too, so that it does not die of it, and prints
-"cm2: SIGUSR1 ignored: this run was started without -O".
+"cm2-launcher: SIGUSR1 ignored: this run was started without -O".
 
-The signal makes a request *pending* and prints "cm2: snapshot
+The signal makes a request *pending* and prints "cm2-launcher: snapshot
 requested; it is taken at the guest's next pausable yield". The launcher
 sends `pause` for a pending request once QMP is idle (section 6.8), and
 sends no QMP command while the `pause` is outstanding, so QMP is still
 idle when the attempt begins. A signal that finds a request pending, a
-`pause` outstanding or an attempt running prints "cm2: a snapshot is
+`pause` outstanding or an attempt running prints "cm2-launcher: a snapshot is
 being taken", and one after the run has taken its snapshot prints
-"cm2: this run has taken its snapshot"; neither is kept. Once the
+"cm2-launcher: this run has taken its snapshot"; neither is kept. Once the
 machine has reported `ended`, it answers no `pause`, so a signal, a
-pending request and an outstanding `pause` each print "cm2: snapshot
+pending request and an outstanding `pause` each print "cm2-launcher: snapshot
 not taken: the machine has ended the run". Once the launcher is ending
 the run (`design-frontend.md` §6.8, *Ending the run*), a pending request
-and an outstanding `pause` print "cm2: snapshot not taken: the run is
+and an outstanding `pause` print "cm2-launcher: snapshot not taken: the run is
 ending", and a later signal is not kept. One request makes one attempt:
 a discarded attempt prints why, and the user sends SIGUSR1 again.
 
@@ -2055,17 +2056,17 @@ the user can send SIGUSR1 again.
 
 **Outcomes printed:**
 
-- "cm2: snapshot written to FILE (machine snapshot DIGEST)", the digest
+- "cm2-launcher: snapshot written to FILE (machine snapshot DIGEST)", the digest
   that a binary trace started from it names (section 6.7), followed by
-  "cm2: warning: MESSAGE" for a flush of the directory, or a removal of
+  "cm2-launcher: warning: MESSAGE" for a flush of the directory, or a removal of
   the staged name or the staging directory, that failed after the link;
-- "cm2: snapshot not taken: QEMU's guest ran after the PAUSE reply; send
+- "cm2-launcher: snapshot not taken: QEMU's guest ran after the PAUSE reply; send
   SIGUSR1 again", for `checked moved`, RESUME, or a run state other than
   `postmigrate` and `finish-migrate` at the decision;
-- "cm2: snapshot not taken: the machine has ended the run", for `ended`
+- "cm2-launcher: snapshot not taken: the machine has ended the run", for `ended`
   or the end of the control channel;
-- "cm2: snapshot not taken: the run is ending", for `abandon`;
-- "cm2: snapshot not taken: MESSAGE", for every other cause, MESSAGE
+- "cm2-launcher: snapshot not taken: the run is ending", for `abandon`;
+- "cm2-launcher: snapshot not taken: MESSAGE", for every other cause, MESSAGE
   naming it: the machine's reason, the write error, the signal or the
   report that stopped the copy, the migration's failure, a part over its
   limit, a machine half whose hash is not the digest reported, the image
@@ -2083,13 +2084,13 @@ with slirp's section loads only into a QEMU that has the network
 
 ### 6.4 Restoring a paired snapshot
 
-`cm2 restore` checks the key, the paired snapshot's header and the
+`cm2-launcher restore` checks the key, the paired snapshot's header and the
 launch before it creates anything. It then hashes each part as it copies
 it into the run's private directories, and hands `cm2-emu` and QEMU
 only the copies it hashed:
 
-1. **Arguments** as `cm2 run` checks them (`design-frontend.md` §§6.8,
-   7.1): the launcher configuration, its machine settings through
+1. **Arguments** as `cm2-launcher run` checks them (`design-frontend.md`
+   §§6.8, 7.1): the launcher configuration, its machine settings through
    `cm2-emu config`, the QEMU directory, the image directory with `-g`,
    the exchange disk with `-x`, and with `-O` the target (section 6.3).
    With `-N` the restore attaches the guest network, which it may add
@@ -2097,8 +2098,8 @@ only the copies it hashed:
    (`design-frontend.md` §6.14).
 2. **The key**, loaded without creating it: it must exist and pass the
    checks of section 6.6. A missing key is refused, since no snapshot of
-   this user's can verify without it. No form of `cm2 restore` creates
-   the key, `-O` included.
+   this user's can verify without it. No form of `cm2-launcher restore`
+   creates the key, `-O` included.
 3. **The header.** Open the file through the launcher's input funnel,
    which refuses anything but a regular file before a byte is read
    (`design-frontend.md` §10.4), and read 256 bytes; step 6 copies the
@@ -2122,7 +2123,7 @@ only the copies it hashed:
    allowance (`design-frontend.md` §6.7, rules 6 and 7).
 5. **The directories.** The run directory, and with `-S` the session
    directory, which must not exist: the restore makes it under a
-   temporary name, as `cm2 run` makes a new session
+   temporary name, as `cm2-launcher run` makes a new session
    (`design-frontend.md` §6.8, step 3), with H = B + ⌈T / 10^9⌉ + A and
    state `running` (rule 7).
 6. **The parts.** Copy the machine half to `RUN/restore.snapshot`, the
@@ -2134,16 +2135,16 @@ only the copies it hashed:
    pass (SN7, SN10).
 7. **The machine.** Spawn `cm2-emu serve -r RUN/restore.snapshot`,
    with the launcher configuration's machine settings as `-s` flags
-   and `-O RUN/machine.snapshot` for `cm2 restore -O`, as `cm2 run`
-   spawns the machine (`design-frontend.md` §6.8, step 9). The machine
-   restores itself from its half, building the configuration the half
-   carries and refusing it when the flags name another, and refusing
-   another layout, cost model or EEPROM input (section 6.2), and
-   reports `ready CONFIG T`: CONFIG must be the hash step 1 read, and T
-   the header's. At `ready` the machine has read its half whole, and the
-   launcher removes `RUN/restore.snapshot`.
-8. **QEMU**, spawned as `cm2 run` spawns it (step 11), once the session
-   directory has its name, with the snapshot's B, QEMU's `-S`,
+   and `-O RUN/machine.snapshot` for `cm2-launcher restore -O`, as
+   `cm2-launcher run` spawns the machine (`design-frontend.md` §6.8, step
+   9). The machine restores itself from its half, building the
+   configuration the half carries and refusing it when the flags name
+   another, and refusing another layout, cost model or EEPROM input
+   (section 6.2), and reports `ready CONFIG T`: CONFIG must be the hash
+   step 1 read, and T the header's. At `ready` the machine has read its
+   half whole, and the launcher removes `RUN/restore.snapshot`.
+8. **QEMU**, spawned as `cm2-launcher run` spawns it (step 11), once the
+   session directory has its name, with the snapshot's B, QEMU's `-S`,
    `-incoming defer` and the QMP pair (section 6.8), then the joining of
    section 6.5.
 
@@ -2293,8 +2294,8 @@ they stay in the process's memory until it exits
 ### 6.7 Binary traces
 
 A binary trace is a machine snapshot and a recording that starts from
-it. `cm2 restore -o REC`, which passes `-o` to `cm2-emu serve -r`, and
-any caller of the restore that starts a recording before
+it. `cm2-launcher restore -o REC`, which passes `-o` to `cm2-emu serve
+-r`, and any caller of the restore that starts a recording before
 `fe_begin_restored()`, as the harnesses of section 11.3 do, record from
 the restored delivery point: the recording's header names the snapshot
 digest in its starting-snapshot field, which is zero for a stream that
@@ -2329,11 +2330,11 @@ recording that names a snapshot is refused without one, and one that
 names none with one, before the snapshot is opened. Records, END and the
 posted-against-synchronous comparison are those of any recording.
 
-`cm2 replay` recognizes a paired snapshot operand by its first eight
+`cm2-launcher replay` recognizes a paired snapshot operand by its first eight
 bytes, `CM2PAIR` and a NUL byte, and checks its header's structure as a
 restore does (section 6.4, step 3), every rule but the tag: the version,
 the reserved bytes, each field's range and the file's length. It loads
-no key and prints `cm2: snapshot FILE: tag not checked`, so a user
+no key and prints `cm2-launcher: snapshot FILE: tag not checked`, so a user
 replays a binary trace that another user took, and a header changed on
 purpose replays as what it says (the project owner's decision 7, section
 16). The checks it keeps stop damage, not forgery: the machine half
@@ -3196,22 +3197,22 @@ the classifier read (SN13).
 
 ### 7.3 Commands
 
-- **`cm2 run -O FILE`** and **`cm2 restore -O FILE`**: take one paired
-  snapshot into FILE, which must not exist and whose directory must
-  exist, on SIGUSR1 (section 6.3); refused with `-C` or `-N`.
-  `cm2 run -O` loads the key at launch with create, and `cm2 restore`
-  loads it without, so
+- **`cm2-launcher run -O FILE`** and **`cm2-launcher restore -O FILE`**:
+  take one paired snapshot into FILE, which must not exist and whose
+  directory must exist, on SIGUSR1 (section 6.3); refused with `-C` or `-N`.
+  `cm2-launcher run -O` loads the key at launch with create, and
+  `cm2-launcher restore` loads it without, so
   a key that fails its checks fails before anything starts
   (`design-frontend.md` §7.1). The launcher passes `cm2-emu serve -O
   RUN/machine.snapshot`.
-- **`cm2 restore`** `[-FNRil] [-M resource=limit] [-O snapshot] [-P port]
-  [-S sessiondir] -c config [-g imagedir] [-n fastpath] [-o recording]
-  [-q qemudir] [-w rundir] [-x exchange] snapshot`: section 6.4; exit
-  statuses as `cm2 run`'s; `-c` names the launcher configuration
-  (`design-frontend.md` §5.7). The launcher passes `cm2-emu serve -r
-  RUN/restore.snapshot` with the configuration's machine settings as
+- **`cm2-launcher restore`** `[-FNRil] [-M resource=limit] [-O snapshot]
+  [-P port] [-S sessiondir] -c config [-g imagedir] [-n fastpath] [-o
+  recording] [-q qemudir] [-w rundir] [-x exchange] snapshot`: section
+  6.4; exit statuses as `cm2-launcher run`'s; `-c` names the launcher
+  configuration (`design-frontend.md` §5.7). The launcher passes `cm2-emu
+  serve -r RUN/restore.snapshot` with the configuration's machine settings as
   `-s` flags, which the machine checks against those its half carries.
-- **`cm2 replay`** `[-Rv] [-P port] [-c config] recording
+- **`cm2-launcher replay`** `[-Rv] [-P port] [-c config] recording
   [snapshot]`: section 6.7; a paired snapshot operand is checked against
   damage, not by its tag, and a copy of its machine half passed to
   `cm2-emu replay`, and any other operand is passed on as it is.
@@ -3242,7 +3243,7 @@ Flags keep their meanings across the commands (`design-frontend.md`
 | `tools/frontend/lib/cm2fe/key.rb` | the per-user key and its tags |
 | `tools/frontend/lib/cm2fe/qmp.rb` | the QMP client |
 | `tools/frontend/lib/cm2fe/pair.rb` | the paired file, the attempt of section 6.3 and the joining of section 6.5 |
-| `tools/frontend/cm2` | `cm2 run -O`, `cm2 restore`, `cm2 replay`'s operand |
+| `tools/frontend/cm2-launcher` | `cm2-launcher run -O`, `cm2-launcher restore`, `cm2-launcher replay`'s operand |
 | `tests/test_snap.c`, `tests/test_snapshot.c`, `tests/test_array_snapshot.c`, `tests/test_snapshot_continue.c`, `tests/support/machine_scripts.c`, `tests/support/machine_pairs.c`, `tests/fuzz/fuzz_snapshot.c` | the machine's tests (section 11) |
 | `tests/test_coldboot_replay.c` | the cold-boot replay's snapshot-continue case, beside the replay's walk, which it drives on the saved and the restored machine and whose decisions read both (section 11.3) |
 | `tests/binary-trace.c`, `tests/tools/cm2-emu.sh` | `cm2-emu replay`'s snapshot operand: the traces and snapshots the machine's own code writes, and the command's replays and refusals (section 11.3) |
@@ -3258,7 +3259,7 @@ Flags keep their meanings across the commands (`design-frontend.md`
 | sequencer | `seq_save()`, `seq_restore_state()`, `seq_saved_max_bytes()`, `seq_saved_layout()`, `seq_state_digest()` |
 | FEBI | `febi_save()`, `febi_restore()` with T, `febi_saved_max_bytes()`, `febi_saved_layout()`, `febi_digest()` |
 | cost model | `cm2_timing_save()`, `cm2_timing_restore()`, `cm2_timing_check_at()`, the layout and the digest |
-| front end | the funnel's row and functions; the PAUSE and RESUME; the control channel's `pause`, `check`, `paused`, `checked` and `ready`'s time; vme-remote's silence until a restored VM first starts; the launcher's input funnel; descriptor 5 for QMP; the recording header's starting-snapshot field; `cm2 restore` and the clock rule 7 (`design-frontend.md` §§5.3, 5.9, 6.4, 6.5, 6.7, 6.8) |
+| front end | the funnel's row and functions; the PAUSE and RESUME; the control channel's `pause`, `check`, `paused`, `checked` and `ready`'s time; vme-remote's silence until a restored VM first starts; the launcher's input funnel; descriptor 5 for QMP; the recording header's starting-snapshot field; `cm2-launcher restore` and the clock rule 7 (`design-frontend.md` §§5.3, 5.9, 6.4, 6.5, 6.7, 6.8) |
 | front panel | the configuration hash in its channel's header (`design-panel.md` §5.4); the lights as array items (`design-panel.md` §8) |
 | platform | nothing added: the machine's files use POSIX calls, and the launcher's durable flush is its host module's (`design-frontend.md` §13) |
 
@@ -3302,7 +3303,7 @@ consequences follow for the front end's rate:
 - A paired snapshot's header also pins the front end's identity, which
   names the QEMU binary, the firmware, the base image and the machine
   list, whose options name the CPU and the `-icount` shift
-  (`design-frontend.md` §7.4). So `cm2 restore` refuses a paired
+  (`design-frontend.md` §7.4). So `cm2-launcher restore` refuses a paired
   snapshot taken on another CPU or at another rate at the identity
   check, naming both identity hashes, before it starts anything
   (section 6.4, step 4).
@@ -3360,7 +3361,7 @@ its own rule:
 | a configuration text that is not 1 to 1,023 bytes followed by zero bytes, does not parse, re-renders to other bytes or does not have the stored hash | the identity row (section 5.4) | nothing built | none | `CM2_ERR_INVALID` naming the rule |
 | a given configuration other than the one the snapshot carries, another EEPROM input, cost model or front end | the identity row; the launcher's launch checks | nothing built, or the machine destroyed | as above | both hashes or versions |
 | a total above the restoring run's limit | `cm2_budget_check()` | the machine destroyed | as above | `CM2_ERR_BUDGET` with the resource, the use and the limit |
-| a file that is not a paired snapshot of version 1, a tag mismatch, a missing or unsafe key, a paired header that breaks a rule | the launcher's magic, version, tag, key and header checks; `cm2 replay` checks neither the tag nor the key (section 6.7) | nothing created | none | what the file is, that the snapshot was not taken by this user or was changed, the key's path and rule, or the field and its rule; from `cm2 replay`, that the tag was not checked |
+| a file that is not a paired snapshot of version 1, a tag mismatch, a missing or unsafe key, a paired header that breaks a rule | the launcher's magic, version, tag, key and header checks; `cm2-launcher replay` checks neither the tag nor the key (section 6.7) | nothing created | none | what the file is, that the snapshot was not taken by this user or was changed, the key's path and rule, or the field and its rule; from `cm2-launcher replay`, that the tag was not checked |
 | part hash mismatch, a file longer or shorter than its parts, image header rule | the launcher's copy | copies in the restoring run's directories | section 6.4's cleanup: the session directory and the copies removed | the part and both hashes, or the rule; `launch-failed` |
 | `cm2-emu` refuses the machine half, or reports another time than the header's T | the end of the control channel before `ready`; `ready`'s time | the machine gone or ended; QEMU not started | section 6.4's cleanup | `launch-failed`, and the machine's message from `machine.err` or both times |
 | QEMU fails to load its half | MIGRATION `failed`, an error reply to `migrate-incoming`, or QEMU's exit, seen as the channels' end | QEMU gone, or ended by the launcher | the run ends as on the first signal; section 6.4's cleanup | `launch-failed`, with QMP's error class or QEMU's message in `qemu.err` |
@@ -3391,7 +3392,7 @@ restored machine with the saved one root by root.
 | Input | From | Checked by |
 |---|---|---|
 | a machine snapshot, alone or as a paired snapshot's machine half | any file the user names | `cm2-emu`: the container's bounds (section 5.8), each owner's element checks and relations, the configuration text read back by the configuration parser and checked against its hash (section 5.4), the cross-owner checks against T, and the checked accessors through which restored state enters (SN2; design §2.4) |
-| a paired snapshot's header | the same file | the launcher: the magic and the version, read first only to choose the diagnostic; the tag, checked before any other field is believed, except by `cm2 replay`, whose copy of the machine half reaches only `cm2-emu replay` (section 6.7); then each field's rule (section 5.8) |
+| a paired snapshot's header | the same file | the launcher: the magic and the version, read first only to choose the diagnostic; the tag, checked before any other field is believed, except by `cm2-launcher replay`, whose copy of the machine half reaches only `cm2-emu replay` (section 6.7); then each field's rule (section 5.8) |
 | a paired snapshot's QEMU half | the same file | nothing but its hashes and the tag: QEMU's loaders are not hardened, so QEMU reads only bytes the key vouches for (SN7) |
 | QMP messages | QEMU, which runs guest code | the launcher's QMP reader: its limits, its matching of every reply to a command the launcher sent, and the attempt table, which covers every message it delivers (sections 6.3, 6.8) |
 | `cm2-emu`'s reports | the machine, which serves a guest | the launcher's report reader (`design-frontend.md` §5.9) |
@@ -3459,7 +3460,7 @@ vmstate's freedom from one rests on QEMU's format (SN10).
   messages*).
 - A QEMU that stays in `finish-migrate` after `completed` keeps an
   attempt polling until the user interrupts the run (section 6.3).
-- `cm2 replay` checks no tag, so it replays a paired snapshot changed
+- `cm2-launcher replay` checks no tag, so it replays a paired snapshot changed
   on purpose as what the changed bytes say. Its machine half passes
   every check of a machine snapshot, QEMU reads nothing of it, and a
   replay changes nothing but its own temporary copy (section 6.7;
@@ -3610,7 +3611,7 @@ In Ruby, for the launcher, in `tests/frontend-tools/`:
   and 33 bytes, a group-writable directory; a FIFO with no writer and a
   directory in the key's place, each refused at once as not a regular
   file; a relative `XDG_STATE_HOME` ignored; an unset `HOME` refused; no
-  form of `cm2 restore` creates the key, and an attempt's load never
+  form of `cm2-launcher restore` creates the key, and an attempt's load never
   does; once the link has succeeded, a failing removal of the temporary
   warns and the key loads.
 - **Paired header:** a round trip; a machine snapshot refused as one, a
@@ -3620,8 +3621,8 @@ In Ruby, for the launcher, in `tests/frontend-tools/`:
   refused on its own: a nonzero reserved byte, B at 2^31, T at 2^63, an
   exchange disk's size above 2^40, each part's length one below its
   minimum (96, 0 and 103 bytes) and one above 2^40, and lengths whose sum
-  is not the file's size less 256. `cm2 replay` accepts a header whose
-  tag does not verify, or that no key could verify, prints that the tag
+  is not the file's size less 256. `cm2-launcher replay` accepts a header
+  whose tag does not verify, or that no key could verify, prints that the tag
   was not checked and still refuses each field's rule; it loads no key,
   and runs with none present.
 
@@ -3834,8 +3835,8 @@ arrives in either order with the others:
   that the run has taken its snapshot;
 - SIGUSR1 during an attempt, after the snapshot, after `ended`, and
   without `-O`;
-- `cm2 restore -O` followed by SIGUSR1 publishes on the first attempt,
-  since the restore's input is `RUN/restore.snapshot`;
+- `cm2-launcher restore -O` followed by SIGUSR1 publishes on the first
+  attempt, since the restore's input is `RUN/restore.snapshot`;
 - the run's end: a `migrate` that the fake QEMU runs after a SIGINT
   leaves no `RUN/vmstate` once both children are reaped, and a second
   signal after the fake machine wrote `RUN/machine.snapshot` but before
@@ -4024,7 +4025,7 @@ extension reproduces them (`host-measurements.md` §10).
 | SIGTERM to QEMU when the machine falls silent during an attempt | the run ends at once, as on the first signal | the guest would lose what it has not written to its disk, against the promise that it can be halted when the machine is gone (`design-frontend.md` invariant I10); the attempt instead discards, resumes the VM and ends at its `cont`, as after any discard (section 6.3) |
 | Retried attempts | the launcher asks for PAUSE again after a discarded pair | a retry policy, its count and its interplay with the user's actions buy little: the user, who asked, sends SIGUSR1 again |
 | Waiting for an event before `cont` | `cont` only after an event that says the migration has finished | QEMU sends none when it leaves `finish-migrate`; `query-status` is the only report, and retrying `cont` on its error would confuse that error with others |
-| QEMU's internal snapshots | `savevm` writes the VM state into the qcow2 overlay | the state would live inside QEMU's disk format, the launcher could not hash and carry it as one stream, and the overlay would no longer be a plain disk for the header check; a `loadvm` ends vme-remote's exchange (`design-frontend.md` §6.4, *Snapshots and loads*), so a run goes on from a saved state only through `cm2 restore` |
+| QEMU's internal snapshots | `savevm` writes the VM state into the qcow2 overlay | the state would live inside QEMU's disk format, the launcher could not hash and carry it as one stream, and the overlay would no longer be a plain disk for the header check; a `loadvm` ends vme-remote's exchange (`design-frontend.md` §6.4, *Snapshots and loads*), so a run goes on from a saved state only through `cm2-launcher restore` |
 | Two passes over the parts | hash every part, write the header and the tag, then copy the parts and hash them again, comparing | twice the reading; the second hash sees only a change between the passes, and a change the guest makes is seen anyway, through RESUME at the check. One pass writes the parts after a gap, then the header over the gap, so the hashes are those of the bytes written |
 | An archive of files (tar) | the machine half, the vmstate and the disk as members | a second parser for an archive format and several items to authenticate; one file with a fixed header and a tag over it is smaller |
 | Key creation under `flock()` | lock, check, create | `flock()` is unreliable on NFS home directories, where `link()` is atomic |
@@ -4053,24 +4054,25 @@ extension reproduces them (`host-measurements.md` §10).
 1. **One key per user,** in the user's state directory, shared by every
    host that shares the home directory (section 5.6).
 2. **The exchange disk's size only:** a paired snapshot records the size,
-   and `cm2 restore` requires a disk of that size, whose contents are the
-   run's input (sections 5.1, 6.4).
+   and `cm2-launcher restore` requires a disk of that size, whose contents
+   are the run's input (sections 5.1, 6.4).
 3. **One snapshot per run** (section 6.3).
 4. **SIGUSR1 is the only trigger;** no snapshot is taken at a modeled
    time or by a command (section 6.3).
 5. **No compatibility across layouts:** a build reads its own layout
    only, with no converter (section 8). The paired header's version
    follows the same rule.
-6. **No restore into an existing session:** `cm2 restore -S` creates the
-   session it restores into (section 6.4).
-7. **`cm2 replay` checks no tag.** A paired snapshot given to `cm2
-   replay` is checked against damage, its header's structure and its
-   machine half's hash, and not by its tag under the per-user key; the
-   launcher prints that the tag was not checked (section 6.7). A replay
-   changes nothing but its own temporary copy, and `cm2-emu` parses the
-   machine half as untrusted input whoever wrote it, so the tag would
-   add no safety there, while dropping it lets a user replay a binary
-   trace that another user took, with no key.
+6. **No restore into an existing session:** `cm2-launcher restore -S`
+   creates the session it restores into (section 6.4).
+7. **`cm2-launcher replay` checks no tag.** A paired snapshot given to
+   `cm2-launcher replay` is checked against damage, its header's
+   structure and its machine half's hash, and not by its tag under the
+   per-user key; the launcher prints that the tag was not checked
+   (section 6.7). A replay changes nothing but its own temporary copy,
+   and `cm2-emu` parses the machine half as untrusted input whoever
+   wrote it, so the tag would add no safety there, while dropping it
+   lets a user replay a binary trace that another user took, with no
+   key.
 8. **The configuration travels with the machine snapshot,** as with a
    recording: the identity root carries the configuration's canonical
    text beside its hash, and a restore builds the machine from it with

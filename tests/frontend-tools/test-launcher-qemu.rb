@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# An end-to-end smoke test of cm2 run with the real QEMU of a
+# An end-to-end smoke test of cm2-launcher run with the real QEMU of a
 # cm2-qemu installation, named by CM2_QEMU; skipped, with a message, when
 # CM2_QEMU is unset. The machine is the cm2-emu that CM2_EMU names, or
 # else the fake of fake-cm2-emu.rb, which answers felink's HELLO and
@@ -12,15 +12,15 @@
 # design-frontend.md section 15); an earlier one refuses the launcher's vector
 # or fails at HELLO.
 #
-# The run is "cm2 run -f -B 64" on a fresh session: QEMU starts from the
-# launcher's vector with a blank disk, waits for the console's client,
-# boots the firmware with the launcher's NVRAM script and stops at its
+# The run is "cm2-launcher run -f -B 64" on a fresh session: QEMU starts
+# from the launcher's vector with a blank disk, waits for the console's
+# client, boots the firmware with the launcher's NVRAM script and stops at its
 # prompt. The test connects to the console, waits for the prompt, checks
 # that the NVRAM script made the "vme" node, and quits through QEMU's
 # monitor, so QEMU sends BYE and the run ends "exit" with a clean clock.
 # It needs no proprietary input: a blank disk and QEMU's own firmware.
 #
-# Then cm2 session-import copies a three-level qcow2 chain that the
+# Then cm2-launcher session-import copies a three-level qcow2 chain that the
 # installation's qemu-img builds, and the copy's contents are compared
 # with what the chain holds.
 #
@@ -31,7 +31,8 @@ require_relative "launcher-support"
 
 QEMU_DIR = ENV.fetch("CM2_QEMU", "")
 if QEMU_DIR.empty?
-  puts "skip: CM2_QEMU is unset, so cm2 run is not tried with the real QEMU"
+  puts "skip: CM2_QEMU is unset, so cm2-launcher run is not tried with " \
+       "the real QEMU"
   finish("test-launcher-qemu")
 end
 
@@ -45,7 +46,7 @@ Dir.mktmpdir("cm2-lq", SCRATCH_PARENT) do |scratch|
   launcher = start_launcher(scratch, ["run", "-f", "-B", "64", "-S", session,
                                       "-c", SHIPPED_CONFIG, "-w", run_dir],
                             env: env, run_dir: run_dir,
-                            program: File.join(TOOLS_DIR, "cm2"))
+                            program: File.join(TOOLS_DIR, "cm2-launcher"))
   begin
     console = connect_console(run_dir, 30)
     console_path = File.join(run_dir, "console.sock")
@@ -74,8 +75,8 @@ Dir.mktmpdir("cm2-lq", SCRATCH_PARENT) do |scratch|
         session_file(session))
 end
 
-# cm2 session-import with the installation's real qemu-img, on a chain
-# of three levels, each holding only its own 64 KiB pattern, which
+# cm2-launcher session-import with the installation's real qemu-img, on a
+# chain of three levels, each holding only its own 64 KiB pattern, which
 # "qemu-img bench -w --pattern" writes into it: "A" at 0 in the base,
 # "B" at 64 KiB in the middle, "C" at 128 KiB in the top. The middle
 # names the base by a relative name, the top the middle by an absolute

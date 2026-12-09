@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Tests of cm2 run against a fake cm2-emu and a fake QEMU (see
+# Tests of cm2-launcher run against a fake cm2-emu and a fake QEMU (see
 # launcher-support.rb), so that they need neither QEMU nor cm2-emu:
 #
 # - a run on a new blank session: the result file, the session's clock
@@ -24,7 +24,7 @@
 #   before HELLO or cannot be executed, a busy session, a session disk
 #   whose header names a backing file, an unusable run directory; and
 #   what each leaves of a session the run created or opened;
-# - cm2 session-import, and a run on the session it makes.
+# - cm2-launcher session-import, and a run on the session it makes.
 #
 #     ruby tests/frontend-tools/test-launcher-run.rb
 
@@ -69,8 +69,8 @@ def launch(case_dirs, *extra, emu_mode: "normal", env: {}, blank: true,
                limit: limit)
 end
 
-# Run cm2 run on a new blank session of case_dirs without -w, so that the
-# launcher makes its own run directory under the TMPDIR env gives.
+# Run cm2-launcher run on a new blank session of case_dirs without -w, so
+# that the launcher makes its own run directory under the TMPDIR env gives.
 def launch_without_run_dir(case_dirs, env:)
   arguments = ["run", "-B", "64", "-S", case_dirs.session,
                "-c", case_dirs.config, "-q", case_dirs.installation]
@@ -79,8 +79,8 @@ def launch_without_run_dir(case_dirs, env:)
   run_launcher(case_dirs.dir, arguments, env: fake_env.merge(env))
 end
 
-# Run cm2 session-import with case_dirs' installation, making session_dir
-# from source with the clock given; env adds to its environment.
+# Run cm2-launcher session-import with case_dirs' installation, making
+# session_dir from source with the clock given; env adds to its environment.
 def run_import(case_dirs, session_dir, source, clock_s, env: {})
   run_launcher(case_dirs.dir,
                ["session-import", "-q", case_dirs.installation,
@@ -243,8 +243,8 @@ Dir.mktmpdir("cm2-lr", SCRATCH_PARENT) do |scratch|
         "user,model=lance,net=10.0.2.0/24,host=10.0.2.2,ipv6=off", argv)
   check("the launcher prints the guest network's notice once",
         launcher.stderr.scan(
-          "cm2: guest network attached: the guest reaches this host's " \
-          "loopback interface at 10.0.2.2\n"
+          "cm2-launcher: guest network attached: the guest reaches this " \
+          "host's loopback interface at 10.0.2.2\n"
         ).size == 1,
         launcher.stderr)
   check("its identity is that of the run without -N",
@@ -570,9 +570,9 @@ Dir.mktmpdir("cm2-lr", SCRATCH_PARENT) do |scratch|
   launcher = launch(warned, emu_mode: "warnings:3")
   lines = launcher.stderr.lines
   check("warnings are printed after the children have been reaped, in order",
-        lines.last(3) == ["cm2: warning: entry 0\n",
-                          "cm2: warning: entry 1\n",
-                          "cm2: warning: entry 2\n"] &&
+        lines.last(3) == ["cm2-launcher: warning: entry 0\n",
+                          "cm2-launcher: warning: entry 1\n",
+                          "cm2-launcher: warning: entry 2\n"] &&
         launcher.status.exitstatus.zero?,
         launcher.stderr)
   many = scenario(scratch, "warnings-65")
@@ -938,7 +938,7 @@ Dir.mktmpdir("cm2-lr", SCRATCH_PARENT) do |scratch|
         !File.exist?(missing.session),
         launcher.stderr)
 
-  # ---- cm2 session-import -------------------------------------------------
+  # ---- cm2-launcher session-import ------------------------------------
 
   imported = scenario(scratch, "import")
   source = File.join(imported.dir, "source.qcow2")
@@ -1000,9 +1000,9 @@ Dir.mktmpdir("cm2-lr", SCRATCH_PARENT) do |scratch|
   before_import = fingerprints.call
   chained = File.join(imported.dir, "chained")
   import = run_import(imported, chained, top, clock)
-  announced = "cm2: session-import reads #{top}\n" \
-              "cm2:   backed by #{mid}\n" \
-              "cm2:   backed by #{base}\n"
+  announced = "cm2-launcher: session-import reads #{top}\n" \
+              "cm2-launcher:   backed by #{mid}\n" \
+              "cm2-launcher:   backed by #{base}\n"
   check("session-import copies a three-level chain, printing every file " \
         "it reads first",
         import.status.exitstatus.zero? && import.stderr == announced &&
@@ -1113,12 +1113,15 @@ Dir.mktmpdir("cm2-lr", SCRATCH_PARENT) do |scratch|
   unexpected_target = File.join(imported.dir, "unexpected")
   import = run_import(imported, unexpected_target, top, clock,
                       env: { "CM2_TEST_IMPORT_RAISE_IN" => "copy" })
+  prefixed = import.stderr.lines.all? do |line|
+    line.start_with?("cm2-launcher: ")
+  end
   check("an unexpected error in the import is one launcher error line, " \
         "exit 1, leaving nothing in the session's place",
         import.status.exitstatus == 1 &&
-        import.stderr.lines.last&.start_with?("cm2: launcher error: " \
-                                              "Errno::EIO: ") &&
-        import.stderr.lines.all? { |line| line.start_with?("cm2: ") } &&
+        import.stderr.lines.last&.start_with?("cm2-launcher: launcher " \
+                                              "error: Errno::EIO: ") &&
+        prefixed &&
         !File.exist?(unexpected_target) &&
         temporary_sessions(imported.dir).empty?,
         import.stderr)

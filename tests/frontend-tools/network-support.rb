@@ -7,7 +7,7 @@
 # QEMU. The runs themselves, the typing and the skip are
 # coldboot-support.rb's.
 #
-# The scenarios run on a session that "cm2 session-import" makes from
+# The scenarios run on a session that "cm2-launcher session-import" makes from
 # the disk CM2_COLDBOOT_DISK names, the research installation the
 # cold-boot tests boot, since no image built from the user's media is at
 # hand. That disk has none of the network's files, as no disk the image

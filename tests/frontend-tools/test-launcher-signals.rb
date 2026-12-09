@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Tests of how cm2 run ends against the fakes of launcher-support.rb:
+# Tests of how cm2-launcher run ends against the fakes of launcher-support.rb:
 #
 # - a first SIGINT sends "end" to the machine and SIGTERM to QEMU, and the
 #   run ends interrupted with a clean clock once QEMU's BYE comes;

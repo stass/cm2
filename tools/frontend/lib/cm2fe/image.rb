@@ -31,12 +31,12 @@
 #   session's disk): version 3, and a header that names no other file,
 #   decided from the first HEADER_BYTES bytes. The backing name's offset
 #   and size must be 0 and no incompatible feature bit may be set.
-# - check_layer, for one layer of a backing chain that cm2 session-import
-#   copies (chain.rb): version 2 or 3, and the header may name a backing
-#   file, which it returns, but no external data file and no incompatible
-#   feature QEMU does not know. The backing name and the header
-#   extensions lie in the first cluster, which the check reads with the
-#   bounds QEMU 11.1.2 applies (block/qcow2.c, qcow2_do_open and
+# - check_layer, for one layer of a backing chain that cm2-launcher
+#   session-import copies (chain.rb): version 2 or 3, and the header may
+#   name a backing file, which it returns, but no external data file and
+#   no incompatible feature QEMU does not know. The backing name and the
+#   header extensions lie in the first cluster, which the check reads with
+#   the bounds QEMU 11.1.2 applies (block/qcow2.c, qcow2_do_open and
 #   qcow2_read_extensions).
 #
 # The image directory. An image directory holds the guest disk
@@ -66,7 +66,7 @@
 #    known without reading any other line;
 # 2. verify_manifest checks the tag over those bytes in constant time
 #    (Key.tags_equal?) and only then parses the values (parse_values).
-#    cm2 image-seal -a, which adopts an image from elsewhere, parses
+#    cm2-launcher image-seal -a, which adopts an image from elsewhere, parses
 #    without believing the tag (parse_unverified_manifest).
 #
 # Each image is hashed in the same read that checks its header
@@ -76,7 +76,8 @@
 # user owns or can write: the residual risk that the image changes
 # between its check and QEMU's open is then the same user's alone.
 #
-# cm2 image-seal (image_seal.rb) writes manifests through this module.
+# cm2-launcher image-seal (image_seal.rb) writes manifests through this
+# module.
 
 require_relative "files"
 require_relative "key"
@@ -403,17 +404,17 @@ module Cm2fe
       unless Key.tags_equal?(Key.tag(key, :image_manifest, tagged), tag)
         raise ForeignTag, "its tag does not verify under your per-user " \
                           "key: the image comes from elsewhere, or the " \
-                          "manifest was changed; cm2 image-seal -a adopts " \
-                          "an image from elsewhere, leaving its contents " \
-                          "unchecked"
+                          "manifest was changed; cm2-launcher image-seal " \
+                          "-a adopts an image from elsewhere, leaving its " \
+                          "contents unchecked"
       end
       parse_values(tagged)
     end
 
-    # The Manifest text records, its tag not checked, for cm2 image-seal
-    # -a, which writes the manifest again under its own tag. The format
-    # has one spelling of each value, so manifest_text gives back the
-    # same bytes before the tag line. Raises ManifestRefused.
+    # The Manifest text records, its tag not checked, for cm2-launcher
+    # image-seal -a, which writes the manifest again under its own tag.
+    # The format has one spelling of each value, so manifest_text gives
+    # back the same bytes before the tag line. Raises ManifestRefused.
     def self.parse_unverified_manifest(text)
       tagged, = split_tag(text)
       parse_values(tagged)
@@ -604,7 +605,7 @@ module Cm2fe
 
       raise ManifestRefused, "image directory #{Cm2fe.shown_path(dir)} has " \
                              "no manifest: cm2-mkimage builds and seals " \
-                             "images, and cm2 image-seal seals one"
+                             "images, and cm2-launcher image-seal seals one"
     end
 
     # Hash the image at path and check its header, in the same read, so
@@ -676,7 +677,7 @@ module Cm2fe
       Key.load(create: false, env: env)
     rescue Key::Missing => e
       raise Key::Missing, "#{e.message}: images must be sealed or adopted " \
-                          "first, with cm2 image-seal"
+                          "first, with cm2-launcher image-seal"
     end
     private_class_method :load_launch_key
   end

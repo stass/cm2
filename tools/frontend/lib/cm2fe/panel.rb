@@ -70,7 +70,7 @@ module Cm2fe
     Programs = Struct.new(:ruby, :viewer, :threejs_dir, keyword_init: true)
 
     # The tree this library is part of, found through the library's real
-    # path, as cm2 finds its lib/.
+    # path, as cm2-launcher finds its lib/.
     TREE_DIR = File.expand_path("../../../..", __dir__)
 
     # The Programs that run the viewer: the interpreter running the

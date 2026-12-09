@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The backing chain of a disk that cm2 session-import copies
+# The backing chain of a disk that cm2-launcher session-import copies
 # (design-frontend.md section 7.1).
 #
 # A qcow2 disk can name a backing file, which can name another, and

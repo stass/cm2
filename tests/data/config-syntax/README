@@ -25,7 +25,7 @@ then its tokens, after a '#' and the rest of the line are dropped. The
 syntax knows no keys: which keys exist, and their values, are the
 configuration's rules, not the syntax's.
 
-The C parser's syntax layer (tests/test_config_syntax.c) and the cm2
-launcher's reader of its configuration both run every case, so the two
+The C parser's syntax layer (tests/test_config_syntax.c) and
+cm2-launcher's reader of its configuration both run every case, so the two
 readers of the syntax cannot drift apart. Every rule has a case, and a
 new rule needs one.

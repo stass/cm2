@@ -2,10 +2,10 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Scenario "network" end to end: with cm2 run -N, a program in the guest
-# opens a TCP connection to a listener on the host's loopback interface
-# through the guest's le0 and QEMU's user-mode network; without -N it
-# cannot, and the guest stays responsive. network-support.rb gives the
+# Scenario "network" end to end: with cm2-launcher run -N, a program in
+# the guest opens a TCP connection to a listener on the host's loopback
+# interface through the guest's le0 and QEMU's user-mode network; without
+# -N it cannot, and the guest stays responsive. network-support.rb gives the
 # session and its setup run, and the inputs the scenario needs:
 #
 #     CM2_QEMU=/path/to/cm2-qemu-install/REVISION \
@@ -40,7 +40,7 @@
 #
 # Both runs are recorded, and both recordings replay; no file of the
 # disk's chain changes. The scenario's third leg, a paired snapshot that
-# a run without -N took, restored with cm2 restore -N, needs paired
+# a run without -N took, restored with cm2-launcher restore -N, needs paired
 # snapshots, which the launcher does not have; the test says so and
 # leaves it out.
 #
@@ -217,6 +217,6 @@ Dir.mktmpdir("cm2-network", SCRATCH_PARENT) do |scratch|
         fingerprints(chain) == before, chain)
 end
 
-puts "skip: cm2 restore is not built, so a paired snapshot taken without " \
-     "-N is not restored with -N"
+puts "skip: cm2-launcher restore is not built, so a paired snapshot taken " \
+     "without -N is not restored with -N"
 finish(TEST_NAME)

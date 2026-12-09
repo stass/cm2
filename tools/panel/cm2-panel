@@ -4,8 +4,8 @@
 #
 # cm2-panel, the front-panel viewer: serves a three.js rendering of the
 # CM-2's cabinet and its lights to a browser on the local host, from the
-# frames cm2-emu writes to the panel channel. The launcher cm2 starts it
-# beside cm2-emu with -P; it is not meant to be run by hand.
+# frames cm2-emu writes to the panel channel. The launcher, cm2-launcher,
+# starts it beside cm2-emu with -P; it is not meant to be run by hand.
 #
 # usage: ruby --disable-gems cm2-panel --channel-fd fd --report-fd fd
 #            --port port --threejs-dir dir [--limit name=value ...]

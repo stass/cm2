@@ -38,7 +38,7 @@ sets that factor.
 | `cm2-assets` | identifies and checks recovered input files |
 | `cm2-bench` | measures the engines on fixed workloads |
 | `tools/frontend/cm2-xchg` | writes and reads exchange disks, which move files to and from the SunOS guest of the full-system front end |
-| `tools/frontend/cm2-mkimage` | builds the sealed image of the full-system front end that `cm2 run -g` boots: installs SunOS 4.1.4 from its CD on a new disk, answering the installer on the guest console, builds the CM driver into its kernel, and installs and configures the CM system software for the configured machine |
+| `tools/frontend/cm2-mkimage` | builds the sealed image of the full-system front end that `cm2-launcher run -g` boots: installs SunOS 4.1.4 from its CD on a new disk, answering the installer on the guest console, builds the CM driver into its kernel, and installs and configures the CM system software for the configured machine |
 
 Each prints its usage when given an unknown option.
 
@@ -58,8 +58,8 @@ time, and are skipped with a message when the variable is unset:
   by the research tools, which start the guest's clock at the front
   end's epoch. The front end's end-to-end test, which also needs the
   cm2-qemu installation that `CM2_QEMU` names, copies it into a session
-  with `cm2 session-import` and boots the copy; the disk itself is only
-  read.
+  with `cm2-launcher session-import` and boots the copy; the disk itself
+  is only read.
 - `CM2_COLDBOOT_DISK`: a qcow2 disk, or the top of an overlay chain, of
   a SunOS 4.1.4 installation with the CMFE kernel and the CMSS 6.1.1
   runtime installed as `docs/research-survey.md` §11 installed it,
@@ -80,8 +80,8 @@ time, and are skipped with a message when the variable is unset:
 
   The disk itself is only read. The guest network's scenarios, which
   need `CM2_QEMU` too, boot a copy of the same disk: one opens a TCP
-  connection from the guest to a listener on the host with `cm2 run -N`
-  and fails to without it; the other, which also needs an X server on
+  connection from the guest to a listener on the host with `cm2-launcher
+  run -N` and fails to without it; the other, which also needs an X server on
   the host whose display number `CM2_TEST_X11_DISPLAY` names, set up as
   [The guest network and X](#the-guest-network-and-x) says, runs
   OpenWindows's `xdpyinfo` against it.
@@ -124,7 +124,7 @@ hash, as on a real CM-2; the `-I` switch of the tools refuses it instead.
 ## Building an image
 
 `tools/frontend/cm2-mkimage` builds the image of the full-system front
-end, the disk `cm2 run -g` boots, from the installation media. First
+end, the disk `cm2-launcher run -g` boots, from the installation media. First
 download them into one directory, here `media`:
 
 ```sh
@@ -191,7 +191,7 @@ each linked into `/usr/local` as Thinking Machines' installers link
 them, and the third-party programs' files, as their authors published
 them, in `/home/examples`. Root's password is empty.
 
-**Starting *Lisp.** Boot the image (`cm2 run -c
+**Starting *Lisp.** Boot the image (`cm2-launcher run -c
 tools/frontend/conf/cm2-8k.conf -g IMAGEDIR`), log in as `root` on the
 console and type
 
@@ -291,7 +291,7 @@ the image (`TODO.md` says how far it gets).
 
 Thinking Machines' graphical programs, such as C*'s programs built with
 the CMSR library and *Lisp's graphics demos, draw on an X display.
-`cm2 run -N` connects the SunOS guest's Ethernet interface, `le0`, to
+`cm2-launcher run -N` connects the SunOS guest's Ethernet interface, `le0`, to
 QEMU's user-mode network, so that they can draw on an X server on your
 computer; the cm2-qemu installation must be built with libslirp, as
 cm2-qemu's build script requires. Without `-N`, `le0` is up but nothing
@@ -380,8 +380,8 @@ cm2's runs used, in `DISPLAY` and in \*Graphics' window, for example
 network's files, `/etc/hostname.le0`, `/etc/hosts` and `/etc/netmasks`,
 so their guest brings `le0` up at 10.0.2.15 on every boot, with or
 without `-N`. Every other disk needs the same configuration once: a
-session imported with `cm2 session-import`, or one that becomes an
-image through `cm2 image-seal`, where it is best done before sealing.
+session imported with `cm2-launcher session-import`, or one that becomes an
+image through `cm2-launcher image-seal`, where it is best done before sealing.
 Run these commands as root in the Bourne shell. A single-user boot's
 shell is `sh`; after a multi-user login as root, whose shell is `csh`,
 type `exec /bin/sh` first. They keep the disk's host name, which must

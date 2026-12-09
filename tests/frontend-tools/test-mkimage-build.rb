@@ -10,8 +10,8 @@
 # image, its manifest, build-info, which names each input, the symbol
 # file and the console and setup logs, read-only.
 #
-# Then the acceptance run: a batch run of the image (cm2 run -g) boots
-# multi-user, logs in as root, types a Paris program,
+# Then the acceptance run: a batch run of the image (cm2-launcher run -g)
+# boots multi-user, logs in as root, types a Paris program,
 # research/qemu/guest/router-narrow-rt.c, compiles it against the
 # installed Paris library, and runs it under cmattach, which cold boots
 # the machine. cmattach must print the healthy attachment's lines and

@@ -10,7 +10,7 @@
 # fake-qemu-img.rb) that speak felink and the control channel from a
 # script. The launcher runs through launcher-under-test.rb, which adds the
 # fake installation's firmware to the table of known firmware and can make
-# chosen steps fail, then loads tools/frontend/cm2 itself.
+# chosen steps fail, then loads tools/frontend/cm2-launcher itself.
 #
 # Every process a test starts is bounded: a run that outlasts its limit is
 # killed by its process ID, and so are the fakes it left, by the IDs the
@@ -202,7 +202,7 @@ end
 # Start the launcher with arguments, stdin on /dev/null and its standard
 # error in a file of scratch; env adds to the environment (CM2_EMU names
 # the fake by default). The launcher is launcher-under-test.rb, or the
-# script program names, such as the real tools/frontend/cm2.
+# script program names, such as the real tools/frontend/cm2-launcher.
 def start_launcher(scratch, arguments, env: {}, run_dir: nil,
                    program: LAUNCHER_UNDER_TEST)
   stamp_ns = Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond)

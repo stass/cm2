@@ -2,7 +2,8 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# Tests of the launcher's front-panel part, panel.rb, and of cm2 run -P:
+# Tests of the launcher's front-panel part, panel.rb, and of cm2-launcher
+# run -P:
 #
 # - the report's fixed form, line by line, and where the viewer is found;
 # - a viewer started directly as the launcher starts it, running the
@@ -16,7 +17,7 @@
 #   the end wait begins; the descriptors, arguments, environment and
 #   process group the viewer gets; and the result's panel word and the
 #   closing line in each case;
-# - cm2 run -P against the fake cm2-emu and fake QEMU: with the real
+# - cm2-launcher run -P against the fake cm2-emu and fake QEMU: with the real
 #   viewer, panel.url, the page's model and events at the URL, and the
 #   result; with the stand-in, a bad report, an early exit acted on once
 #   the machine is ready, a machine that fails first (also when the
@@ -170,7 +171,7 @@ def drive(viewer, machine_ended: false, limit: 5)
   [true, returned]
 end
 
-# ---- cm2 run -P --------------------------------------------------------------
+# ---- cm2-launcher run -P -----------------------------------------------
 
 # One launcher case: a fresh installation, configuration and run
 # directory under scratch/name, and the file in which the launcher logs
@@ -249,10 +250,10 @@ def launcher_env(lcase, emu_mode, limits: SHORT_LIMITS)
   env
 end
 
-# Run cm2 run for lcase with extra arguments, at most limit seconds; env
-# adds to launcher_env's. A launcher that outlives the limit is killed,
-# with the children its run directory names, so the case's check fails
-# instead of the test; clean_up_children ends a stand-in it left.
+# Run cm2-launcher run for lcase with extra arguments, at most limit
+# seconds; env adds to launcher_env's. A launcher that outlives the limit
+# is killed, with the children its run directory names, so the case's
+# check fails instead of the test; clean_up_children ends a stand-in it left.
 def run_panel_case(lcase, *extra, emu_mode: "normal",
                    limits: SHORT_LIMITS, env: {}, limit: RUN_LIMIT_S)
   launcher = start_launcher(lcase.dir, launcher_arguments(lcase, *extra),
@@ -549,7 +550,8 @@ begin
   wait_until(9) { File.exist?(url_path) && File.size(url_path).positive? }
   url = File.exist?(url_path) ? File.read(url_path) : ""
   match = url.match(%r{\Ahttp://127\.0\.0\.1:(\d+)/([0-9a-f]{32})/\n\z})
-  check("cm2 run -P 0 writes panel.url, mode 0600, with the viewer's line",
+  check("cm2-launcher run -P 0 writes panel.url, mode 0600, with the " \
+        "viewer's line",
         match && (File.stat(url_path).mode & 0o777) == 0o600, url.inspect)
   if match
     port = Integer(match[1], 10)
@@ -582,8 +584,8 @@ begin
         [result, launcher.stderr])
   stderr = launcher.stderr
   check("the launcher prints the URL before QEMU starts",
-        match && stderr.include?("cm2: panel at #{url.chomp}\n") &&
-        stderr.index("cm2: panel at") <
+        match && stderr.include?("cm2-launcher: panel at #{url.chomp}\n") &&
+        stderr.index("cm2-launcher: panel at") <
           stderr.index("QEMU waits for a console client").to_i,
         stderr)
   serve_event = emu_log(lcase.emu_log).find { |event| event["args"] }
@@ -597,7 +599,7 @@ begin
   check("the viewer's own output is in panel.log, and the run's end " \
         "prints no viewer line",
         File.exist?(File.join(lcase.run_dir, "panel.log")) &&
-        !stderr.include?("cm2: panel: "),
+        !stderr.include?("cm2-launcher: panel: "),
         stderr)
 
   # A bad report: the run fails before QEMU, the machine is sent "end",
@@ -617,7 +619,8 @@ begin
            "killed", "none"] &&
         !File.exist?(File.join(lcase.run_dir, "fake-qemu.report")) &&
         requests.include?("end") &&
-        launcher.stderr.include?("cm2: panel: viewer did not report its URL"),
+        launcher.stderr.include?("cm2-launcher: panel: viewer did not " \
+                                 "report its URL"),
         [result, requests, launcher.stderr])
   check("no panel.url after a bad report",
         !File.exist?(File.join(lcase.run_dir, "panel.url")))
@@ -697,7 +700,7 @@ begin
         "panel lost, and gets its line",
         result && result.values_at("end", "panel") == %w[exit lost] &&
         launcher.stderr.include?(
-          "cm2: panel: viewer exited with status 1; see panel.log\n"
+          "cm2-launcher: panel: viewer exited with status 1; see panel.log\n"
         ),
         [result, launcher.stderr])
 
@@ -717,7 +720,8 @@ begin
         result.values_at("end", "panel") == %w[exit killed] &&
         kills.select { |line| line.end_with?(" #{viewer_pid}") } ==
           ["TERM #{viewer_pid}", "KILL #{viewer_pid}"] &&
-        launcher.stderr.include?("cm2: panel: viewer did not exit after the " \
+        launcher.stderr.include?("cm2-launcher: panel: viewer did not exit " \
+                                 "after the " \
                                  "run; see panel.log\n"),
         [result, kills, launcher.stderr])
   facts = File.exist?(facts_path) ? JSON.parse(File.read(facts_path)) : {}
@@ -842,7 +846,8 @@ begin
         waiting && timeout.nil? && result &&
         result.values_at("end", "message", "panel") ==
           ["launch-failed", "interrupted by SIGINT", "lost"] &&
-        launcher.stderr.include?("cm2: panel: viewer exited during startup " \
+        launcher.stderr.include?("cm2-launcher: panel: viewer exited " \
+                                 "during startup " \
                                  "with status 1; see panel.log\n"),
         [result, launcher.stderr])
 
@@ -853,8 +858,8 @@ begin
                                        "eof"])
   launcher = run_panel_case(lcase, "-P", "0", limits: EXIT_LIMITS)
   stderr = launcher.stderr
-  url_at = stderr.index("cm2: panel at")
-  qemu_at = stderr.index("cm2: QEMU waits for a console client")
+  url_at = stderr.index("cm2-launcher: panel at")
+  qemu_at = stderr.index("cm2-launcher: QEMU waits for a console client")
   check("a report that comes after ready still comes before QEMU starts",
         exited_with?(launcher, 0) && url_at && qemu_at && url_at < qemu_at &&
         launcher.result&.fetch("panel") == "ok",
@@ -899,7 +904,7 @@ begin
           reaped.include?(viewer_pid) && reaped.include?(machine_pid) &&
           viewer_first == (order == "before") &&
           launcher.result&.fetch("panel") == "ok" &&
-          !launcher.stderr.include?("cm2: panel: "),
+          !launcher.stderr.include?("cm2-launcher: panel: "),
           [reaped, viewer_pid, machine_pid, launcher.result, launcher.stderr])
   end
 
@@ -910,7 +915,8 @@ begin
   launcher = run_panel_case(lcase, "-P", "0", "-y", given)
   serve_event = emu_log(lcase.emu_log).find { |event| event["args"] }
   serve_args = serve_event ? serve_event["args"] : []
-  check("cm2 run -P 0 -y passes cm2-emu -y with the path made absolute",
+  check("cm2-launcher run -P 0 -y passes cm2-emu -y with the path made " \
+        "absolute",
         exited_with?(launcher, 0) &&
         serve_args.each_cons(2).include?(
           ["-y", File.join(lcase.dir, "symbols.mis")]
@@ -918,7 +924,7 @@ begin
         [serve_args, launcher.stderr])
   launcher = run_launcher(scratch, ["run", "-B", "64", "-S", "/nonexistent",
                                     "-c", SHIPPED_CONFIG, "-y", given])
-  check("cm2 run refuses -y without -P",
+  check("cm2-launcher run refuses -y without -P",
         launcher.status.exitstatus == 1 &&
         launcher.stderr.include?("-y needs -P"), launcher.stderr)
 
@@ -942,7 +948,7 @@ begin
   %w[012 65536 -1 x].each do |operand|
     launcher = run_launcher(scratch, ["run", "-B", "64", "-S", "/nonexistent",
                                       "-c", SHIPPED_CONFIG, "-P", operand])
-    check("cm2 run refuses -P #{operand}",
+    check("cm2-launcher run refuses -P #{operand}",
           launcher.status.exitstatus == 1 &&
           launcher.stderr.include?("is not a number from 0 to 65535"),
           launcher.stderr)

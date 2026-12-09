@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# cm2 run: start cm2-emu and QEMU, connect them, keep the run's
+# cm2-launcher run: start cm2-emu and QEMU, connect them, keep the run's
 # bookkeeping while they serve, and end the run.
 #
 # A run goes through numbered steps. Steps 1 to 8 check every input and
@@ -109,8 +109,8 @@ require_relative "shown"
 require_relative "vector"
 
 module Cm2fe
-  # cm2 run's arguments, as the command parsed them. Paths are as given;
-  # flags are booleans; budget_limits and disabled_fastpaths are lists;
+  # cm2-launcher run's arguments, as the command parsed them. Paths are as
+  # given; flags are booleans; budget_limits and disabled_fastpaths are lists;
   # panel_port is -P's port, 0 to 65535, or nil without -P; symbols_path
   # is -y's path, only with -P, or nil; guest_network is -N; picture is
   # -G's path, or nil.
@@ -162,9 +162,9 @@ module Cm2fe
     end
 
     # The owner of a batch run's disk, with the methods of
-    # Session::Handle that cm2 run asks: a fresh overlay of the image in
-    # the run directory, which step 12 removes whatever the result, and
-    # no clock lineage, since the run starts at the image's
+    # Session::Handle that cm2-launcher run asks: a fresh overlay of the
+    # image in the run directory, which step 12 removes whatever the
+    # result, and no clock lineage, since the run starts at the image's
     # guest-clock-end and writes nothing back (rule 2). So it has no
     # name to take, no lock for QEMU, and nothing to undo or release.
     class BatchOverlay
@@ -478,7 +478,7 @@ module Cm2fe
         raise LaunchFailed,
               "session #{Cm2fe.shown_path(@session_dir)} does not exist; " \
               "create it on an image with -g, blank with -B, or import a " \
-              "disk with cm2 session-import"
+              "disk with cm2-launcher session-import"
       end
 
       begin
@@ -1364,7 +1364,8 @@ module Cm2fe
     def say(message)
       return if @stderr_lost
 
-      @err.write("cm2: #{message}#{@qemu_owns_terminal ? "\r\n" : "\n"}")
+      line_end = @qemu_owns_terminal ? "\r\n" : "\n"
+      @err.write("cm2-launcher: #{message}#{line_end}")
     rescue SystemCallError, IOError
       @stderr_lost = true
     end

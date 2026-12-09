@@ -2,18 +2,19 @@
 # frozen_string_literal: true
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# cm2, the launcher: runs the configured CM-2 with SunOS on QEMU's
+# cm2-launcher: runs the configured CM-2 with SunOS on QEMU's
 # SPARCserver 600MP model as its front end. It starts cm2-emu, the
 # emulator, and the patched QEMU of a cm2-qemu installation, connects
 # them, and keeps the session's disk, its guest clock and the run's result.
 #
-# usage: cm2 run [-1FINRfil] [-B size] [-C cdrom] [-G picture]
-#                [-M resource=limit] [-P port] [-S sessiondir] -c config
-#                [-g imagedir] [-n fastpath] [-o recording] [-q qemudir]
-#                [-w rundir] [-x exchange] [-y symbols]
-#        cm2 session-import [-q qemudir] -S sessiondir disk clock
-#        cm2 image-seal -S sessiondir -c config imagedir
-#        cm2 image-seal -a imagedir
+# usage: cm2-launcher run [-1FINRfil] [-B size] [-C cdrom] [-G picture]
+#                         [-M resource=limit] [-P port] [-S sessiondir]
+#                         -c config [-g imagedir] [-n fastpath]
+#                         [-o recording] [-q qemudir] [-w rundir]
+#                         [-x exchange] [-y symbols]
+#        cm2-launcher session-import [-q qemudir] -S sessiondir disk clock
+#        cm2-launcher image-seal -S sessiondir -c config imagedir
+#        cm2-launcher image-seal -a imagedir
 #
 # run             run the machine: a batch run on a fresh overlay of a
 #                 sealed image, discarded afterwards (-g without -S), or a
@@ -91,7 +92,7 @@
 # guard runs only if the old Ruby can parse this file, so the file uses no
 # syntax newer than Ruby 2.6; the library it loads needs 3.2.
 if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 2]).negative?
-  warn "cm2: needs Ruby 3.2 or later (this is #{RUBY_VERSION})"
+  warn "cm2-launcher: needs Ruby 3.2 or later (this is #{RUBY_VERSION})"
   exit 1
 end
 
@@ -108,13 +109,14 @@ class UsageError < StandardError
 end
 
 USAGE = <<~TEXT
-  usage: cm2 run [-1FINRfil] [-B size] [-C cdrom] [-G picture]
-                 [-M resource=limit] [-P port] [-S sessiondir] -c config
-                 [-g imagedir] [-n fastpath] [-o recording] [-q qemudir]
-                 [-w rundir] [-x exchange] [-y symbols]
-         cm2 session-import [-q qemudir] -S sessiondir disk clock
-         cm2 image-seal -S sessiondir -c config imagedir
-         cm2 image-seal -a imagedir
+  usage: cm2-launcher run [-1FINRfil] [-B size] [-C cdrom] [-G picture]
+                          [-M resource=limit] [-P port] [-S sessiondir]
+                          -c config [-g imagedir] [-n fastpath]
+                          [-o recording] [-q qemudir] [-w rundir]
+                          [-x exchange] [-y symbols]
+         cm2-launcher session-import [-q qemudir] -S sessiondir disk clock
+         cm2-launcher image-seal -S sessiondir -c config imagedir
+         cm2-launcher image-seal -a imagedir
 TEXT
 
 # Commands of the launcher's design that this launcher does not run, and
@@ -124,7 +126,7 @@ NOT_RUN = {
   "replay" => "paired snapshots and cm2-emu replay"
 }.freeze
 
-# Options of cm2 run that need what this launcher does not have.
+# Options of cm2-launcher run that need what this launcher does not have.
 UNSUPPORTED_RUN_OPTIONS = {
   "O" => "paired snapshots, which need QMP"
 }.freeze
@@ -194,7 +196,9 @@ end
 def run_request(argv)
   options, operands = options_and_operands(argv, %w[1 F I N R f i l],
                                            %w[B C G M S c n o q w x g y O P])
-  raise UsageError, "cm2 run takes no operands" unless operands.empty?
+  unless operands.empty?
+    raise UsageError, "cm2-launcher run takes no operands"
+  end
 
   # A paired snapshot of a run with the guest network could not hold the
   # guest's connections, and its QEMU half would load only into a QEMU
@@ -211,7 +215,7 @@ def run_request(argv)
     raise UsageError, "-#{letter} is not supported: it needs #{need}"
   end
   config_path = single(options, "c")
-  raise UsageError, "cm2 run needs -c config" if config_path.nil?
+  raise UsageError, "cm2-launcher run needs -c config" if config_path.nil?
 
   session_dir = single(options, "S")
   image_dir = single(options, "g")
@@ -221,8 +225,8 @@ def run_request(argv)
   raise UsageError, "-y needs -P: the symbol file names routines on the " \
                     "front panel" if symbols && panel_port.nil?
   if session_dir.nil? && image_dir.nil?
-    raise UsageError, "cm2 run needs -S sessiondir, or -g imagedir for a " \
-                      "batch run"
+    raise UsageError, "cm2-launcher run needs -S sessiondir, or -g imagedir " \
+                      "for a batch run"
   end
   raise UsageError, "-B needs -S: it makes a new session's disk" \
     if blank && session_dir.nil?
@@ -250,11 +254,13 @@ end
 def import_request(argv)
   options, operands = options_and_operands(argv, [], %w[S q])
   unless operands.size == 2
-    raise UsageError, "cm2 session-import takes a disk and a clock"
+    raise UsageError, "cm2-launcher session-import takes a disk and a clock"
   end
 
   session_dir = single(options, "S")
-  raise UsageError, "cm2 session-import needs -S sessiondir" if session_dir.nil?
+  if session_dir.nil?
+    raise UsageError, "cm2-launcher session-import needs -S sessiondir"
+  end
 
   clock = operands[1]
   unless clock.match?(/\A[1-9][0-9]{0,9}\z/)
@@ -270,18 +276,18 @@ end
 def image_seal_request(argv)
   options, operands = options_and_operands(argv, %w[a], %w[S c])
   unless operands.size == 1
-    raise UsageError, "cm2 image-seal takes one image directory"
+    raise UsageError, "cm2-launcher image-seal takes one image directory"
   end
 
   adopt = options.key?("a")
   session_dir = single(options, "S")
   config_path = single(options, "c")
   if adopt && (session_dir || config_path)
-    raise UsageError, "cm2 image-seal -a takes no -S and no -c"
+    raise UsageError, "cm2-launcher image-seal -a takes no -S and no -c"
   end
   if !adopt && (session_dir.nil? || config_path.nil?)
-    raise UsageError, "cm2 image-seal needs -S sessiondir and -c config, " \
-                      "or -a"
+    raise UsageError, "cm2-launcher image-seal needs -S sessiondir and " \
+                      "-c config, or -a"
   end
 
   Cm2fe::ImageSealRequest.new(image_dir: operands[0], session_dir: session_dir,
@@ -298,13 +304,14 @@ def main(argv)
   when "image-seal"
     Cm2fe::ImageSeal.new(image_seal_request(arguments), env: ENV).main
   when *NOT_RUN.keys
-    warn "cm2: #{command} is not available: it needs #{NOT_RUN[command]}"
+    warn "cm2-launcher: #{command} is not available: it needs " \
+         "#{NOT_RUN[command]}"
     1
   else
     raise UsageError
   end
 rescue UsageError => e
-  warn "cm2: #{e.message}" unless e.message == e.class.name
+  warn "cm2-launcher: #{e.message}" unless e.message == e.class.name
   warn USAGE
   1
 end
