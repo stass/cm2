@@ -1374,6 +1374,24 @@ history records them.
 
 ## Planned features
 
+- **[Medium] Front end: one guest image for every machine configuration**
+  (`tools/frontend/cm2-mkimage`, `tools/frontend/guest/setup.sh`,
+  `tools/frontend/lib/cm2fe/guest_config.rb`, the launcher's image
+  check; `docs/design-frontend.md` §6.9 and invariant I7). An image is
+  sealed for one launcher configuration: the builder installs the guest
+  files the configuration generates (TMC's configuration database,
+  `configuration.lisp`, the FEBI unit names) and the manifest records
+  their hash, which the launcher compares at every launch. A user who
+  wants another machine size or FPU builds another image (about five
+  minutes and 600 MB each), although nothing else in the image depends
+  on the configuration. Instead, the launcher puts the generated files in
+  place at each boot (in the run's overlay, or on a small disk the
+  guest's startup copies from), so that one image serves every
+  configuration and the guest agrees with the model by construction:
+  the files always come from the run's own configuration. The manifest
+  then drops the guest-configuration hash and I7 is restated. Design
+  first.
+
 - **[Low] Applications: a CM Fortran subset translator** (no code yet;
   `historical/sources/harvard-dpf`, `historical/sources/npac-hpfa`).
   No copy of TMC's `cmf` compiler is known to survive, and the later
