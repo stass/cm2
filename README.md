@@ -168,7 +168,7 @@ tools/frontend/conf/cm2-8k.conf -g IMAGEDIR`), log in as `root` on the
 console and type
 
 ```sh
-/usr/local/bin/starlisp-ts
+starlisp-ts
 ```
 
 At its `>` prompt, attach the machine and cold boot it:
@@ -199,13 +199,13 @@ an X display, as [The guest network and X](#the-guest-network-and-x)
 describes.
 
 **C\*, CMSR and Prism.** On an image built with the optional tapes, the
-C* driver is `/usr/local/bin/cs` (root's shell does not search
-`/usr/local/bin`; add it to `PATH` or type the full path). TMC's
+C* driver is `cs`, linked into `/usr/local/bin`, which the image
+adds to the search path of root and of SunOS's sample `.cshrc`. TMC's
 examples are in `/home/cs/examples`:
 
 ```sh
 cd /usr/tmp
-/usr/local/bin/cs -o maze /home/cs/examples/maze.cs
+cs -o maze /home/cs/examples/maze.cs
 ./maze < /home/cs/examples/themaze
 ```
 
@@ -214,7 +214,7 @@ builds a program for the C* simulator, which runs without the CM. A
 CMSR program links with `-lcmsr-cs -lX11`, as `julia.cs` says:
 
 ```sh
-/usr/local/bin/cs -o julia /home/cs/examples/julia.cs -lcmsr-cs -lX11
+cs -o julia /home/cs/examples/julia.cs -lcmsr-cs -lX11
 DISPLAY=host:1 ./julia
 ```
 
@@ -224,14 +224,14 @@ the picture appears, and Return ends the program. `cmdisplay-cbars` and
 Prism's command mode needs no X display: compile with `cs -g` and run
 
 ```sh
-/usr/local/bin/prism -C ./prog
+prism -C ./prog
 ```
 
-then `run` and `quit` at its `(prism)` prompt. Prism reports at its
-start that it cannot read its help database: its resources name
-Thinking Machines' own directories, as shipped, so its help and on-line
-documents are not found. Without `-C`, Prism opens its Motif window on
-the display in `DISPLAY` (untested with cm2).
+then `run` and `quit` at its `(prism)` prompt. Its help database is
+found; its on-line documents are not, since their resources name
+Thinking Machines' own directories, as shipped. Without `-C`, Prism
+opens its Motif window on the display in `DISPLAY` (untested with
+cm2).
 
 ## The guest network and X
 

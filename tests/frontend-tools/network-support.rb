@@ -13,7 +13,7 @@
 # hand. That disk has none of the network's files, as no disk the image
 # builder did not make has, so the session's first run, the setup run,
 # without -N, installs the generator's hostname, hosts and netmasks
-# files for the shipped configuration as the builder's setup step 8
+# files for the shipped configuration as the builder's setup step 9
 # does: it removes every /etc/hostname.* file, installs hostname as
 # /etc/hostname.le0, hosts as /etc/hosts and netmasks as /etc/netmasks,
 # each mode 0644, and checks that /etc/hostname.le0 is the only file
@@ -44,7 +44,7 @@ NETWORK_INPUTS = {
   "CM2_COLDBOOT_DISK" => "no SunOS disk is booted"
 }.freeze
 
-# The generator's network files and where setup step 8 installs them.
+# The generator's network files and where setup step 9 installs them.
 NETWORK_FILES = { "hostname" => "/etc/hostname.le0", "hosts" => "/etc/hosts",
                   "netmasks" => "/etc/netmasks" }.freeze
 
@@ -108,7 +108,7 @@ def guest_file_bytes(console, path, deadline)
   od_bytes(dumped.output)
 end
 
-# Install the network's files as setup step 8 does, all within
+# Install the network's files as setup step 9 does, all within
 # NETWORK_INSTALL_LIMIT_S, and check the outcome: /etc/hostname.le0 is
 # the only host-name file, and each file holds the generator's bytes,
 # mode 0644 and owned by root. The removal and the chmod are judged by

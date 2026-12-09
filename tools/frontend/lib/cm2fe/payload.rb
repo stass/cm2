@@ -420,6 +420,26 @@ module Cm2fe
     PRISM_NOTES = %W[prism-#{PRISM_RELEASE}.bugupdate
                      prism-#{PRISM_RELEASE}.releasenotes].freeze
 
+    # The support directory's name, the tape's, which the driver forms
+    # from $PRISM_DIR_SYM and $PRISM_DEFAULT_SYM above.
+    PRISM_SUPPORT_DIR = "prism_dir#{PRISM_RELEASE}"
+
+    # Prism's resource file in its support directory, as its tape holds
+    # it, and the one resource the image changes there: the help
+    # directory, where prism.exe reads its help database, helpfile.sde
+    # (measured: with the resource as shipped, Prism's message at start
+    # names that file in TMC's own /proj/sde/doc/help). TMC's installer
+    # sets it to help/ of the installed support directory [prism12
+    # database 1.2, "customize the Prism app-defaults file"], as this
+    # does. The installer's other edits of the file are not made
+    # (design-frontend.md section 6.9).
+    PRISM_RESOURCES = Member.new(
+      path: "#{PRISM_SUPPORT_DIR}/app-defaults/Prism", bytes: 5_894,
+      sha256: "6e12a5745a1915057209df551bb4c75241ce01dd817cdcf3248440ced25744bd"
+    )
+    PRISM_HELP_RESOURCE = "Prism.helpDir"
+    PRISM_HELP_DIR = "#{PRISM_HOME}/#{PRISM_SUPPORT_DIR}/help"
+
     # Copy the first bytes bytes of the tar archive at input, a regular
     # file of at most max_bytes that must hold that many, to output, a new
     # file, and end the copy with the two zero records that end a tar
@@ -458,6 +478,24 @@ module Cm2fe
 
         filled.gsub(symbol) { value }
       end
+    end
+
+    # text, an X resource file, with the line that sets the resource name
+    # replaced by "name: value", the line TMC's installers write. The
+    # file must have exactly one line that starts with "name:", or
+    # Failed is raised. (*Labelled choice:* the installers' sed replaces
+    # every line that starts with the name, colon or not; requiring the
+    # colon and one line is stricter, and on the pinned file the two
+    # replace the same line.)
+    def self.set_resource(text, name, value)
+      lines = text.lines
+      setting = lines.each_index.select { |index| lines[index].start_with?("#{name}:") }
+      unless setting.size == 1
+        raise Failed, "the resource file sets #{name} on #{setting.size} lines, not 1"
+      end
+
+      lines[setting.first] = "#{name}: #{value}\n"
+      lines.join
     end
 
     # ---- the SIMH tape image ----------------------------------------------

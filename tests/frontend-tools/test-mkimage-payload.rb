@@ -7,7 +7,8 @@
 # the base members' checks and their addition to the runtime tree on a
 # synthetic tar archive the host's tar extracts, the conf.c blocks'
 # extraction and pin check on synthetic text, the trees' modes and
-# their merge, the recipe's tables, and the payload's files.
+# their merge, the recipe's tables, the drivers' templates and the
+# resource file edit of the optional packages, and the payload's files.
 # test-mkimage-build.rb builds a real image.
 
 require_relative "support"
@@ -351,6 +352,30 @@ check("the C* and Prism drivers' symbols are TMC's, with the trees' paths",
         Payload::PRISM_SYMBOLS.keys.sort ==
           %w[$PRISM_DEFAULT_SYM $PRISM_DIR_SYM $X_DIR_SYM] &&
         Payload::PRISM_SYMBOLS["$PRISM_DIR_SYM"] == "/home/prism/prism_dir")
+
+# Resources: the one line that sets the resource is replaced whole, and
+# every other line is kept, a longer resource name and an X comment
+# (a line starting with "!") included; a file that sets it on no line
+# or on two is refused.
+resources = "Prism.textFont:\t\t8x13\nPrism.helpDir:\t\t/proj/sde/doc/help\n" \
+            "!Prism.helpDir:\t/old\nPrism.helpDirs:\tx\n"
+check("set_resource replaces the resource's line alone",
+      Payload.set_resource(resources, "Prism.helpDir", "/home/prism/help") ==
+        "Prism.textFont:\t\t8x13\nPrism.helpDir: /home/prism/help\n" \
+        "!Prism.helpDir:\t/old\nPrism.helpDirs:\tx\n")
+error = raised(Failed) { Payload.set_resource(resources, "Prism.editor", "vi") }
+check("set_resource refuses a file without the resource",
+      error&.message == "the resource file sets Prism.editor on 0 lines, not 1",
+      error.inspect)
+error = raised(Failed) do
+  Payload.set_resource("#{resources}Prism.helpDir: y\n", "Prism.helpDir", "z")
+end
+check("set_resource refuses a file that sets the resource twice",
+      error&.message == "the resource file sets Prism.helpDir on 2 lines, not 1",
+      error.inspect)
+check("Prism's help directory is the image's support directory's help/",
+      Payload::PRISM_HELP_DIR == "/home/prism/prism_dir1.2/help" &&
+        Payload::PRISM_RESOURCES.path == "prism_dir1.2/app-defaults/Prism")
 
 # The tapes' files: Bitsavers' burst members, by number, each pinned.
 check("the optional tapes' files are their zips' burst members, each pinned",

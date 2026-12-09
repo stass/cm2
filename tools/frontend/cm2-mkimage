@@ -1133,6 +1133,7 @@ class Build
     tars = unzip_tars(zip, Cm2fe::Payload::PRISM_FILES, work)
     prism = extract_tar(tars.fetch(:support), File.join(payload, "prism"),
                         keep_executable: true)
+    set_prism_help_dir(prism)
     extract_tar(tars.fetch(:library), File.join(prism, "lib"))
     extract_tar(tars.fetch(:man_pages), File.join(prism, "man"))
     driver = extract_tar(tars.fetch(:driver), File.join(work, "driver"),
@@ -1149,6 +1150,18 @@ class Build
                                 to: File.join(payload, "cm-examples", "prism"),
                                 shown_name: "cm-examples/prism")]
     )
+  end
+
+  # Check Prism's resource file in the tree prism against the recipe,
+  # then point Prism.helpDir at the image's help directory, as TMC's
+  # installer does (Payload::PRISM_RESOURCES).
+  def set_prism_help_dir(prism)
+    member = Cm2fe::Payload::PRISM_RESOURCES
+    path = File.join(prism, member.path)
+    Cm2fe::Payload.check_member(path, member, "the Prism tape")
+    File.binwrite(path, Cm2fe::Payload.set_resource(File.binread(path),
+                                                    Cm2fe::Payload::PRISM_HELP_RESOURCE,
+                                                    Cm2fe::Payload::PRISM_HELP_DIR))
   end
 
   # setup.sh, the base members' modes and the guest files, beside the

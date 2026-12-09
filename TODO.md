@@ -750,6 +750,20 @@ history records them.
   rest on `ptrace` in the guest), and the performance data of `cs
   -cmprofile` have not been tried; try them on an 8-bit Xvfb or Xephyr
   and record what works in the research survey.
+- **[Low] Front end: the picture checks see colormap indices, not the
+  programs' colours** (`tests/frontend-tools/test-mkimage-build.rb`
+  `screen_pixels()`). The checks of julia's and test-draw-circles'
+  pictures hash the pixel values of Xvfb's screen file, so a program
+  that drew the right indices with a broken colormap would pass. The
+  file's colormap is no help: measured with that test, both pictures
+  resolve through Xvfb's default colormap, all 256 entries the same as
+  an empty screen's, where the circles' slots 0 and 255 are both black
+  (*inference:* no window manager runs to install a program's own
+  colormap). Check the
+  colours of the programs' windows instead: read each window's
+  colormap from the host (an X client such as `xwd -id`, or a minimal
+  window manager that installs it), or from the guest with
+  OpenWindows' tools, and pin it.
 - **[Low] Front end: the exact-stamp rule for DETACH lives in the
   session, not the funnel** (`src/felink/session.c` `handle_detach()`;
   `src/frontend/funnel.c` `fe_end_time_valid()`;
@@ -1395,9 +1409,9 @@ history records them.
   files themselves. Left: (1) `-N` on `cm2 restore`, with `-O` and `-N`
   refused there too, and scenario `network`'s leg that restores with
   `-N` a paired snapshot taken without it, which come with
-  `cm2 restore` (the snapshots item above); (2) setup step 8 of the
-  image builder, which comes with `cm2-mkimage` (plan Stage 4), and the
-  two scenarios on the builder's image; (3) scenario `x11` against
+  `cm2 restore` (the snapshots item above); (2) the two scenarios on
+  the image `cm2-mkimage` builds, whose setup step 9 configures the
+  network; (3) scenario `x11` against
   XQuartz set up as `README.md` says, which checks those steps and
   §10.6's account of what an X server listening on TCP exposes.
 - **[Medium] Front panel: the manual checks of the lit picture**

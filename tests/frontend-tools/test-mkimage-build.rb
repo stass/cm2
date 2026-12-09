@@ -16,11 +16,11 @@
 # installed Paris library, and runs it under cmattach, which cold boots
 # the machine. cmattach must print the healthy attachment's lines and
 # the program the lines its header gives for an 8K machine. Then *Lisp:
-# the image's starlisp-ts band, started by the one command README.md
-# gives, attaches the machine, cold boots it, sums the processors'
-# addresses, and runs TMC's cellular automaton example from the image's
-# /cm tree, whose two grid sums must be those the research runs
-# measured.
+# the image's starlisp-ts band, started by its name, the one command
+# README.md gives, attaches the machine, cold boots it, sums the
+# processors' addresses, and runs TMC's cellular automaton example
+# from the image's /cm tree, whose two grid sums must be those the
+# research runs measured.
 #
 # When the media directory also holds the optional tapes, the image has
 # C*, CM Graphics and Prism, and the run checks them: TMC's maze
@@ -209,10 +209,11 @@ def run_paris_program(console)
                       timeout: time_bound(ATTACHED_RUN_LIMIT_S))
 end
 
-# *Lisp as a user starts it on the image: the time-sharing band by its
-# link in /usr/local/bin (README.md, "Building an image"), in the login
-# shell, whose HOME the band needs.
-START_STARLISP = "/usr/local/bin/starlisp-ts"
+# *Lisp as a user starts it on the image (README.md, "Building an
+# image"): the time-sharing band by the name of its link in
+# /usr/local/bin, which root's login shell searches (setup step 10), in
+# that shell, whose HOME the band needs.
+START_STARLISP = "starlisp-ts"
 CA_EXAMPLE = "/cm/starlisp/interpreter/f6101/cellular-automata-example.lisp"
 
 # The forms and what the starlisp-ts band prints for them on the machine
@@ -276,9 +277,10 @@ def built_from(output)
   File.read(path).lines.grep(/\Ainput /).map { |line| line.split[1] }
 end
 
-# The C* driver as the image links it, TMC's examples as it installs
-# them, and where the checks build their programs.
-CS = "/usr/local/bin/cs"
+# The C* driver by its name, which root's login shell finds in
+# /usr/local/bin, TMC's examples as the image installs them, and where
+# the checks build their programs.
+CS = "cs"
 CS_EXAMPLES = "/home/cs/examples"
 CS_WORK = "/usr/tmp"
 # A compile and link of one of TMC's examples took under 10 s on the
@@ -345,23 +347,26 @@ PRISM_LIMIT_S = 120
 
 # cs -g links Prism's library into the program, and Prism's command
 # mode, given "run" and "quit" on its standard input, runs it on the
-# machine: it prints the program's sum and the program's exit. Prism
-# also reports errors this check does not judge: that it cannot read its
-# help database, since the image keeps TMC's resources as shipped, and
-# that it cannot restore a terminal its input is not.
+# machine: it prints the program's sum and the program's exit. Its help
+# database is found where the image's resources point
+# (Payload::PRISM_HELP_DIR), so it prints nothing about it; with the
+# shipped resources Prism prints "Cannot open help database file:" and
+# the file at every start. It also reports that it cannot restore a
+# terminal its input is not, which this check does not judge.
 def run_prism(console)
   type_file(console, "#{CS_WORK}/sum.cs", PRISM_PROGRAM)
   linked = run_cs(console, "-g -o sum sum.cs")
   check("cs -g links a C* program with Prism's library", linked.status.zero?, linked.output)
   return unless linked.status.zero?
 
-  ran = console.run_command("(echo run; echo quit) | /usr/local/bin/prism -C sum",
+  ran = console.run_command("(echo run; echo quit) | prism -C sum",
                             timeout: time_bound(PRISM_LIMIT_S))
   lines = ran.output.lines(chomp: true)
   check("prism -C starts, runs the program on the machine and quits",
         ran.status.zero? && lines.include?("Welcome to Prism, Version 1.2.") &&
           lines.include?(PRISM_SUM) && lines.include?("program exited with 0"),
         ran.output)
+  check("prism finds its help database", !ran.output.include?("help database"), ran.output)
 end
 
 # ---- pictures on a private Xvfb ---------------------------------------------

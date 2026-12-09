@@ -80,6 +80,21 @@ check_sum() {
 	test "$actual" = "$2" || fail "$1: sum $actual, not $2"
 }
 
+# Replace the line stock of file, which must be its only line equal to
+# stock, with the line edited; the file keeps its owner and mode.
+# fgrep -x and awk's == compare whole lines as strings, so no character
+# of stock is a pattern; awk takes the two lines as assignments after
+# its program, as the old awk has no -v.
+replace_line() {
+	count=`fgrep -x -c "$2" $1`
+	test "$count" = 1 || fail "$1: $count lines are \"$2\", not 1"
+	awk '$0 == stock { print edited; next } { print }' \
+	    stock="$2" edited="$3" $1 >replaced || fail "cannot edit $1"
+	cp replaced $1 || fail "cannot write $1"
+	count=`fgrep -x -c "$3" $1`
+	test "$count" = 1 || fail "$1: the edit left $count lines \"$3\""
+}
+
 # Link every file of directory from into directory to, under its own name.
 link_each() {
 	for file in $1/*; do
@@ -407,8 +422,23 @@ chmod 644 /etc/hostname.le0 /etc/hosts /etc/netmasks
 test "`ls /etc/hostname.*`" = /etc/hostname.le0 ||
     fail "an interface other than le0 is configured"
 
-# 10. The payload goes; the log stays for cm2-mkimage to copy out.
-step "10: remove the payload"
+# 10. The search path: /usr/local/bin, where the CM programs are linked,
+# joins the path that root's login files set, csh's /.cshrc and sh's
+# /.profile, before the current directory ".", and the path of
+# /usr/lib/Cshrc, SunOS's sample .cshrc for new accounts, after its
+# /usr/local (design-frontend.md section 6.9). Each edit replaces the
+# stock line, which must be the only such line of its file.
+step "10: put /usr/local/bin on the search paths"
+replace_line /.cshrc 'set path=(/bin /usr/bin /usr/ucb /etc /usr/etc .)' \
+    'set path=(/bin /usr/bin /usr/ucb /etc /usr/etc /usr/local/bin .)'
+replace_line /.profile 'PATH=/bin:/usr/bin:/usr/ucb:/etc:/usr/etc:/usr/etc/install:.' \
+    'PATH=/bin:/usr/bin:/usr/ucb:/etc:/usr/etc:/usr/etc/install:/usr/local/bin:.'
+replace_line /usr/lib/Cshrc \
+    'set path = (. ~ $lpath ~/bin /usr/local /usr/ucb /usr/bin /usr/etc)' \
+    'set path = (. ~ $lpath ~/bin /usr/local /usr/local/bin /usr/ucb /usr/bin /usr/etc)'
+
+# 11. The payload goes; the log stays for cm2-mkimage to copy out.
+step "11: remove the payload"
 cd /
 rm -rf $payload || fail "cannot remove the payload"
 sync

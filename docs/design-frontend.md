@@ -5190,13 +5190,23 @@ and database `1.2`]:
   Paris library defines `CM_attach_validate` (measured: the 6.1.1
   runtime's libraries and every archive of `historical/` lack the name;
   the link fails), so the image has no `util/verify`.
-- Not done: the installer's edits of the shipped resources (the help,
+- The help directory. The shipped resource file,
+  `app-defaults/Prism`, sets `Prism.helpDir` to TMC's own
+  `/proj/sde/doc/help`, and Prism reports at every start that it
+  cannot read its help database, `helpfile.sde`, there (measured). The
+  installer replaces that resource's line with one naming `help/` of
+  the installed support directory [P12 database `1.2`, "customize the
+  Prism app-defaults file"]; the builder makes the same edit on the
+  host, to `Prism.helpDir: /home/prism/prism_dir1.2/help`, after
+  checking the file's size and SHA-256 (5,894 bytes, `6e12a574...`)
+  and that one line sets the resource.
+- Not done: the installer's other edits of the resources (the
   document and source directories, and the address the `email` command
   sends bug reports to), and its index of the on-line documents, which
-  it builds with the shipped `waisindex`. The resources stay as
-  shipped, naming TMC's own directories, so Prism's help and on-line
-  documents do not find their files; `prism -C`, its command-line mode,
-  and debugging do not use them.
+  it builds with the shipped `waisindex`. Those resources stay as
+  shipped, naming TMC's own directories, so Prism's on-line documents
+  do not find their files; `prism -C`, its command-line mode, and
+  debugging do not use them.
 
 **The CM configuration files.** The guest-configuration generator writes
 the files the runtime reads to learn its machine: the base system
@@ -5285,9 +5295,9 @@ The generated files, which the builder installs and the hash covers:
 |---|---|---|
 | `cm-base-system-config-6104` | `/etc/cm-base-system-config-6104`, with `/etc/cm-base-system-config` a symbolic link to it | the C-shell header that hands its argument to `cm-config-lookup` and exits with its status, as TMC's installer writes it [ARC611 `install/install-cm-bss`], then one line per entry, `UCODE=6104` first and every other as `KEY = value`, as the installer writes them: the directories, `COLDBOOT-PROGRAM` (the cold-boot program by the name ARC611 ships it under, `coldboot-paris`), `CONFIG-FILE-COMPILER`, `CM-CONFIGURATION-FILE`, the timesharing daemon's and NQS's entries, `BANDS-DIR`, `IMPASS-MACHINE-TYPE` and `ONLINE-MANPAGE-DIRS` (manual §16.6; *The base configuration's entries*, below) |
 | `configuration.lisp` | `/cm/configuration/configuration.lisp`, which `cm-update-config` compiles | one machine, named `cm2emu`, in the shape of TMC's sample, with its keys in the sample's order: the keys of the table above, `:host-list` with the host name at each unit's position and `nil` elsewhere, and `:clock-delay :none` (manual §16.6). The sample's `:pretty-name`, `:physical-size` and `:location` are left out (*labelled choice:* no setting fixes them) |
-| `hostname` | the host name `suninstall` is given, and `/etc/hostname.le0` (setup step 8) | the launcher configuration's host name and a line feed |
-| `netmasks` | `/etc/netmasks` (setup step 8) | `10.0.0.0`, a tab, `255.255.255.0` and a line feed: network 10's mask, so that `le0` is on slirp's 10.0.2.0/24 [SUNOS414-CD `netmasks(5)`] (section 6.14) |
-| `hosts` | `/etc/hosts` (setup step 8) | three lines, each an address, a tab, names and a line feed: `127.0.0.1` with `localhost loghost`, Sun's own line [SUNOS414-CD `etc/hosts`]; `10.0.2.15`, the guest's address on the guest network, with the host name; and `10.0.2.2`, the host's, with `host` (section 6.14) |
+| `hostname` | the host name `suninstall` is given, and `/etc/hostname.le0` (setup step 9) | the launcher configuration's host name and a line feed |
+| `netmasks` | `/etc/netmasks` (setup step 9) | `10.0.0.0`, a tab, `255.255.255.0` and a line feed: network 10's mask, so that `le0` is on slirp's 10.0.2.0/24 [SUNOS414-CD `netmasks(5)`] (section 6.14) |
+| `hosts` | `/etc/hosts` (setup step 9) | three lines, each an address, a tab, names and a line feed: `127.0.0.1` with `localhost loghost`, Sun's own line [SUNOS414-CD `etc/hosts`]; `10.0.2.15`, the guest's address on the guest network, with the host name; and `10.0.2.2`, the host's, with `host` (section 6.14) |
 | `kernel-config` | the `device cm` lines of kernel configuration `CMFE` | for each unit U, the line `device cmU at vme24d32 ? csr ADDRESS priority 3 vector cmintr VECTOR`, ADDRESS being the unit's base and VECTOR 0x83 for unit 0 and two more for each further unit, in the form of the driver's own entry [ARC611 `sys/cm.config.sun4`] |
 | `units` | the units `MAKEDEV.cm` makes nodes for (setup step 5) | the line `cmU` for each unit U |
 
@@ -5563,7 +5573,20 @@ console and in the log, on failure:
    `netmasks` as `/etc/netmasks`, each owned by root with mode 0644,
    and check that `/etc/hostname.le0` is the only file
    `ls /etc/hostname.*` lists.
-10. Remove the payload and sync.
+10. Put `/usr/local/bin`, where the CM programs are linked, on the
+    search path: in the `set path` line of root's `/.cshrc` and the
+    `PATH` line of its `/.profile` it goes before the current directory
+    `.`, and in that of `/usr/lib/Cshrc`, SunOS's sample `.cshrc` for
+    new accounts, after `/usr/local` [SUNOS414-CD `.cshrc`, `.profile`,
+    `usr/lib/Cshrc`]. The CD has no sample `.profile`, and its other
+    samples, `/usr/lib/Login` and `/usr/lib/Logout`, set no path. Each
+    edit replaces the stock line, which must be the only such line of
+    its file, and checks the result, so the step fails on a file that
+    is not the stock one, as it is on a second run. (*Labelled
+    choice:* SunOS's files do not search `/usr/local/bin`, and TMC's
+    installers leave the path to the site; the image adds it so that
+    `cs`, `prism`, the bands and the runtime's programs start by name.)
+11. Remove the payload and sync.
 
 The steps reimplement the documented procedure (research-methods §6.2;
 research survey §10, §11) in our own words. Thinking Machines' installer
@@ -5578,16 +5601,17 @@ replace, its links under `/usr/local` and `/usr/include/cm`, and its
 configuration, so that `cc -Bstatic -o prog prog.c -L/usr/local/lib
 -lparis -lm` builds a Paris program and `/usr/local/bin/cmattach` runs
 it; the four Lisp bands in `/home/cm-bands`, linked into
-`/usr/local/bin`, so that `/usr/local/bin/starlisp-ts` starts *Lisp on
-the machine; TMC's `/cm` tree, with the Lisp sources and the 6.1.1 *Lisp
-examples in `/cm/starlisp/interpreter/f6101/`, and the C/Paris examples
-in `/usr/cm/examples`; with their media, C\* 6.0.3 in `/home/cs`, so
+`/usr/local/bin`, so that `starlisp-ts` starts *Lisp on the machine;
+`/usr/local/bin` on root's search path and that of SunOS's sample
+`.cshrc` (setup step 10); TMC's `/cm` tree, with the Lisp sources and
+the 6.1.1 *Lisp examples in `/cm/starlisp/interpreter/f6101/`, and the
+C/Paris examples in `/usr/cm/examples`; with their media, C\* 6.0.3 in `/home/cs`, so
 that `cs -o prog prog.cs` builds a C\* program and `cs -sim` one for
 the simulator; CM Graphics' runtime in `/home/cm-viz-rts-2005`, so
 that `cs -o julia julia.cs -lcmsr-cs -lX11` builds a CMSR program and
 `cmdisplay-cbars` runs; and Prism 1.2 in `/home/prism`, so that `cs
--g` links Prism's library and `prism` starts; root with an empty
-password, as the measured installation sets it (decision Q5, section
+-g` links Prism's library and `prism` starts and finds its help; root
+with an empty password, as the measured installation sets it (decision Q5, section
 17.2); the configured host name; `le0` configured at 10.0.2.15/24 on
 every boot, which only a run with the guest network connects to anything
 (section 6.14); and the setup log, `/var/adm/cm2-setup.log`. Nothing runs
