@@ -53,9 +53,7 @@ takes longer.
 
 ## 2. Install
 
-All of section 2 runs in your home directory. One address below is a
-placeholder: replace `CM2_REPOSITORY_URL` with the address where cm2 is
-published.
+All of section 2 runs in your home directory.
 
 ### 2.1 cm2
 
@@ -64,7 +62,7 @@ directory:
 
 ```sh
 cd ~
-git clone CM2_REPOSITORY_URL cm2-src
+git clone https://github.com/stass/cm2.git cm2-src
 cd cm2-src
 make
 make install PREFIX=$HOME/cm2
