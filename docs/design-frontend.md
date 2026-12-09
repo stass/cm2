@@ -4747,10 +4747,16 @@ runs in the guest.
 | C* 6.0.3 tape | `cstar603.zip` | 2,615,366 bytes, `97de0fa6...` (research survey §66) | Bitsavers' mirror, `http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` | optional: C* (*The optional packages*, below) |
 | CM Graphics 2.0 tape | `graphics20.zip` | 18,754,737 bytes, `5004d063...` (research survey §66) | the same | optional: the CMSR library and the cmdisplay programs (below) |
 | Prism 1.2 tape | `prism12.zip` | 7,875,701 bytes, `13e65cfb...` | the same | optional: Prism (below) |
+| ANU's C\* exercises | `EX1.CSTAR`, `EX2.CSTAR`, `EX3.CSTAR`, `EX8.CSTAR` | 703, 488, 899 and 1,603 bytes, `8a1f9b56...`, `161aa6af...`, `a0a5ef3e...`, `4e5b29c9...` (research survey §66) | GitHub, repository `autcrock/ConnectionMachine2Exercises` at commit `3894c1a7...` | optional: the third-party programs (below) |
+| UIC's prime sieve | `primes.cs`, `primes-cs.out` | 1,994 and 1,714 bytes, `82710249...`, `01eb18ad...` (research survey §66) | its author's course pages, `https://homepages.math.uic.edu/~hanson/` | the same |
+| PARAGENESIS | `paragene.tgz` | 76,732 bytes, `a5671aac...` (research survey §66) | CMU's AI repository, `areas/genetic/ga/systems/paragene/` | the same |
+| TMC's \*Lisp simulator F19, and the \*Lisp Timesharing User's Guide | `starsim.tgz`, `usrguide.txt` | 343,334 and 9,799 bytes, `0f87d791...`, `77c9cd30...` (research survey §66) | CMU's AI repository, `lang/lisp/impl/starlisp/` | the same |
+| ANU's CM-5 \*Lisp tutorial | `tutorial.tgz` | 101,626 bytes, `1233069d...` (research survey §66) | the same, `tutorial/` | the same |
+| NESL 3.1 | `nesl.tar.gz` | 623,511 bytes, `713f50c8...` (research survey §66) | CMU's SCANDAL project, `project/scandal/public/code/nesl/` | the same |
 | launcher configuration | `-c` | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
 
 The CD image and the three CMSS archives are required; the three
-optional tapes' zips are optional. The table in the tool marks each
+optional tapes' zips and the third-party programs' files are optional. The table in the tool marks each
 medium required or optional. The steps read only required media, through one
 accessor that refuses any other, so a missing optional medium cannot
 break them: an optional medium is installed by a stage of its own that
@@ -4758,7 +4764,13 @@ runs only when the directory holds it, and when it does not, the build's
 summary and `build-info` name what was left out. The optional media's
 hashes are those of the archive's record of the files it fetched
 (`historical/archive/tmc-more/SOURCE.txt`); Bitsavers' own site refuses
-automated fetches, its mirror serves the same files.
+automated fetches, its mirror serves the same files. The third-party
+files' hashes are those of the records of `historical/sources/`, one
+directory per program, and each site serves those bytes at the address
+the tool's table gives (CMU's AI repository is
+`https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/`, its SCANDAL
+project `https://www.cs.cmu.edu/afs/cs.cmu.edu/`, ANU's exercises are
+served raw from GitHub at the commit).
 
 **Reading the inputs.** The builder knows each medium by its size and
 SHA-256, never by its file name. It lists the media directory, follows
@@ -5208,6 +5220,47 @@ and database `1.2`]:
   do not find their files; `prism -C`, its command-line mode, and
   debugging do not use them.
 
+**The third-party programs.** cm2 does not redistribute anyone's
+files: as with Thinking Machines' tapes, the user downloads each program
+from its author's public site, and the builder installs the copy it
+finds by its pinned size and SHA-256. A program is offered when a stable
+public address serves it; its licence is not the criterion, since the
+user, not cm2, makes the copy. Each file goes, as published, into its
+program's directory under `/home/examples`: a file under its published
+name, mode 0644; a tar archive compressed with gzip extracted on the
+host, its programs keeping their executable bit. The builder refuses
+anything in an archive but files and directories, and any file or
+entry whose path the program's directory already holds, so no file
+shadows another. Nothing is built (*labelled choice*): each program that builds
+needs a choice made at the time, PARAGENESIS a function and its setup
+answers, UIC's sieve a changed include, ANU's exercises 2 and 3 a
+stand-in for a lost header, so the image leaves the build to its user;
+README gives the commands. setup step 7 moves the payload's
+`examples/` into place.
+
+| Program | Files | In `/home/examples` | What research survey §66 found |
+|---|---|---|---|
+| ANU's C\* exercises, a 1991 course's | `EX1.CSTAR`, `EX2.CSTAR`, `EX3.CSTAR`, `EX8.CSTAR` | `anu-cstar/` | exercise 1 builds and runs as published; 2 and 3 include ANU's `frandom.h`, which did not survive, and ran with a stand-in of ours; 8 includes three lost ANU headers and was not run |
+| UIC's C\* prime sieve, from a course on the CM-5 | `primes.cs` and its output on a CM-5, `primes-cs.out` | `uic-primes/` | builds with its `cm/timers.h` include changed to C\* 6.0.3's `cstimer.h`, and prints the CM-5's 38 primes |
+| PARAGENESIS, a parallel version of Grefenstette's GENESIS genetic algorithm in C\* | `paragene.tgz`, the tree `PARAGENESIS/` | `paragenesis/` | builds with its makefile; its README's sample run gives the README's table |
+| TMC's \*Lisp simulator F19, CMU's copy, and TMC's \*Lisp Timesharing User's Guide | `starsim.tgz`, the tree `starsim/`; `usrguide.txt` | `starsim/` | its examples ran in the image's bands; the copy holds files the tape's `/cm/starlisp/simulator/f19` lacks, among them the examples' driver, tests and a getting-started guide |
+| ANU's CM-5 \*Lisp tutorial | `tutorial.tgz`: `tutorial.ez`, `tutorial.ps` | `starlisp-tutorial/` | its Laplace iteration runs in CM-2 \*Lisp once `defpvar`, a CM-5 form, is defined |
+| NESL 3.1 with CVL, its vector library, CMU's SCANDAL project | `nesl.tar.gz`, the tree `nesl/` | `nesl/` | not run there; on this image (measured) CVL for the CM-2 builds as published, and VCODE's interpreter, built with `const` and `__const` defined empty for SunOS's `cc`, attaches the machine and passes its test file's primitive tests until it runs out of vector memory; the front end calls `ignore-errors`, which the Lucid bands lack, and with a stand-in for it its VCODE runs fail (`TODO.md`) |
+
+Each site serves the bytes the table pins, so no program of the
+inventory is left out for want of a public source. Left out:
+
+- CMU's copy of Getting Started in \*Lisp's cellular automaton,
+  `ca_exmpl.cl`: byte for byte TMC's `cellular-automata-example.lisp`,
+  which the image's `/cm` tree holds.
+- The repositories' description files (`0.doc`, `paragene.ltv`) and
+  SCANDAL's `README` beside the NESL archive, which is the archive's
+  own `nesl/README`.
+- UIC's CM Fortran programs and job files: no CM Fortran compiler was
+  recovered (research survey §66).
+- SCANDAL's NESL algorithm library, one file per algorithm, which needs
+  NESL.
+
 **The CM configuration files.** The guest-configuration generator writes
 the files the runtime reads to learn its machine: the base system
 configuration and the machine description, `configuration.lisp`, that
@@ -5353,7 +5406,8 @@ with `cm2-xchg pack` (section 10.2):
 | `cs/`, `cs-header-links` | with C\*: its tree, and its header file's links, one line each, the link's path under `include/`, a space and its target (above) |
 | `cm-viz-rts-2005/` | with CM Graphics: its runtime's tree, less the CMSR headers |
 | `prism/` | with Prism: its tree |
-| `package-dirs` | one line: where C\*, CM Graphics and Prism go and Prism's X library directory, the paths the drivers are filled with, which setup reads so that the two cannot differ |
+| `examples/` | with any third-party program's file: one directory per program (below) |
+| `package-dirs` | one line: where C\*, CM Graphics and Prism go and Prism's X library directory, the paths the drivers are filled with, which setup reads so that the two cannot differ, and where the third-party programs go |
 
 TMC's order is followed: the base members first, then ARC611's tree
 over them (TB92 p. 1; II611 p. 3). The base list shares no path with
@@ -5559,9 +5613,10 @@ console and in the log, on failure:
    packages*, above): move its tree into place on `/home`, run
    `ranlib` on its libraries and make its links; `/usr/cm/doc` is
    made for the notes of C\* and
-   Prism, and `/usr/local/man/manl` if it is missing.
+   Prism, and `/usr/local/man/manl` if it is missing. The third-party
+   programs' `examples/` becomes `/home/examples`, with no links.
 8. Give the runtime tree, `/home/cm`, the examples, the bands and the
-   optional packages' trees to
+   optional packages' trees and `/home/examples` to
    root; give each of their directories mode 0755, since SunOS's `tar`
    gives every directory it extracts mode 2777 whatever the archive says
    (research survey §12); and give each base member the mode of the
@@ -5610,7 +5665,8 @@ that `cs -o prog prog.cs` builds a C\* program and `cs -sim` one for
 the simulator; CM Graphics' runtime in `/home/cm-viz-rts-2005`, so
 that `cs -o julia julia.cs -lcmsr-cs -lX11` builds a CMSR program and
 `cmdisplay-cbars` runs; and Prism 1.2 in `/home/prism`, so that `cs
--g` links Prism's library and `prism` starts and finds its help; root
+-g` links Prism's library and `prism` starts and finds its help; the
+third-party programs' files, as published, in `/home/examples`; root
 with an empty password, as the measured installation sets it (decision Q5, section
 17.2); the configured host name; `le0` configured at 10.0.2.15/24 on
 every boot, which only a run with the guest network connects to anything

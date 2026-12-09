@@ -307,9 +307,10 @@ Dir.mktmpdir("mkimage-media-") do |tmp|
 
   check("the tool's table names each input's file, size, hash and source, " \
         "needs the CD and the three archives, and has a stage for each " \
-        "optional tape",
+        "optional tape and an example directory for each third-party file",
         MEDIA.select(&:required).map(&:name) == %w[sunos-cd cmss61 cmss611 cmss612] &&
-          MEDIA.reject(&:required).map(&:name) == OPTIONAL_LAYOUTS.keys &&
+          MEDIA.reject(&:required).map(&:name) ==
+            OPTIONAL_LAYOUTS.keys + Cm2fe::Payload::EXAMPLES.keys &&
           OPTIONAL_LAYOUTS.values.all? { |stage| Build.private_method_defined?(stage) } &&
           MEDIA.all? { |medium| medium.sha256.match?(/\A\h{64}\z/) && medium.bytes.positive? } &&
           MEDIA.map(&:bytes).uniq.size == MEDIA.size)
@@ -327,6 +328,70 @@ check("a step reads a required medium's copy",
 error = raised(ArgumentError) { build.send(:input, "no-such-medium") }
 check("a step cannot read a medium the table does not mark required",
       error&.message == "no-such-medium is not a required medium", error.inspect)
+
+# The third-party programs: each file of the table goes to its own
+# path, under its published name, and comes from an https address.
+example_media = MEDIA.select { |medium| Cm2fe::Payload::EXAMPLES.key?(medium.name) }
+check("each third-party file has its own path and an https source",
+      example_media.map { |medium| [Cm2fe::Payload::EXAMPLES[medium.name], medium.file] }
+                   .uniq.size == example_media.size &&
+        example_media.all? do |medium|
+          medium.source.start_with?("https://") && medium.source.end_with?("/#{medium.file}")
+        end)
+
+# add_example: a file is copied under its published name, an archive
+# extracted, both into the program's directory of the payload's
+# examples/; an archive's program keeps its executable bit, and nothing
+# replaces a file already there.
+Dir.mktmpdir("mkimage-examples-") do |tmp|
+  work = File.join(tmp, "work")
+  %w[logs scratch payload source].each { |dir| FileUtils.mkdir_p(File.join(work, dir)) }
+  source = File.join(work, "source")
+  FileUtils.mkdir_p(File.join(source, "PROG", "sub"))
+  File.write(File.join(source, "PROG", "sub", "a.cs"), "a\n")
+  File.write(File.join(source, "PROG", "run"), "#!/bin/sh\n")
+  File.chmod(0o700, File.join(source, "PROG", "run"))
+  archive = File.join(work, "prog.tgz")
+  system("tar", "-czf", archive, "-C", source, "PROG", exception: true)
+  plain = File.join(work, "plain-copy")
+  File.write(plain, "text\n")
+  File.chmod(0o600, plain)
+  build = Build.new(nil, "cmfe", work)
+  payload = File.join(work, "payload")
+  scratch = File.join(work, "scratch")
+  medium = ->(name) { MEDIA.find { |known| known.name == name } }
+  build.send(:add_example, scratch, payload, medium.("starsim"), archive)
+  build.send(:add_example, scratch, payload, medium.("starlisp-ts-guide"), plain)
+  dir = File.join(payload, "examples", "starsim")
+  mode = ->(path) { File.stat(File.join(dir, path)).mode & 0o7777 }
+  check("add_example extracts an archive and copies a file into one directory",
+        Dir.children(dir).sort == %w[PROG usrguide.txt] &&
+          File.read(File.join(dir, "PROG", "sub", "a.cs")) == "a\n" &&
+          File.read(File.join(dir, "usrguide.txt")) == "text\n" &&
+          File.exist?(plain),
+        Dir.children(dir).inspect)
+  check("add_example gives files 0644, programs and directories 0755",
+        mode.("usrguide.txt") == 0o644 && mode.("PROG/sub/a.cs") == 0o644 &&
+          mode.("PROG/run") == 0o755 && mode.("PROG/sub") == 0o755 &&
+          (File.stat(dir).mode & 0o7777) == 0o755,
+        [mode.("usrguide.txt"), mode.("PROG/run")].inspect)
+  File.write(File.join(dir, "PROG", "sub", "a.cs"), "kept\n")
+  FileUtils.rm_rf(File.join(scratch, "example-starsim"))
+  error = raised(Cm2fe::Payload::Failed) do
+    build.send(:add_example, scratch, payload, medium.("starsim"), archive)
+  end
+  check("add_example refuses an archive entry the directory holds already",
+        error&.message == "\"examples/starsim/PROG\" is in the payload already" &&
+          File.read(File.join(dir, "PROG", "sub", "a.cs")) == "kept\n",
+        error.inspect)
+  FileUtils.rm_rf(File.join(scratch, "example-starlisp-ts-guide"))
+  error = raised(Cm2fe::Payload::Failed) do
+    build.send(:add_example, scratch, payload, medium.("starlisp-ts-guide"), plain)
+  end
+  check("add_example refuses a file the directory holds already",
+        error&.message == "\"examples/starsim/usrguide.txt\" is in the payload already",
+        error.inspect)
+end
 
 # A failed build's directory with the tapes' read-only directories, and a
 # symbolic link to a directory outside it, which must keep its mode.

@@ -440,6 +440,25 @@ module Cm2fe
     PRISM_HELP_RESOURCE = "Prism.helpDir"
     PRISM_HELP_DIR = "#{PRISM_HOME}/#{PRISM_SUPPORT_DIR}/help"
 
+    # The third-party programs (design-frontend.md section 6.9): the
+    # directory under EXAMPLES_HOME of each, by the name of its optional
+    # medium in cm2-mkimage's table. A program's files go, as their
+    # author published them, into its directory: a file under its
+    # published name, an archive (EXAMPLE_ARCHIVES) extracted. Nothing is
+    # built.
+    EXAMPLES_HOME = "/home/examples"
+    EXAMPLES = {
+      "anu-ex1" => "anu-cstar", "anu-ex2" => "anu-cstar",
+      "anu-ex3" => "anu-cstar", "anu-ex8" => "anu-cstar",
+      "uic-primes" => "uic-primes", "uic-primes-out" => "uic-primes",
+      "paragenesis" => "paragenesis",
+      "starsim" => "starsim", "starlisp-ts-guide" => "starsim",
+      "starlisp-tutorial" => "starlisp-tutorial",
+      "nesl" => "nesl"
+    }.freeze
+    # The published names of a tar archive compressed with gzip end so.
+    EXAMPLE_ARCHIVES = %w[.tgz .tar.gz].freeze
+
     # The largest read copy_tar_head makes at once.
     COPY_CHUNK = 1 << 20
 
@@ -471,9 +490,9 @@ module Cm2fe
     # The payload file package-dirs: one line naming, for setup.sh, where
     # C*, CM Graphics and Prism go and Prism's X library directory, the
     # paths the drivers' templates are filled with, so that the two never
-    # differ.
+    # differ, and where the third-party programs go.
     def self.package_dirs
-      "#{CSTAR_HOME} #{GRAPHICS_HOME} #{PRISM_HOME} #{PRISM_X_DIR}\n"
+      "#{CSTAR_HOME} #{GRAPHICS_HOME} #{PRISM_HOME} #{PRISM_X_DIR} #{EXAMPLES_HOME}\n"
     end
 
     # text with each symbol of symbols, a literal string, replaced by its

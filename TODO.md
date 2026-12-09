@@ -1400,6 +1400,23 @@ history records them.
   left; once built, the default is overlapped, with `-Y` for exact. Then
   re-estimate, check TMC's software (diagnostics, *Lisp) against the extra
   delay, and land the design first.
+- **[Low] Front end: NESL 3.1 on the image's CM-2** (`/home/examples/nesl`
+  as `cm2-mkimage` installs it; `docs/design-frontend.md` §6.9). On the
+  image, in a batch run, CVL's CM-2 version builds with
+  `make TOPCC='cc -O -DCM2'` in `cvl/cm2`; `vcode/` builds `vinterp`
+  against it and `-lparis` only with `const` and `__const` defined empty
+  (the shipped `y.tab.c` and `main.c` use them, SunOS's `cc` does not
+  know them). `vinterp -c -m N nesltest.vcode` attaches the machine and
+  prints its primitive tests, but stops "out of vector memory" at
+  `-m 100000` and 500,000 and "out of memory" after `float sort` at
+  4,000,000 (13 host minutes); which `-m` fits an 8K machine is not
+  known. The front end, loaded in `lisp-paris` from its shipped compiled
+  files, stops on `ignore-errors`, which Lucid's bands do not define;
+  with a macro standing in for it NESL starts, but every expression run
+  with a configuration naming the CM-2 `vinterp` ends "Error while
+  running VCODE" (not looked into: the configuration's
+  `foreground-cm2` script, its `tail +2`, the memory size). Ship it as a
+  built package once a trivial program runs on the machine.
 - **[Medium] Front end: the guest network's remaining parts**
   (`tools/frontend/cm2`, `tests/frontend-tools/test-launcher-network.rb`,
   `test-launcher-x11.rb`, `README.md`; `docs/design-frontend.md` §6.14,

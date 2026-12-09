@@ -94,7 +94,9 @@ time, and are skipped with a message when the variable is unset:
   automaton example, and removes the image; the inputs themselves are
   only read. With the optional tapes in the directory it also runs TMC's
   C* maze example, links `julia.cs` against CMSR and a C* program
-  against Prism's library, and runs that under `prism -C`.
+  against Prism's library, and runs that under `prism -C`; with the
+  third-party programs' files it also builds and runs ANU's exercises 1
+  and 2, UIC's prime sieve and PARAGENESIS and checks what they print.
 - `CM2_XVFB`: an Xvfb program, such as Homebrew's `/opt/homebrew/bin/Xvfb`
   (`brew install xorg-server`). With it the image builder's end-to-end
   test starts a private Xvfb with an 8-bit screen on a free display,
@@ -136,6 +138,12 @@ name:
 | `cstar603.zip` | optional: the C* 6.0.3 tape, 2,615,366 bytes | Bitsavers' mirror, `http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/` |
 | `graphics20.zip` | optional: the CM Graphics 2.0 tape, 18,754,737 bytes | the same |
 | `prism12.zip` | optional: the Prism 1.2 tape, 7,875,701 bytes | the same |
+| `EX1.CSTAR`, `EX2.CSTAR`, `EX3.CSTAR`, `EX8.CSTAR` | optional: ANU's C* exercises, 703, 488, 899 and 1,603 bytes | `https://raw.githubusercontent.com/autcrock/ConnectionMachine2Exercises/3894c1a7eaba5bafa2cea624ded3ceeba6608ba6/` |
+| `primes.cs`, `primes-cs.out` | optional: UIC's C* prime sieve, 1,994 bytes, and its output on a CM-5, 1,714 bytes | `https://homepages.math.uic.edu/~hanson/` |
+| `paragene.tgz` | optional: PARAGENESIS, a genetic algorithm in C*, 76,732 bytes | `https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/areas/genetic/ga/systems/paragene/` |
+| `starsim.tgz`, `usrguide.txt` | optional: TMC's *Lisp simulator F19 with its examples, 343,334 bytes, and TMC's *Lisp Timesharing User's Guide, 9,799 bytes | `https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/lisp/impl/starlisp/` |
+| `tutorial.tgz` | optional: ANU's CM-5 *Lisp tutorial, 101,626 bytes | the same, `tutorial/` |
+| `nesl.tar.gz` | optional: NESL 3.1 with CVL, 623,511 bytes | `https://www.cs.cmu.edu/afs/cs.cmu.edu/project/scandal/public/code/nesl/` |
 
 Without an optional file the build leaves its package out and says so.
 
@@ -161,7 +169,8 @@ C/Paris examples in `/usr/cm/examples`. With the optional tapes it also
 holds C* 6.0.3 in `/home/cs`, CM Graphics' CMSR library and cmdisplay
 programs in `/home/cm-viz-rts-2005`, and Prism 1.2 in `/home/prism`,
 each linked into `/usr/local` as Thinking Machines' installers link
-them. Root's password is empty.
+them, and the third-party programs' files, as their authors published
+them, in `/home/examples`. Root's password is empty.
 
 **Starting *Lisp.** Boot the image (`cm2 run -c
 tools/frontend/conf/cm2-8k.conf -g IMAGEDIR`), log in as `root` on the
@@ -232,6 +241,32 @@ found; its on-line documents are not, since their resources name
 Thinking Machines' own directories, as shipped. Without `-C`, Prism
 opens its Motif window on the display in `DISPLAY` (untested with
 cm2).
+
+**Third-party programs.** With their files in the media directory, the
+image holds, in `/home/examples`, research and course programs of the
+early 1990s as their authors published them; nothing is built. C*
+source files must end in `.cs`, so copy one before compiling it:
+
+```sh
+cd /usr/tmp
+cp /home/examples/anu-cstar/EX1.CSTAR ex1.cs
+cs -o ex1 ex1.cs && ./ex1
+```
+
+ANU's exercises 2 and 3 include ANU's `frandom.h`, which did not
+survive, and exercise 8 three other lost headers; the image builder's
+end-to-end test runs exercise 2 with a stand-in of ours, written into
+the guest (`FRANDOM_H` in `tests/frontend-tools/test-mkimage-build.rb`). UIC's
+`uic-primes/primes.cs` was written for the CM-5: change its
+`#include <cm/timers.h>` to `#include <cstimer.h>` and it builds. For
+PARAGENESIS, copy `paragenesis/PARAGENESIS` to a directory of your own,
+copy `test.fns/f6.cs` into it and run `make setup report`, `./setup`,
+`make f=f6 ga.f6`, `./ga.f6` and `./report`; its README gives the
+sample run, whose table the image reproduces. `starsim/` holds the
+portable sources of TMC's *Lisp simulator F19 and the *Lisp
+Timesharing User's Guide, `starlisp-tutorial/` ANU's CM-5 *Lisp
+tutorial, and `nesl/` NESL 3.1 with CVL, which does not run as published on
+the image (`TODO.md` says how far it gets).
 
 ## The guest network and X
 

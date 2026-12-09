@@ -51,11 +51,12 @@ exec >$log 2>&1
 
 # Where the optional packages go when the payload holds them, on /home
 # too: C*, CM Graphics' runtime under the name its tape gives it, and
-# Prism; and Prism's X library directory. The builder writes them into
-# package-dirs from the values it fills the C* and Prism drivers with
-# (cm2fe/payload.rb's package_dirs), so the two cannot differ.
-read cstar graphics prism prism_x_dir <package-dirs
-test -n "$prism_x_dir" || { echo "setup.sh: no package-dirs" >&3; exit 1; }
+# Prism; Prism's X library directory; and the third-party programs. The
+# builder writes them into package-dirs from the values it fills the C*
+# and Prism drivers with (cm2fe/payload.rb's package_dirs), so the two
+# cannot differ.
+read cstar graphics prism prism_x_dir third_party <package-dirs
+test -n "$third_party" || { echo "setup.sh: no package-dirs" >&3; exit 1; }
 
 say() {
 	echo "setup.sh: $*"
@@ -394,6 +395,13 @@ if [ -d $payload/prism ]; then
 	ln -s $prism/man/prism.1 /usr/local/man/man1/prism.1 ||
 	    fail "cannot link prism.1"
 	link_each $prism/doc /usr/cm/doc
+fi
+
+# The third-party programs, as their authors published them; nothing is
+# built or linked.
+if [ -d $payload/examples ]; then
+	mv $payload/examples $third_party || fail "cannot move the examples"
+	trees="$trees $third_party"
 fi
 
 # 8. Owner and modes. SunOS's tar gives every directory it extracts mode

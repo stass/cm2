@@ -26,8 +26,12 @@
 # C*, CM Graphics and Prism, and the run checks them: TMC's maze
 # example compiles and prints research run A's maze; TMC's julia.cs
 # links against CMSR; cs -g links a C* program with Prism's library,
-# and prism -C runs it on the machine. Each is skipped, with a message,
-# when the image lacks its package. With CM2_XVFB naming an Xvfb
+# and prism -C runs it on the machine. With C* and the third-party
+# programs' files it builds and runs ANU's exercises 1 and 2, UIC's
+# prime sieve and PARAGENESIS, and checks what each prints against what
+# research survey section 66 measured, as facts recomputed here or read
+# from the program's own README. Each is skipped, with a message, when
+# the image lacks its package. With CM2_XVFB naming an Xvfb
 # program, such as Homebrew's /opt/homebrew/bin/Xvfb from xorg-server,
 # the test starts a private Xvfb with one 8-bit screen, runs the
 # acceptance run with the guest network (-N), and checks the pictures
@@ -369,6 +373,221 @@ def run_prism(console)
   check("prism finds its help database", !ran.output.include?("help database"), ran.output)
 end
 
+# ---- the third-party programs -----------------------------------------------
+
+# The third-party programs as the image installs them (design-frontend.md
+# section 6.9), each built and run in CS_WORK as research survey section
+# 66 ran it. The runs on the primary host took 15 s or less of guest time
+# each; the bound is for a loaded host.
+EXAMPLES = "/home/examples"
+EXAMPLE_RUN_LIMIT_S = 300
+
+# The lines a C* program prints after the run time's attach banner,
+# whose second line names the machine.
+def after_banner(output)
+  lines = output.lines(chomp: true)
+  attached = lines.index { |line| line.start_with?("* Attached to ") }
+  attached ? lines.drop(attached + 2) : []
+end
+
+# Compile ANU's exercise number as exN.cs in CS_WORK, with extra cs
+# arguments, run it, and return the CommandResult of the run, or nil
+# when it did not compile.
+def run_anu_exercise(console, number, extra = "")
+  source = "ex#{number}.cs"
+  console.run_command("cp #{EXAMPLES}/anu-cstar/EX#{number}.CSTAR #{CS_WORK}/#{source}",
+                      timeout: time_bound(COMMAND_LIMIT_S))
+  built = run_cs(console, "#{extra} -o ex#{number} #{source}")
+  check("cs compiles ANU's exercise #{number}", built.status.zero?, built.output)
+  return unless built.status.zero?
+
+  console.run_command("cd #{CS_WORK} && ./ex#{number}", timeout: time_bound(EXAMPLE_RUN_LIMIT_S))
+end
+
+# ANU's exercise 1 makes a 512 by 512 shape holding i + j at position
+# (i, j) and prints its total, maximum and minimum, where they are, and
+# for each value v the number of positions that hold it, v + 1 up to 511
+# and 1023 - v above. These lines follow from the program's source; the
+# CM printed them in research run A (research survey section 66,
+# finding 2). Its total starts from a scalar the program does not set,
+# which was 0 there but need not be, so the first line is compared
+# without its total (EX1_TOTAL_LINE). Its main returns no value, so its
+# status says nothing; its output is the check.
+EX1_TOTAL_LINE = /\ATotal = -?\d+, maximum = 1022, minimum = 0\z/
+
+def ex1_lines
+  ["The coordinates of the min value are 0 0",
+   "The coordinates of the max value are 511 511",
+   *(0..1022).map { |value| "#{value}    #{value <= 511 ? value + 1 : 1023 - value}" }]
+end
+
+# ANU's exercises 2 and 3 include frandom.h, ANU's own header, which did
+# not survive. Ours, written for research run A (research survey section
+# 66, finding 2), gives each position p a deterministic value on the
+# n-th call, ((p * 7919 + n * 104729) mod 65521) / 65521, so that the
+# host can recompute a run.
+FRANDOM_H = <<~CSTAR
+  static int frandom_calls = 0;
+  double:current frandom(void)
+  {
+      int:current k;
+      frandom_calls++;
+      k = (pcoord(0) * 7919 + frandom_calls * 104729) % 65521;
+      return (double:current)k / 65521.0;
+  }
+CSTAR
+
+# The n-th frandom value of position p.
+def frandom(position, call)
+  ((position * 7919) + (call * 104_729)) % 65_521 / 65_521.0
+end
+
+# Exercise 2 draws a point (x, y) at each of 65,536 positions, x and y
+# frandom's first and second values, and prints four times the share of
+# them within distance 1 of the origin, with %g; the host count was
+# 53,655 in research run A.
+def ex2_line
+  inside = (0...65_536).count do |position|
+    x = frandom(position, 1)
+    y = frandom(position, 2)
+    Math.sqrt((x * x) + (y * y)) <= 1
+  end
+  format("%g is the value of pi", inside * 4.0 / 65_536)
+end
+
+# The primes from 16,000 to UIC's sieve's limit, 16,384.
+def uic_primes
+  (16_000..16_384).select { |n| (2..Integer.sqrt(n)).none? { |d| (n % d).zero? } }
+end
+
+# UIC's sieve over 16,384 positions, written for a CM-5, includes
+# cm/timers.h, which C* 6.0.3 for the CM-2 lacks; the tape's cstimer.h
+# declares its timer functions. With that one include changed, as in
+# research run B5 (research survey section 66, finding 4), it prints
+# "The next prime number is N" for each prime N from 16,000 to 16,384,
+# 38 of them, then its timers' comparison, which shows it ran to its
+# end. Its main returns no value, so its status says nothing.
+def check_uic_primes(console)
+  changed = console.run_command(
+    "sed 's,<cm/timers.h>,<cstimer.h>,' #{EXAMPLES}/uic-primes/primes.cs > #{CS_WORK}/uprimes.cs",
+    timeout: time_bound(COMMAND_LIMIT_S)
+  )
+  built = run_cs(console, "-o uprimes uprimes.cs")
+  check("cs compiles UIC's sieve with cstimer.h", changed.status.zero? && built.status.zero?,
+        built.output)
+  return unless built.status.zero?
+
+  ran = console.run_command("cd #{CS_WORK} && ./uprimes", timeout: time_bound(EXAMPLE_RUN_LIMIT_S))
+  printed = ran.output.scan(/^The next prime number is (\d+)\r?$/).flatten.map(&:to_i)
+  check("UIC's sieve prints the 38 primes from 16,000 to 16,384",
+        printed == uic_primes && printed.size == 38 &&
+          ran.output.include?("Comparison of CM Elapsed (Wall) and Unix Wall Timers:"),
+        printed.inspect)
+end
+
+# A row of a MEAN table of PARAGENESIS's report: generations, trials,
+# lost, converged, bias, online, offline, best and average.
+MEAN_ROW = /\A\s*\d+\s+\d+\s+\d+\s+\d+\s+[\d.]+(?:\s+[\d.e+-]+){4}\s*\z/
+
+# The rows of the first MEAN table in text, as lists of fields.
+def mean_table(text)
+  lines = text.lines(chomp: true).map { |line| line.delete("\r") }
+  start = lines.index { |line| line.strip == "MEAN" }
+  return [] unless start
+
+  lines.drop(start + 2).take_while { |line| MEAN_ROW.match?(line) }.map(&:split)
+end
+
+# PARAGENESIS's setup answers of its README's sample run: no file
+# suffix; "n", a binary rather than a floating-point representation; an
+# empty line, which setup reads after that answer without asking for it
+# (research survey section 66, finding 2); one experiment, the default;
+# 50,000 trials; a population of 8,192; and the defaults for the rest.
+PARAGENESIS_ANSWERS = ["", "n", "", "", "50000", "8192", *([""] * 13)].freeze
+PARAGENESIS_BUILD_LIMIT_S = 600
+PARAGENESIS_RUN_LIMIT_S = 600
+
+# PARAGENESIS, built with its own makefile from a copy of its tree, for
+# its test function f6, and run with its README's sample answers: its
+# report's MEAN table must be the README's, all seven rows, as in
+# research run A. Both tables are read in the guest, from the image's
+# copy of the README.
+def check_paragenesis(console)
+  dir = "#{CS_WORK}/pg"
+  copied = console.run_command("rm -rf #{dir} && cp -r #{EXAMPLES}/paragenesis/PARAGENESIS #{dir}",
+                               timeout: time_bound(COMMAND_LIMIT_S))
+  type_file(console, "#{dir}/answers", PARAGENESIS_ANSWERS.map { |answer| "#{answer}\n" }.join)
+  # The steps, each in the copy, up to the first that fails; built is the
+  # last step's result. setup's main returns no value, so its status says
+  # nothing; it must write its parameter file, in.
+  built = copied
+  ["cp test.fns/f6.cs . && make setup report", "rm -f in; ./setup < answers; test -s in",
+   "make f=f6 ga.f6"].each do |command|
+    break unless built.status.zero?
+
+    built = console.run_command("cd #{dir} && #{command}",
+                                timeout: time_bound(PARAGENESIS_BUILD_LIMIT_S))
+  end
+  check("PARAGENESIS builds with its makefile and is set up for f6", built.status.zero?,
+        built.output)
+  return unless built.status.zero?
+
+  # Neither ga's main nor report's returns a value, so their statuses
+  # say nothing; the report's table is the check.
+  ran = console.run_command("cd #{dir} && ./ga.f6 < /dev/null > ga.log 2>&1; ./report",
+                            timeout: time_bound(PARAGENESIS_RUN_LIMIT_S))
+  readme = console.run_command("cat #{dir}/README", timeout: time_bound(COMMAND_LIMIT_S))
+  want = mean_table(readme.output)
+  got = mean_table(ran.output)
+  same = want.size == 7 && got == want
+  # On a mismatch, what ga logged and the report's end, since the guest's
+  # files go with the image.
+  log = console.run_command("tail -20 #{dir}/ga.log", timeout: time_bound(COMMAND_LIMIT_S)) unless same
+  check("PARAGENESIS's report has its README's MEAN table", same,
+        "#{got.inspect}, README #{want.inspect}\nreport: #{ran.output.lines.last(20).join}" \
+        "ga.log: #{log&.output}")
+end
+
+# The third-party programs with a result in research survey section 66,
+# on an image with C*: ANU's exercises 1 and 2, UIC's sieve and
+# PARAGENESIS, each skipped, with a message, without its medium.
+THIRD_PARTY_CHECKS = [
+  ["anu-ex1", "ANU's exercise 1", :check_anu_ex1],
+  ["anu-ex2", "ANU's exercise 2", :check_anu_ex2],
+  ["uic-primes", "UIC's sieve", :check_uic_primes],
+  ["paragenesis", "PARAGENESIS", :check_paragenesis]
+].freeze
+
+def run_third_party(console, media)
+  THIRD_PARTY_CHECKS.each do |name, program, method|
+    if media.include?(name)
+      send(method, console)
+    else
+      puts "#{TEST_NAME}: skipping #{program}: the image has no #{name}"
+    end
+  end
+end
+
+def check_anu_ex1(console)
+  ran = run_anu_exercise(console, 1)
+  return unless ran
+
+  total, *rest = after_banner(ran.output)
+  check("ANU's exercise 1 prints its maximum, minimum and each value's count",
+        EX1_TOTAL_LINE.match?(total.to_s) && rest == ex1_lines,
+        [total, *rest.first(3)].inspect)
+  puts "ANU's exercise 1 printed: #{total}" if total
+end
+
+def check_anu_ex2(console)
+  type_file(console, "#{CS_WORK}/frandom.h", FRANDOM_H)
+  ran = run_anu_exercise(console, 2, "-I.")
+  return unless ran
+
+  check("ANU's exercise 2 prints the host's pi for our frandom.h",
+        after_banner(ran.output) == [ex2_line], after_banner(ran.output).inspect)
+end
+
 # ---- pictures on a private Xvfb ---------------------------------------------
 
 # The X server of the picture checks: Xvfb, the program CM2_XVFB names,
@@ -572,8 +791,10 @@ def run_optional(console, media, xvfb)
   julia = false
   if media.include?("cstar603")
     julia = run_cstar(console, media)
+    run_third_party(console, media)
   else
-    puts "#{TEST_NAME}: skipping the C*, CMSR and Prism checks: the image has no C*"
+    puts "#{TEST_NAME}: skipping the C*, CMSR, Prism and third-party checks: " \
+         "the image has no C*"
   end
   unless xvfb
     puts "#{TEST_NAME}: skipping the pictures: no Xvfb runs (CM2_XVFB unset, " \

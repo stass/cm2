@@ -393,11 +393,12 @@ check("the Graphics members are the whole part's less two manual pages, " \
         (Payload::GRAPHICS_HEADERS - Payload::GRAPHICS_MEMBERS).empty? &&
         Payload::GRAPHICS_MEMBERS.none? { |path| path.include?("2tiff") ||
                                                  path.include?("tiff2") })
-check("package-dirs names the trees and the X directory the drivers name",
+check("package-dirs names the trees, the X directory the drivers name " \
+      "and the examples' directory",
       Payload.package_dirs == "/home/cs /home/cm-viz-rts-2005 /home/prism " \
-                              "/usr/local/lib/X11R4\n" &&
+                              "/usr/local/lib/X11R4 /home/examples\n" &&
         Payload.package_dirs.split.first == Payload::CSTAR_SYMBOLS["$CSRTDIR_SYM"].delete_suffix("/lib") &&
-        Payload.package_dirs.split.last == Payload::PRISM_SYMBOLS["$X_DIR_SYM"])
+        Payload.package_dirs.split[3] == Payload::PRISM_SYMBOLS["$X_DIR_SYM"])
 check("the C* header links are in the headers' release directory",
       Payload::CSTAR_HEADER_LINKS.all? { |path, _| path.start_with?("cs/6.0.3/") })
 

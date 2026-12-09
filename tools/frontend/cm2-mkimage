@@ -18,7 +18,9 @@
 #   -m mediadir   the directory that holds the inputs (MEDIA): the SunOS
 #                 4.1.4 CD image, the Internet Archive dump (research
 #                 survey section 10), and Bitsavers' cmss61.zip,
-#                 cmss611.zip and cmss612.zip, the CM system software
+#                 cmss611.zip and cmss612.zip, the CM system software;
+#                 and, optional, the tapes of C*, CM Graphics and Prism
+#                 and the third-party programs' files
 #   -o imagedir   the directory to make, which must not exist
 #   -q qemudir    the cm2-qemu installation (default: $CM2_QEMU)
 #
@@ -141,6 +143,26 @@ TEXT
 Medium = Data.define(:name, :file, :what, :installs, :bytes, :sha256,
                      :required, :source, :known_bad)
 
+# The optional medium of the third-party program file named name
+# (Payload::EXAMPLES): what it is, and the file name, size and SHA-256
+# its author publishes it with at source.
+def example_medium(name:, what:, file:, bytes:, sha256:, source:)
+  dir = File.join(Cm2fe::Payload::EXAMPLES_HOME, Cm2fe::Payload::EXAMPLES.fetch(name))
+  Medium.new(name: name, file: file, what: what, installs: "#{what}, in #{dir}",
+             bytes: bytes, sha256: sha256, required: false, source: source, known_bad: {})
+end
+
+# Where the third-party programs are published (research survey section
+# 66 names each file this table pins): ANU's exercises in a GitHub
+# repository, at the pinned commit; UIC's sieve on its author's course
+# pages; the rest in CMU's AI repository and SCANDAL project.
+ANU_EXERCISES = "https://raw.githubusercontent.com/autcrock/ConnectionMachine2Exercises/" \
+                "3894c1a7eaba5bafa2cea624ded3ceeba6608ba6"
+UIC_PAGES = "https://homepages.math.uic.edu/~hanson"
+CMU_AI = "https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai"
+CMU_STARLISP = "#{CMU_AI}/lang/lisp/impl/starlisp"
+CMU_NESL = "https://www.cs.cmu.edu/afs/cs.cmu.edu/project/scandal/public/code/nesl"
+
 # The inputs. The CD's hashes are research survey section 10's; the
 # archives' are those of microcode-provenance.md's archive table
 # (research survey sections 11 and 12), each fetched from Bitsavers'
@@ -217,13 +239,61 @@ MEDIA = [
     required: false,
     source: "Bitsavers, http://bitsavers.trailing-edge.com/bits/ThinkingMachines/CM2/prism12.zip",
     known_bad: {}
-  )
+  ),
+  # The third-party programs, each file as its author's site serves it;
+  # their hashes are those that historical/sources records for them.
+  example_medium(name: "anu-ex1", what: "ANU's C* exercise 1",
+                 file: "EX1.CSTAR", bytes: 703,
+                 sha256: "8a1f9b56380a8380242c66b72dbf83c07ff6b3f49ef676e27f04df2b254da144",
+                 source: "#{ANU_EXERCISES}/EX1.CSTAR"),
+  example_medium(name: "anu-ex2", what: "ANU's C* exercise 2",
+                 file: "EX2.CSTAR", bytes: 488,
+                 sha256: "161aa6af86163bd9a4a550e41e981e5506e90eca1372e6fdc1f7e64a62e403f4",
+                 source: "#{ANU_EXERCISES}/EX2.CSTAR"),
+  example_medium(name: "anu-ex3", what: "ANU's C* exercise 3",
+                 file: "EX3.CSTAR", bytes: 899,
+                 sha256: "a0a5ef3ecc3e76724d959514c3101bc74aba46d88c00a6d030eab36eaf21dd61",
+                 source: "#{ANU_EXERCISES}/EX3.CSTAR"),
+  example_medium(name: "anu-ex8", what: "ANU's C* exercise 8",
+                 file: "EX8.CSTAR", bytes: 1_603,
+                 sha256: "4e5b29c91bae5663f97edd52486466a9709ba4cf42846389779bd3f67b239172",
+                 source: "#{ANU_EXERCISES}/EX8.CSTAR"),
+  example_medium(name: "uic-primes", what: "UIC's C* prime sieve",
+                 file: "primes.cs", bytes: 1_994,
+                 sha256: "82710249b8720e53874b994ea429b2959fdaa9675a2c7103c16a9440fe57b636",
+                 source: "#{UIC_PAGES}/primes.cs"),
+  example_medium(name: "uic-primes-out", what: "UIC's C* prime sieve's output on a CM-5",
+                 file: "primes-cs.out", bytes: 1_714,
+                 sha256: "01eb18ad27234fb8eec5f2b5fb8dcaa51c1cf8ac424f98b321d5a776444b5959",
+                 source: "#{UIC_PAGES}/primes-cs.out"),
+  example_medium(name: "paragenesis", what: "PARAGENESIS, a genetic algorithm in C*",
+                 file: "paragene.tgz", bytes: 76_732,
+                 sha256: "a5671aacd6f5884c38d82d71143ddbfe458a1d0822b480fc98c06150a54b7129",
+                 source: "#{CMU_AI}/areas/genetic/ga/systems/paragene/paragene.tgz"),
+  example_medium(name: "starsim", what: "TMC's *Lisp simulator F19 with its examples",
+                 file: "starsim.tgz", bytes: 343_334,
+                 sha256: "0f87d791ab1ca5e9b007692a0ed30d593f87764aeef50d9645a0cf06871c5f61",
+                 source: "#{CMU_STARLISP}/starsim.tgz"),
+  example_medium(name: "starlisp-ts-guide", what: "TMC's *Lisp Timesharing User's Guide",
+                 file: "usrguide.txt", bytes: 9_799,
+                 sha256: "77c9cd30481b6f6b93a572faf212b9a42660053994e83d827d55848052bec632",
+                 source: "#{CMU_STARLISP}/usrguide.txt"),
+  example_medium(name: "starlisp-tutorial", what: "ANU's CM-5 *Lisp tutorial",
+                 file: "tutorial.tgz", bytes: 101_626,
+                 sha256: "1233069de11d3ae67d9a01dd19125ec16f7f1c66492e61133ae1b897f252d381",
+                 source: "#{CMU_STARLISP}/tutorial/tutorial.tgz"),
+  example_medium(name: "nesl", what: "NESL 3.1 with CVL, its vector library, in sources",
+                 file: "nesl.tar.gz", bytes: 623_511,
+                 sha256: "713f50c877151732ac2cfc2f85035657fdd9bd2d91ca3ecba4544f8eb4aa6895",
+                 source: "#{CMU_NESL}/nesl.tar.gz")
 ].freeze
 
 # The stage that lays out each optional medium's package in the payload,
 # a method of Build, by the medium's name. The prepare step runs a stage
 # only when the media directory held its medium, and gives it that
-# medium's copy; nothing else reads an optional medium (Build#input).
+# medium's copy. The third-party programs' media (Payload::EXAMPLES)
+# share one stage, add_example, run the same way for each; nothing else
+# reads an optional medium (Build#input).
 OPTIONAL_LAYOUTS = {
   "cstar603" => :lay_out_cstar,
   "graphics20" => :lay_out_graphics,
@@ -781,6 +851,10 @@ class Build
       zip = @request.inputs[name]
       send(layout, scratch, payload, zip) if zip
     end
+    MEDIA.each do |medium|
+      copy = @request.inputs[medium.name]
+      add_example(scratch, payload, medium, copy) if copy && Cm2fe::Payload::EXAMPLES.key?(medium.name)
+    end
     write_payload_files(payload)
     FileUtils.rm_rf(scratch)
 
@@ -1162,6 +1236,42 @@ class Build
     File.binwrite(path, Cm2fe::Payload.set_resource(File.binread(path),
                                                     Cm2fe::Payload::PRISM_HELP_RESOURCE,
                                                     Cm2fe::Payload::PRISM_HELP_DIR))
+  end
+
+  # Put copy, the copy of the third-party program file medium, into its
+  # program's directory (Payload::EXAMPLES) in the payload's examples/,
+  # which setup.sh installs as Payload::EXAMPLES_HOME. A file goes there
+  # under its published name, mode 0644. An archive is extracted, its
+  # programs keeping their executable bit, and its top-level entries are
+  # moved there; like the tapes' archives it is known bytes, pinned by
+  # its hash, which the host's tar reads, and set_tree_modes refuses
+  # anything in it but files and directories. Nothing replaces a file
+  # already there: an entry whose path the directory holds is refused,
+  # so two files of one program cannot shadow each other.
+  def add_example(scratch, payload, medium, copy)
+    examples = File.join(payload, "examples")
+    dir = File.join(examples, Cm2fe::Payload::EXAMPLES.fetch(medium.name))
+    [examples, dir].each do |path|
+      next if File.directory?(path)
+
+      Dir.mkdir(path)
+      File.chmod(0o755, path)
+    end
+    if medium.file.end_with?(*Cm2fe::Payload::EXAMPLE_ARCHIVES)
+      tree = extract_tar(copy, File.join(scratch, "example-#{medium.name}"),
+                         keep_executable: true)
+      moves = Dir.children(tree).sort.map do |entry|
+        Cm2fe::Payload::Move.new(from: File.join(tree, entry), to: File.join(dir, entry),
+                                 shown_name: "examples/#{File.basename(dir)}/#{entry}")
+      end
+    else
+      file = File.join(scratch, "example-#{medium.name}")
+      FileUtils.cp(copy, file)
+      File.chmod(0o644, file)
+      moves = [Cm2fe::Payload::Move.new(from: file, to: File.join(dir, medium.file),
+                                        shown_name: "examples/#{File.basename(dir)}/#{medium.file}")]
+    end
+    Cm2fe::Payload.move_new_files(moves)
   end
 
   # setup.sh, the base members' modes and the guest files, beside the
