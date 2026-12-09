@@ -440,6 +440,9 @@ module Cm2fe
     PRISM_HELP_RESOURCE = "Prism.helpDir"
     PRISM_HELP_DIR = "#{PRISM_HOME}/#{PRISM_SUPPORT_DIR}/help"
 
+    # The largest read copy_tar_head makes at once.
+    COPY_CHUNK = 1 << 20
+
     # Copy the first bytes bytes of the tar archive at input, a regular
     # file of at most max_bytes that must hold that many, to output, a new
     # file, and end the copy with the two zero records that end a tar
@@ -447,7 +450,12 @@ module Cm2fe
     def self.copy_tar_head(input, output, bytes, max_bytes:)
       Files.open_input(input, max_bytes: max_bytes, nofollow: true) do |from, _|
         Files.create_exclusive(output) do |to|
-          copied = IO.copy_stream(from, to, bytes)
+          copied = 0
+          while copied < bytes
+            chunk = from.read([bytes - copied, COPY_CHUNK].min) or break
+            to.write(chunk)
+            copied += chunk.bytesize
+          end
           if copied != bytes
             raise Failed, "#{Cm2fe.shown_path(File.basename(input))} holds fewer " \
                           "than #{bytes} bytes"
