@@ -43,6 +43,7 @@ require "rbconfig"
 require "socket"
 require_relative "child"
 require_relative "shown"
+require_relative "tree"
 
 module Cm2fe
   module Panel
@@ -69,16 +70,12 @@ module Cm2fe
     # directory of the vendored three.js the viewer checks and serves.
     Programs = Struct.new(:ruby, :viewer, :threejs_dir, keyword_init: true)
 
-    # The tree this library is part of, found through the library's real
-    # path, as cm2-launcher finds its lib/.
-    TREE_DIR = File.expand_path("../../../..", __dir__)
-
     # The Programs that run the viewer: the interpreter running the
     # launcher, and the viewer and three.js from the launcher's own place
     # in the tree, each resolved to a real path and checked. No
     # environment variable and no recorded path chooses any of them.
     # Raises Refused.
-    def self.locate(tree_dir = TREE_DIR)
+    def self.locate(tree_dir = Tree::DIR)
       ruby = File.realpath(RbConfig.ruby)
       viewer_dir = File.realpath(File.join(tree_dir, "tools", "panel"))
       threejs_dir = File.realpath(File.join(tree_dir, "third_party", "threejs"))

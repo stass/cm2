@@ -28,7 +28,12 @@
 #   and no other file of the library opens a path to read it;
 # - control.rb: every report's grammar, the free-text escape, each place
 #   rule, the drop after "end", and the channel's end;
-# - child.rb: a short-lived child's output, and a signal that ends it.
+# - child.rb: a short-lived child's output, and a signal that ends it;
+# - tree.rb: an installed copy told from a source tree by its place, the
+#   cm2-emu and the configurations each one finds, and a bare
+#   configuration name told from a path by its characters alone;
+# - emu.rb: cm2-emu found through CM2_EMU, then PATH, then beside the
+#   tools, and the refusal that names where it looked.
 #
 #     ruby tests/frontend-tools/test-launcher-parts.rb
 
@@ -38,12 +43,15 @@ require "cm2fe/chain"
 require "cm2fe/child"
 require "cm2fe/clock"
 require "cm2fe/control"
+require "cm2fe/emu"
 require "cm2fe/files"
 require "cm2fe/image"
 require "cm2fe/result"
 require "cm2fe/session"
+require "cm2fe/tree"
 require "cm2fe/vector"
 require "digest"
+require "fileutils"
 require "open3"
 require "socket"
 require "timeout"
@@ -1933,5 +1941,98 @@ signals.instance_variable_set(:@queue, %w[USR1 INT])
 taken = signals.take(ending_only: true)
 check("take(ending_only) leaves SIGUSR1 queued for the loop",
       taken == ["INT"] && signals.take == ["USR1"])
+
+# ---- tree.rb and Emu.locate ------------------------------------------
+
+repo_dir = File.realpath(File.expand_path("../..", __dir__))
+check("Tree::DIR is the real path of the tree the library is in",
+      Cm2fe::Tree::DIR == repo_dir, Cm2fe::Tree::DIR)
+check("the source tree is no installed copy",
+      Cm2fe::Tree.prefix.nil?, Cm2fe::Tree.prefix)
+check("a source tree's cm2-emu is its default build's",
+      Cm2fe::Tree.emu_path ==
+        File.join(repo_dir, "build", "default", "bin", "cm2-emu"))
+Dir.mktmpdir("launcher-tree-test") do |scratch|
+  installed = File.join(scratch, "opt", "libexec", "cm2")
+  renamed = File.join(scratch, "elsewhere", "tools-copy")
+  unmarked = File.join(scratch, "src", "libexec", "cm2")
+  [installed, renamed, unmarked].each { |dir| FileUtils.mkdir_p(dir) }
+  [installed, renamed].each do |dir|
+    File.write(File.join(dir, "revision"), "unknown\n")
+  end
+  prefix = File.join(scratch, "opt")
+  check("a copy with make install's revision file is installed in the " \
+        "directory two above it, whatever the directories are called",
+        Cm2fe::Tree.prefix(installed) == prefix &&
+          Cm2fe::Tree.prefix(renamed) == scratch)
+  check("a directory without the revision file is a source tree, even " \
+        "one called libexec/cm2",
+        Cm2fe::Tree.prefix(unmarked).nil?, Cm2fe::Tree.prefix(unmarked))
+  check("an installed copy's cm2-emu is PREFIX/bin/cm2-emu",
+        Cm2fe::Tree.emu_path(installed) == File.join(prefix, "bin/cm2-emu"))
+  check("an installed copy's configurations are in PREFIX/share/cm2/conf",
+        Cm2fe::Tree.config_path("cm2-8k", installed) ==
+          File.join(prefix, "share/cm2/conf/cm2-8k.conf"))
+  check("an installed copy's revision is its revision file",
+        Cm2fe::Tree.revision_file(installed) ==
+          File.join(installed, "revision") &&
+          Cm2fe::Tree.revision_file.nil?)
+end
+shipped = Dir.children(File.join(repo_dir, "tools", "frontend", "conf"))
+             .select { |name| name.end_with?(".conf") }
+             .map { |name| name.delete_suffix(".conf") }
+named_files = shipped.all? do |name|
+  Cm2fe::Tree.config_path(name) ==
+    File.join(repo_dir, "tools", "frontend", "conf", "#{name}.conf")
+end
+check("each shipped configuration's bare name names its file in the tree",
+      !shipped.empty? && named_files, shipped)
+paths = ["cm2-8k.conf", "./cm2-8k", "conf/cm2-8k", "/tmp/cm2-8k", "",
+         "Cm2-8k", "-cm2", "cm2 8k", "a" * 65,
+         "cm2-\xff".dup.force_encoding(Encoding::UTF_8)]
+check("anything but a bare name is a path, as given",
+      paths.all? { |path| Cm2fe::Tree.config_path(path) == path },
+      paths.map { |path| Cm2fe::Tree.config_path(path) })
+Dir.mktmpdir("launcher-config-name-test") do |scratch|
+  Dir.chdir(scratch) do
+    File.write("cm2-8k", "")
+    resolved = Cm2fe::Tree.config_path("cm2-8k")
+    check("a bare name is the shipped configuration even where the " \
+          "current directory holds a file of that name",
+          resolved == File.join(repo_dir, "tools/frontend/conf/cm2-8k.conf"),
+          resolved)
+  end
+end
+
+Dir.mktmpdir("launcher-emu-test") do |scratch|
+  on_path = File.join(scratch, "path")
+  beside = File.join(scratch, "beside")
+  named = File.join(scratch, "named")
+  [on_path, beside, named].each do |dir|
+    Dir.mkdir(dir)
+    File.write(File.join(dir, "cm2-emu"), "#!/bin/sh\n")
+    File.chmod(0o755, File.join(dir, "cm2-emu"))
+  end
+  beside_emu = File.join(beside, "cm2-emu")
+  real = ->(dir) { File.realpath(File.join(dir, "cm2-emu")) }
+  found = Cm2fe::Emu.locate({ "CM2_EMU" => File.join(named, "cm2-emu"),
+                              "PATH" => on_path }, beside: beside_emu)
+  check("Emu.locate takes CM2_EMU first", found == real.call(named), found)
+  found = Cm2fe::Emu.locate({ "PATH" => "relative:#{on_path}" },
+                            beside: beside_emu)
+  check("Emu.locate takes PATH next", found == real.call(on_path), found)
+  found = Cm2fe::Emu.locate({ "PATH" => "relative:/nonexistent" },
+                            beside: beside_emu)
+  check("Emu.locate takes the cm2-emu beside the tools last",
+        found == real.call(beside), found)
+  File.chmod(0o644, beside_emu)
+  refused = raised(Cm2fe::Emu::Refused) do
+    Cm2fe::Emu.locate({ "PATH" => "/nonexistent" }, beside: beside_emu)
+  end
+  check("Emu.locate refuses a cm2-emu beside the tools that is not " \
+        "executable, naming where it looked",
+        refused&.message == "no cm2-emu on PATH or at #{beside_emu}, " \
+                            "and CM2_EMU is not set", refused&.message)
+end
 
 finish("test-launcher-parts")

@@ -1908,9 +1908,10 @@ that starts it: the image or the session, the outputs (`-o`, `-O`), the
 budget (`-M`), the fast paths (`-F`, `-n`), the strict switch (`-I`),
 pacing (`-R`), the front panel (`-P`), the guest's error log (`-l`), the
 guest network (`-N`, section 6.14) and the like (section 7.1). Where the
-host's programs are is the
-environment's: `CM2_EMU` names `cm2-emu`, and `CM2_QEMU`, or `-q`, the
-cm2-qemu installation (sections 6.8, 7.4). So one configuration file
+host's programs are is the environment's or the tools' own place:
+`cm2-emu` is the one `CM2_EMU` names, else on `PATH`, else beside the
+tools (section 7.7), and `CM2_QEMU`, or `-q`, names the cm2-qemu
+installation (sections 6.8, 7.4). So one configuration file
 serves every run of its machine on any host, and no choice of a run
 reaches it.
 
@@ -4159,8 +4160,9 @@ they serve, and ends the run:
    through the input funnel (section 10.4) and check it: its syntax,
    its `frontend.` keys, and that each `machine.` key is a name
    (section 5.7). Locate `cm2-emu`: the program the environment
-   variable `CM2_EMU` names, or else the first on `PATH`, resolved
-   to an absolute path without symbolic links (`File.realpath`). Run
+   variable `CM2_EMU` names, or else the first on `PATH`, or else the
+   one beside the tools (section 7.7), resolved to an absolute path
+   without symbolic links (`File.realpath`). Run
    `cm2-emu config` with the machine settings as `-s` flags (section
    7.1) and parse its output strictly: the version line, the
    configuration hash, each key's canonical line, the felink window
@@ -6272,7 +6274,7 @@ machine in the recording's header (section 5.3).
 | `-P port` | show the front panel: the launcher starts the front-panel viewer, which listens on 127.0.0.1 at this port, 0 for any free one, and the launcher prints the page's URL (`design-panel.md` §§6.9, 7.4) |
 | `-R` | pace modeled time to host time (`design-panel.md` §6.6) |
 | `-S sessiondir` | run on this session, creating it when it does not exist |
-| `-c config` | the launcher configuration (section 5.7) |
+| `-c config` | the launcher configuration (section 5.7): a path, or the bare name of a shipped one, such as `cm2-8k` (section 7.7) |
 | `-f` | stop at the firmware prompt instead of booting |
 | `-g imagedir` | the image: for a batch run, the base of a fresh overlay; when creating a session, the session's image |
 | `-i` | console and monitor on the terminal |
@@ -6285,8 +6287,9 @@ machine in the recording's header (section 5.3).
 | `-y symbols` | the symbol file from which the front panel's page names routines and macroinstructions, passed to `cm2-emu serve -y`; needs `-P`; `design-panel.md` §7.4 gives its default |
 
 The launcher runs the `cm2-emu` that the environment variable
-`CM2_EMU` names, or else the first on `PATH`, resolved to an absolute
-path without symbolic links (section 6.8).
+`CM2_EMU` names, or else the first on `PATH`, or else the one beside the
+tools (section 7.7), resolved to an absolute path without symbolic
+links (section 6.8).
 
 *Exit status:* 0 when the result file reads `end exit`, `qemu-status exit
 0` and `machine-status exit 0` and the launcher did not kill the machine
@@ -7140,6 +7143,79 @@ The table agrees with the decode of section 6.2: A24 space stops at
 | trace (design §9.3) | the funnel is a trace point: every access and reply can go to a trace sink without a recording |
 | load (design §9.4) | the configuration, from a file or from `-s` flags, which `cm2-emu config` prints for the launcher; its canonical text, which recordings and machine snapshots carry and which the same parser reads back (sections 5.3, 5.7, 7.1) |
 | platform (design §2.1) | in `cm2-emu`: SIGPIPE suppression on the felink, control and panel sockets, and the check that an inherited descriptor is a stream socket (section 13); `cm2-emu` spawns nothing and listens on no port |
+
+### 7.7 Installation
+
+`make install` copies cm2 into a prefix, `PREFIX`, an absolute path,
+by default `/usr/local`, and writes every file under `DESTDIR`
+prepended to its path, as a package build stages it. `PREFIX` and
+`DESTDIR` each hold only letters, digits, `.`, `_`, `+`, `-` and `/`,
+which the recipes' shell reads as themselves, and no `..` component, so
+the staged path stays under `DESTDIR`. It installs the default build,
+under umask 022 whatever the installer's, so programs are 0755, other
+files 0644 and directories 0755. The layout:
+
+| Path | What it holds |
+|---|---|
+| `PREFIX/bin` | the native tools the Makefile builds, `cm2-emu`, `cm2-assets`, `cm2-bench`, `cm2-dis` and `cm2-nano`, stripped of the debugging map that names the build's object files (`strip -S`); and relative symbolic links to the user commands in `PREFIX/libexec/cm2`: `cm2-launcher`, `cm2-mkimage`, `cm2-fetch` and `cm2-xchg` |
+| `PREFIX/libexec/cm2` | the Ruby tools in the tree's own layout: `tools/frontend/` with the four commands, `lib/cm2fe/` and `guest/`; `tools/panel/` with `cm2-panel`, `lib/cm2panel/` and `web/`; `third_party/threejs/`; and `revision`, the tree's revision as `git describe --always --dirty` printed it at install when the source is a git checkout of its own, else `unknown` |
+| `PREFIX/share/cm2/conf` | the shipped launcher configurations, one per machine (section 5.7) |
+| `PREFIX/share/doc/cm2` | `README.md`, `LICENSE`, and the notices of the third-party code linked into the native tools: SoftFloat's `COPYING.txt` as `softfloat-COPYING.txt`, and the FreeBSD SHA-256 sources' header notices in `freebsd-sha2-NOTICE.txt` |
+
+`make uninstall` removes the files the Makefile's own lists name, the
+lists `make install` writes from, and then the directories of cm2's own
+left empty. It reads nothing from the installed copy to decide what to
+remove, so no file there can make it remove another, and it removes
+what a failed install left. Both refuse to start when a directory of
+cm2's own, `libexec/cm2` and those below it, `share/cm2`,
+`share/cm2/conf` or `share/doc/cm2`, is a symbolic link, which would
+take their writes and removals elsewhere; install replaces the files
+it generates, the revision and the SHA-256 notice, rather than writing
+through what is there. A file that an earlier install wrote and the
+tree no longer has is not removed by either.
+
+Tests, test programs, research tools and the sources are not installed.
+Neither is cm2-qemu: it is built and installed from its own repository
+by its `cm2/build.sh` (section 7.4), and a run names it with `-q` or
+`CM2_QEMU`, as from the tree.
+
+**Why the tree's layout.** Every Ruby tool finds the files it needs
+through its own real path, never through an environment variable or a
+recorded path: each command its `lib/`; `cm2-mkimage` the launcher,
+`cm2-xchg`, `cm2-fetch` and `guest/setup.sh` beside it; the launcher the
+front-panel viewer and three.js, from the tree's directory
+(`design-panel.md` §7.4). Installing the same layout keeps those paths
+as they are, so an installed copy runs the code the tests run, nothing
+is rewritten at install, and no installed file names the build tree.
+The links in `PREFIX/bin` resolve to the commands' real paths, which
+the commands follow to find the rest.
+
+**The tree and an installed copy.** The front end's library knows the
+directory of the tree it is part of, four levels above `lib/cm2fe/`, as
+a real path (`Cm2fe::Tree`). Only `make install` writes a `revision`
+file there, so a directory holding one is an installed copy, of the
+prefix two levels above it, whatever the directories are called; any
+other is a source tree. Three things a user would otherwise have to name follow
+from it, so an installed copy needs no environment variable:
+
+- **`cm2-emu`.** A tool runs the `cm2-emu` that `CM2_EMU` names; else
+  the first on `PATH`; else the one beside the tools,
+  `PREFIX/bin/cm2-emu` in an installed copy and
+  `build/default/bin/cm2-emu` in a source tree. Each is resolved to an
+  absolute path without symbolic links and must be an executable file
+  (section 6.8, step 1).
+- **Configurations.** `-c` takes a path, as given, or a configuration's
+  bare name: a word of lowercase letters, digits and hyphens, with no
+  slash and no dot, such as `cm2-8k`, which names `NAME.conf` in
+  `PREFIX/share/cm2/conf` in an installed copy and in
+  `tools/frontend/conf/` in a source tree. The argument's characters
+  alone decide, never what the current directory holds, so an image
+  directory called `cm2-8k` cannot stand in for the configuration;
+  `-c ./name` names a file without a dot in the current directory.
+- **The revision.** `cm2-mkimage` records the revision of the tree it
+  runs from in the image's `build-info`: in a source tree what `git
+  describe` prints there, in an installed copy the `revision` file, so
+  a git repository that happens to hold the prefix is never asked.
 
 ## 8. Compatibility and migration
 
@@ -8338,6 +8414,21 @@ script.
   (invariant I16).
 - **Paired snapshots.** The attempt's table, the drain rule and the
   joining, against the fakes (`design-snapshot.md` §11.4).
+- **Installation.** `make install` into a staging `DESTDIR`, under umask
+  077, writes exactly the layout of section 7.7, with its modes, its
+  directories 0755 and its relative links, refuses a relative `PREFIX`
+  and a build other than the default, and installs again over itself. No
+  installed file names the build tree, and every one but the native
+  tools, Markdown and three.js is ASCII. The installed commands, run
+  with none of cm2's variables set, print their usage, `cm2-fetch -L`
+  lists the media, `cm2-xchg` packs and unpacks a file, and
+  `cm2-launcher run -c cm2-8k` and `cm2-mkimage -c cm2-8k` read the
+  shipped configuration and find the installed `cm2-emu`, from `PATH`
+  and, with the installed `bin` off it, beside the tools. `make
+  uninstall` removes everything of cm2's and keeps another program's
+  file in `bin`. The library's own rules, the installed copy told by its
+  revision file, a bare name told from a path by its characters, and the
+  order of `cm2-emu`'s lookup, are tested directly.
 
 ### 11.3 Firmware-level end-to-end tests
 

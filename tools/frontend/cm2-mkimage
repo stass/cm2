@@ -12,9 +12,9 @@
 #
 # usage: cm2-mkimage [-q qemudir] -c config -m mediadir -o imagedir
 #
-#   -c config     the launcher configuration (tools/frontend/conf/): the
-#                 machine the image is configured for, and the guest's
-#                 host name
+#   -c config     the launcher configuration, a path or the bare name of
+#                 a shipped one, such as cm2-8k: the machine the image is
+#                 configured for, and the guest's host name
 #   -m mediadir   the directory that holds the inputs (MEDIA, the table
 #                 of lib/cm2fe/media.rb): the SunOS 4.1.4 CD image, the
 #                 Internet Archive dump (research survey section 10),
@@ -39,7 +39,8 @@
 # copies take about 800 MB, and are removed when the build ends. Since
 # they are known bytes, the host's unzip, tar and gzip read the archives.
 # The launcher runs the cm2-emu that CM2_EMU names, or else the first on
-# PATH; so does this tool, for the machine's settings.
+# PATH, or else the one installed beside it; so does this tool, for the
+# machine's settings.
 #
 # The build works in OUTPUT.work.XXXXXX, a new directory of mode 0700
 # beside the output, and reaches its files by path. The output's
@@ -112,6 +113,7 @@ require "cm2fe/host"
 require "cm2fe/media"
 require "cm2fe/payload"
 require "cm2fe/shown"
+require "cm2fe/tree"
 require "cm2fe/vector"
 
 LAUNCHER = File.join(MKIMAGE_DIR, "cm2-launcher")
@@ -299,9 +301,11 @@ def parse_arguments(argv)
 end
 
 # The request with every path absolute, so that no path the user gives
-# can reach a host tool's command line looking like an option.
+# can reach a host tool's command line looking like an option, and -c's
+# bare configuration name made its file's path.
 def absolute_paths(request)
-  request.with(config_path: File.expand_path(request.config_path),
+  config_path = Cm2fe::Tree.config_path(request.config_path)
+  request.with(config_path: File.expand_path(config_path),
                output: File.expand_path(request.output),
                qemu_dir: request.qemu_dir && File.expand_path(request.qemu_dir),
                media_dir: File.expand_path(request.media_dir))
@@ -1352,10 +1356,19 @@ class Build
     raise Failed, e.message
   end
 
-  # The revision of the cm2 tree this tool runs from, as git names it,
-  # with "-dirty" when the tree has changes, or "unknown" outside a git
-  # checkout or when git prints anything but a revision (CM2_REVISION).
+  # The revision of the cm2 tree this tool runs from, or "unknown": an
+  # installed copy's is the one make install recorded, never git's, whose
+  # answer would be that of any repository holding the prefix; a source
+  # tree's is git's.
   def cm2_revision
+    recorded = Cm2fe::Tree.revision_file
+    recorded ? recorded_revision(recorded) : git_revision
+  end
+
+  # The revision as git names it, with "-dirty" when the tree has
+  # changes, or "unknown" outside a git checkout or when git prints
+  # anything but a revision (CM2_REVISION).
+  def git_revision
     out = File.join(@work, "revision")
     Cm2fe::Payload.run_tool("git", ["-C", MKIMAGE_DIR, "describe", "--always",
                                    "--dirty", "--abbrev=40"],
@@ -1366,6 +1379,14 @@ class Build
     "unknown"
   ensure
     FileUtils.rm_f(out)
+  end
+
+  # The revision in an installed copy's revision file, or "unknown".
+  def recorded_revision(path)
+    revision = Cm2fe::Files.read_input(path, max_bytes: 4096).strip
+    CM2_REVISION.match?(revision) ? revision : "unknown"
+  rescue Cm2fe::Files::Refused
+    "unknown"
   end
 
   # Remove the runs' directories, the session, the exchange disk and the

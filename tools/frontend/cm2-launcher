@@ -38,7 +38,8 @@
 #                 page's URL, which panel.url in the run directory keeps
 #   -R            pace modeled time to host time
 #   -S dir        the session directory
-#   -c config     the launcher configuration (tools/frontend/conf/)
+#   -c config     the launcher configuration: a path, or the bare name of
+#                 a shipped one, such as cm2-8k
 #   -f            stop at the firmware prompt instead of booting
 #   -g imagedir   the sealed image: the base of a batch run's overlay, or
 #                 of a new session's disk
@@ -71,12 +72,13 @@
 #                 contents are not checked
 #
 # The launcher runs the cm2-emu that CM2_EMU names, or else the first on
-# PATH. Without -i, QEMU waits for a client on the console socket in the
-# run directory, whose path the launcher prints. The run directory, which
-# keeps the logs and the "result" file, is removed after a run that ends
-# cleanly, unless -w named it or the front panel's viewer was lost or
-# killed, whose panel.log it keeps. Exit status: 0 when the run ended
-# with QEMU's normal exit and both programs exited 0, 1 otherwise.
+# PATH, or else the one installed beside it. Without -i, QEMU waits for a
+# client on the console socket in the run directory, whose path the
+# launcher prints. The run directory, which keeps the logs and the
+# "result" file, is removed after a run that ends cleanly, unless -w named
+# it or the front panel's viewer was lost or killed, whose panel.log it
+# keeps. Exit status: 0 when the run ended with QEMU's normal exit and
+# both programs exited 0, 1 otherwise.
 #
 # To watch the lights, run with -P 0 -R: a port chosen afresh for each
 # run shares its browser origin with no other local web application, and
@@ -102,6 +104,7 @@ $LOAD_PATH.unshift(File.join(File.dirname(File.realpath(__FILE__)), "lib"))
 require "cm2fe/image_seal"
 require "cm2fe/import"
 require "cm2fe/run"
+require "cm2fe/tree"
 
 # Arguments that match no form of the usage; the message, when there is
 # one, says what is wrong.
@@ -234,7 +237,8 @@ def run_request(argv)
     if blank && image_dir
 
   Cm2fe::RunRequest.new(
-    config_path: config_path, session_dir: session_dir, image_dir: image_dir,
+    config_path: Cm2fe::Tree.config_path(config_path),
+    session_dir: session_dir, image_dir: image_dir,
     blank_mib: blank && decimal(blank, "-B size", 64..4096),
     qemu_dir: single(options, "q"), run_dir: single(options, "w"),
     exchange: single(options, "x"), cdrom: single(options, "C"),
@@ -290,8 +294,11 @@ def image_seal_request(argv)
                       "-c config, or -a"
   end
 
-  Cm2fe::ImageSealRequest.new(image_dir: operands[0], session_dir: session_dir,
-                              config_path: config_path, adopt: adopt)
+  Cm2fe::ImageSealRequest.new(
+    image_dir: operands[0], session_dir: session_dir,
+    config_path: config_path && Cm2fe::Tree.config_path(config_path),
+    adopt: adopt
+  )
 end
 
 def main(argv)

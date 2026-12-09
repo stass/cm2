@@ -29,14 +29,36 @@ by side, one job per CPU; `CHECK_JOBS=N` sets the number of jobs, and
 ten times what an idle host needs; `CM2_TEST_TIME_SCALE=N` (at least 1)
 sets that factor.
 
+## Installing
+
+```sh
+make install                    # into /usr/local
+make install PREFIX=$HOME/cm2   # anywhere else; DESTDIR=DIR stages it
+make uninstall                  # with the same PREFIX and DESTDIR
+```
+
+`make install` puts the tools below in `PREFIX/bin`, the Ruby tools'
+files in `PREFIX/libexec/cm2`, the machine configurations in
+`PREFIX/share/cm2/conf` and this README in `PREFIX/share/doc/cm2`;
+`make uninstall` removes them again. An installed copy needs no
+environment variable: the commands find the `cm2-emu` installed beside
+them, and `-c` takes a shipped configuration by name, as in
+`cm2-launcher run -c cm2-8k`. The patched QEMU, cm2-qemu, is not part
+of it: build and install it from its own repository with its
+`cm2/build.sh`, and name the installation with `-q` or `CM2_QEMU`.
+`docs/design-frontend.md` §7.7 gives the details.
+
 ## Tools
 
 | Tool | What it does |
 |---|---|
+| `cm2-emu` | the emulator: boots a CM-2, serves the front end that `cm2-launcher` connects, replays recordings and prints a configuration as the launcher reads it |
 | `cm2-dis` | disassembles a microcode image, optionally with its symbol file |
 | `cm2-nano` | runs nanoinstruction test programs on the processor array |
 | `cm2-assets` | identifies and checks recovered input files |
 | `cm2-bench` | measures the engines on fixed workloads |
+| `tools/frontend/cm2-launcher` | runs the configured CM-2 with SunOS on the patched QEMU as its front end: starts `cm2-emu` and QEMU, connects them, and keeps the session's disk and guest clock; seals and imports images and sessions |
+| `tools/frontend/cm2-fetch` | downloads the installation media `cm2-mkimage` needs, checking each file's size and SHA-256 |
 | `tools/frontend/cm2-xchg` | writes and reads exchange disks, which move files to and from the SunOS guest of the full-system front end |
 | `tools/frontend/cm2-mkimage` | builds the sealed image of the full-system front end that `cm2-launcher run -g` boots: installs SunOS 4.1.4 from its CD on a new disk, answering the installer on the guest console, builds the CM driver into its kernel, and installs and configures the CM system software for the configured machine |
 
@@ -165,12 +187,16 @@ Archive publishes it under a longer name. The exact address of every
 file is in `tools/frontend/lib/cm2fe/media.rb`. Without an optional
 file the build leaves its package out and says so.
 
-With `CM2_QEMU` naming the cm2-qemu installation and `cm2-emu` built:
+With `CM2_QEMU` naming the cm2-qemu installation and cm2 installed, or
+`cm2-emu` built and `tools/frontend/cm2-mkimage` run from the tree:
 
 ```sh
-tools/frontend/cm2-mkimage -c tools/frontend/conf/cm2-8k.conf \
-    -m media -o IMAGEDIR
+cm2-mkimage -c cm2-8k -m media -o IMAGEDIR
 ```
+
+`-c cm2-8k` names the shipped configuration of the machine of 8,192
+processors, `tools/frontend/conf/cm2-8k.conf`; `-c` also takes the path
+of any launcher configuration.
 
 The builder prints each file it takes and each it ignores, with the
 reason. When an input is missing it stops before it starts, naming the
@@ -191,8 +217,8 @@ each linked into `/usr/local` as Thinking Machines' installers link
 them, and the third-party programs' files, as their authors published
 them, in `/home/examples`. Root's password is empty.
 
-**Starting *Lisp.** Boot the image (`cm2-launcher run -c
-tools/frontend/conf/cm2-8k.conf -g IMAGEDIR`), log in as `root` on the
+**Starting *Lisp.** Boot the image (`cm2-launcher run -c cm2-8k -g
+IMAGEDIR`), log in as `root` on the
 console and type
 
 ```sh

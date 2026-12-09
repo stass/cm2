@@ -16,6 +16,9 @@
 #   make bench        the array benchmarks, every workload and baseline
 #   make fuzz         build the libFuzzer targets
 #   make fuzz-run     run each fuzz target on its corpus for FUZZ_SECONDS
+#   make install      install the tools into PREFIX (/usr/local), under
+#                     DESTDIR when it is set
+#   make uninstall    remove what make install wrote
 #   make clean        remove build/
 #
 # Each configuration builds into its own directory, build/$(VARIANT).
@@ -355,7 +358,8 @@ PROGRAM_OBJS	:= $(patsubst tools/%.c,$(BUILD)/tools/%.o,$(TOOL_SRCS)) $(CM2_EMU_
 	check-engine-sources check-symbol-names check-softfloat-includes \
 	check-frontend-includes check-imports \
 	check-asan check-ubsan check-tsan check-lsan check-msan \
-	check-differential bench require-llvm fuzz fuzz-run clean
+	check-differential bench require-llvm fuzz fuzz-run install uninstall \
+	clean
 
 all: build-all
 
@@ -805,6 +809,9 @@ check-research:
 # optional tapes it runs TMC's C* maze example, links CMSR's julia.cs
 # and a C* program for Prism, and starts Prism, and with CM2_XVFB it
 # checks the pictures julia and a *Graphics demo draw.
+# test-install.rb runs make install into a staging DESTDIR, checks the
+# layout, runs the installed commands with none of cm2's variables set,
+# and runs make uninstall.
 FRONTEND_TOOL_TESTS := $(sort $(wildcard tests/frontend-tools/test-*.rb))
 RUN_FRONTEND_TOOL_TEST = sh tests/ruby-test.sh check-frontend-tools
 
@@ -1013,6 +1020,172 @@ fuzz-run: fuzz
 		    build/fuzz/corpus/$$name tests/fuzz/corpus/$$name || failed=1; \
 	done; \
 	exit $$failed
+
+# make install copies cm2 into PREFIX, with DESTDIR before every path it
+# writes (docs/design-frontend.md section 7.7):
+#
+#   bin              the native tools of the default build, stripped of
+#                    the debugging map that names the build's objects,
+#                    and relative links to the user commands in libexec
+#   libexec/cm2      the Ruby tools in the tree's own layout, by which
+#                    they find their files, and revision, the tree's
+#                    revision, which marks the copy as installed
+#   share/cm2/conf   the shipped launcher configurations
+#   share/doc/cm2    the README, the licence, and the notices of the
+#                    third-party code linked into the native tools
+#
+# make uninstall removes the files these lists name, and then the
+# directories of cm2's own left empty; it reads nothing from the
+# installed copy to decide what to remove. Only PREFIX, an absolute
+# path, DESTDIR and STRIP are settable: the links and the tools' own
+# lookups rely on the directories keeping their places under PREFIX.
+PREFIX		?= /usr/local
+DESTDIR		?=
+STRIP		?= strip
+override INSTALL_ROOT	= $(DESTDIR)$(PREFIX)
+override INSTALL_BIN	= $(INSTALL_ROOT)/bin
+override INSTALL_LIBEXEC = $(INSTALL_ROOT)/libexec/cm2
+override INSTALL_CONF	= $(INSTALL_ROOT)/share/cm2/conf
+override INSTALL_DOC	= $(INSTALL_ROOT)/share/doc/cm2
+INSTALL_COMMANDS := cm2-launcher cm2-mkimage cm2-fetch cm2-xchg
+INSTALL_SCRIPTS	:= $(addprefix tools/frontend/,$(INSTALL_COMMANDS)) \
+		   tools/panel/cm2-panel
+INSTALL_FILES	:= $(sort $(wildcard tools/frontend/lib/cm2fe/*.rb \
+		   tools/panel/lib/cm2panel/*.rb tools/panel/web/* \
+		   third_party/threejs/*.js third_party/threejs/LICENSE \
+		   third_party/threejs/SHA256SUMS \
+		   third_party/threejs/examples/jsm/*/*.js)) \
+		   tools/frontend/guest/setup.sh
+INSTALL_CONFS	:= $(sort $(wildcard tools/frontend/conf/*.conf))
+INSTALL_DOCS	:= README.md LICENSE
+# The FreeBSD SHA-256 sources carry their notices in their headers;
+# install copies each header comment into one file.
+INSTALL_SHA2_NOTICES := third_party/freebsd-sha2/sha256c.c \
+		   third_party/freebsd-sha2/sha256c_arm64.c
+INSTALL_NOTICES	:= softfloat-COPYING.txt freebsd-sha2-NOTICE.txt
+
+# PREFIX and DESTDIR reach the recipes' shell inside double quotes, so
+# each must be one word of letters, digits and . _ + - /, which the shell
+# reads as itself, and hold no ".." component, so that DESTDIR$(PREFIX)
+# stays below DESTDIR; PREFIX must be absolute.
+INSTALL_PATH_CHARS := a b c d e f g h i j k l m n o p q r s t u v w x y z \
+	A B C D E F G H I J K L M N O P Q R S T U V W X Y Z \
+	0 1 2 3 4 5 6 7 8 9 . _ + - /
+install_strip = $(if $(2),$(call install_strip,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+install_unsafe = $(or $(call install_strip,$(1),$(INSTALL_PATH_CHARS)),$(filter-out 0 1,$(words $(1))),$(findstring /../,/$(1)/))
+
+ifneq ($(filter install uninstall,$(MAKECMDGOALS)),)
+ifneq ($(VARIANT),default)
+$(error make install takes the default build, not VARIANT=$(VARIANT))
+endif
+ifneq ($(words $(PREFIX)) $(filter /%,$(PREFIX)),1 $(PREFIX))
+$(error PREFIX must be an absolute path, not "$(PREFIX)")
+endif
+ifneq ($(call install_unsafe,$(PREFIX))$(call install_unsafe,$(DESTDIR)),)
+$(error PREFIX and DESTDIR may hold only letters, digits, . _ + - and /, and no .. component)
+endif
+endif
+
+# cm2's own directories under PREFIX, those its files are in and every
+# one between them and libexec/cm2. Install and uninstall refuse one
+# that is a symbolic link, which would take their writes and removals
+# somewhere else.
+override CHECK_OWN_DIRS = \
+	for dir in libexec/cm2 share/cm2 share/cm2/conf share/doc/cm2; do \
+		if [ -L "$(INSTALL_ROOT)/$$dir" ]; then \
+			echo "make: $(INSTALL_ROOT)/$$dir is a symbolic link" >&2; \
+			exit 1; \
+		fi; \
+	done; \
+	for file in $(INSTALL_SCRIPTS) $(INSTALL_FILES); do \
+		child=$$file; parent=$${file%/*}; \
+		while [ "$$parent" != "$$child" ]; do \
+			if [ -L "$(INSTALL_LIBEXEC)/$$parent" ]; then \
+				echo "make: $(INSTALL_LIBEXEC)/$$parent is a symbolic" \
+				    "link" >&2; \
+				exit 1; \
+			fi; \
+			child=$$parent; parent=$${parent%/*}; \
+		done; \
+	done
+
+install: $(TOOLS)
+	@set -e; umask 022; \
+	$(CHECK_OWN_DIRS); \
+	install -d "$(INSTALL_BIN)" "$(INSTALL_LIBEXEC)" "$(INSTALL_CONF)" \
+	    "$(INSTALL_DOC)"; \
+	for tool in $(notdir $(TOOLS)); do \
+		install -m 0755 "$(BUILD)/bin/$$tool" "$(INSTALL_BIN)/$$tool"; \
+		$(STRIP) -S "$(INSTALL_BIN)/$$tool"; \
+		chmod 0755 "$(INSTALL_BIN)/$$tool"; \
+	done; \
+	for file in $(INSTALL_SCRIPTS) $(INSTALL_FILES); do \
+		install -d "$(INSTALL_LIBEXEC)/$${file%/*}"; \
+	done; \
+	for file in $(INSTALL_SCRIPTS); do \
+		install -m 0755 "$$file" "$(INSTALL_LIBEXEC)/$$file"; \
+	done; \
+	for file in $(INSTALL_FILES); do \
+		install -m 0644 "$$file" "$(INSTALL_LIBEXEC)/$$file"; \
+	done; \
+	for command in $(INSTALL_COMMANDS); do \
+		ln -sf "../libexec/cm2/tools/frontend/$$command" \
+		    "$(INSTALL_BIN)/$$command"; \
+	done; \
+	for file in $(INSTALL_CONFS); do \
+		install -m 0644 "$$file" "$(INSTALL_CONF)/$${file##*/}"; \
+	done; \
+	for file in $(INSTALL_DOCS); do \
+		install -m 0644 "$$file" "$(INSTALL_DOC)/$$file"; \
+	done; \
+	install -m 0644 third_party/softfloat/COPYING.txt \
+	    "$(INSTALL_DOC)/softfloat-COPYING.txt"; \
+	tmp=$$(mktemp "$${TMPDIR:-/tmp}/cm2-install.XXXXXX"); \
+	for file in $(INSTALL_SHA2_NOTICES); do \
+		echo "$$file:"; sed -n '1,/\*\//p' "$$file"; echo; \
+	done > "$$tmp"; \
+	install -m 0644 "$$tmp" "$(INSTALL_DOC)/freebsd-sha2-NOTICE.txt"; \
+	revision=unknown; \
+	if top=$$(git rev-parse --show-toplevel 2>/dev/null) && \
+	    [ "$$top" = "$$(pwd -P)" ]; then \
+		revision=$$(git describe --always --dirty --abbrev=40) || \
+		    revision=unknown; \
+	fi; \
+	printf '%s\n' "$${revision:-unknown}" > "$$tmp"; \
+	install -m 0644 "$$tmp" "$(INSTALL_LIBEXEC)/revision"; \
+	rm -f "$$tmp"; \
+	echo "installed cm2 in $(INSTALL_ROOT)"
+
+# The walk from each file's directory up to the top of libexec/cm2 tries
+# every directory on the way; rmdir fails harmlessly until a directory's
+# last entry is gone, and the walk for that entry then finds it empty.
+uninstall:
+	@set -e; \
+	$(CHECK_OWN_DIRS); \
+	for tool in $(notdir $(TOOLS)) $(INSTALL_COMMANDS); do \
+		rm -f "$(INSTALL_BIN)/$$tool"; \
+	done; \
+	for file in $(INSTALL_SCRIPTS) $(INSTALL_FILES) revision; do \
+		rm -f "$(INSTALL_LIBEXEC)/$$file"; \
+	done; \
+	for file in $(INSTALL_CONFS); do \
+		rm -f "$(INSTALL_CONF)/$${file##*/}"; \
+	done; \
+	for file in $(INSTALL_DOCS) $(INSTALL_NOTICES); do \
+		rm -f "$(INSTALL_DOC)/$$file"; \
+	done; \
+	for file in $(INSTALL_SCRIPTS) $(INSTALL_FILES); do \
+		child=$$file; parent=$${file%/*}; \
+		while [ "$$parent" != "$$child" ]; do \
+			rmdir "$(INSTALL_LIBEXEC)/$$parent" 2>/dev/null || :; \
+			child=$$parent; parent=$${parent%/*}; \
+		done; \
+	done; \
+	for dir in "$(INSTALL_LIBEXEC)" "$(INSTALL_CONF)" \
+	    "$(INSTALL_ROOT)/share/cm2" "$(INSTALL_DOC)"; do \
+		rmdir "$$dir" 2>/dev/null || :; \
+	done; \
+	echo "removed cm2 from $(INSTALL_ROOT)"
 
 clean:
 	rm -rf build

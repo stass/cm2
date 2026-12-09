@@ -19,6 +19,7 @@
 
 require_relative "child"
 require_relative "shown"
+require_relative "tree"
 
 module Cm2fe
   module Emu
@@ -48,13 +49,14 @@ module Cm2fe
                              :window_size, :am_mask, :quantum_ns,
                              keyword_init: true)
 
-    # The cm2-emu to run: the program CM2_EMU names, or else the first
-    # cm2-emu on PATH, resolved to an absolute path without symbolic
-    # links. PATH's empty and relative entries are skipped, so the
-    # current directory is never searched.
-    def self.locate(env)
+    # The cm2-emu to run: the program CM2_EMU names; else the first
+    # cm2-emu on PATH; else the program beside names, the one beside the
+    # tools (design-frontend.md section 7.7). It is resolved to an absolute
+    # path without symbolic links. PATH's empty and relative entries are
+    # skipped, so the current directory is never searched.
+    def self.locate(env, beside: Tree.emu_path)
       named = env["CM2_EMU"]
-      candidate = named && !named.empty? ? named : search_path(env)
+      candidate = named && !named.empty? ? named : search_path(env, beside)
       path = File.realpath(candidate)
       unless File.file?(path) && File.executable?(path)
         raise Refused, "#{Cm2fe.shown_path(path)} is not an executable file"
@@ -66,16 +68,17 @@ module Cm2fe
                      "#{Cm2fe.error_text(e)}"
     end
 
-    def self.search_path(env)
+    def self.search_path(env, beside)
       directories = env.fetch("PATH", "").split(":").select do |dir|
         dir.start_with?("/")
       end
       candidates = directories.map { |dir| File.join(dir, PROGRAM_NAME) }
-      found = candidates.find do |path|
+      found = (candidates + [beside]).find do |path|
         File.file?(path) && File.executable?(path)
       end
       unless found
-        raise Refused, "no #{PROGRAM_NAME} on PATH, and CM2_EMU is not set"
+        raise Refused, "no #{PROGRAM_NAME} on PATH or at " \
+                       "#{Cm2fe.shown_path(beside)}, and CM2_EMU is not set"
       end
 
       found

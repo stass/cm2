@@ -587,6 +587,12 @@ machine state (decision D30).
 | panel | `src/panel/`, `tools/panel/` | observers of a run: frames of the front-panel lights and samples of the run's statistics and microcode, written to an inherited descriptor, and pacing to host time; the viewer process (Ruby server, three.js page), which the launcher starts, and its one-way channel (`design-panel.md`, `design-panel-page.md`) | §11.4 |
 | platform | `src/platform/` | VM reservation, threads, SIMD, timers; for the felink session and the panel, sockets that raise no SIGPIPE and the check that an inherited descriptor is a stream socket | — |
 
+`make install` puts the native tools in `PREFIX/bin` and the Ruby
+tools, in the tree's own layout, in `PREFIX/libexec/cm2`, so that an
+installed copy finds its files as the tree does and needs no
+environment variable; `design-frontend.md` §7.7 gives the layout and
+how the installed tools find `cm2-emu` and the shipped configurations.
+
 A `cm2_machine_t` owns all state, so several machines can run in one
 process; differential tests run two side by side. No global mutable
 variable holds machine, tool or test state. Two kinds of process-wide
