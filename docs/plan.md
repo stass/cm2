@@ -470,8 +470,9 @@ below are that document's):
 - the guest configuration generator, in the launcher's library, whose
   files the image builder installs (§6.9, §7.1);
 - the image builder `cm2-mkimage` (it installs the base release's
-  programs that the 6.1.1 patch does not replace, then the patch's runtime
-  tree), the exchange disk tool `cm2-xchg` and the console harness
+  programs and headers that the 6.1.1 patch does not replace, then the
+  patch's runtime tree, and from the same archives TMC's Lisp bands and
+  `/cm` tree), the exchange disk tool `cm2-xchg` and the console harness
   `cm2-guest` (§6.9 to §6.12);
 - image manifests tagged with an HMAC under the per-user key, which the
   launcher's key module creates and checks, and `cm2 image-seal` (§5.4,

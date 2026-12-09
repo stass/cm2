@@ -735,11 +735,13 @@ history records them.
   repository's revision in build-info. Record it only when
   `git rev-parse --show-toplevel` is the cm2 tree itself, as cm2-qemu's
   `cm2/build.sh` does.
-- **[Low] Front end: `cm2-mkimage` finds a wrong later input only after
-  copying the earlier ones** (`tools/frontend/cm2-mkimage`
-  `take_inputs()`). Inputs are copied and hashed in turn, so a missing
-  or wrong-sized `-d` is reported after about 690 MB of copying. Open
-  each input and check its size before any is copied.
+- **[Low] Front end: no test reads the user's ARC61 apart from a full
+  build** (`tools/frontend/lib/cm2fe/payload.rb`; `docs/design-frontend.md`
+  §11, the tape reader's tests). The design's test that reads ARC61 from
+  the media directory `CM2_MEDIA_DIR` names, checks each tape file's
+  hash and every recipe member's, and takes seconds is not written; only
+  `test-mkimage-build.rb` reads the real tapes, as part of a whole
+  build.
 - **[Low] Front end: the exact-stamp rule for DETACH lives in the
   session, not the funnel** (`src/felink/session.c` `handle_detach()`;
   `src/frontend/funnel.c` `fe_end_time_valid()`;

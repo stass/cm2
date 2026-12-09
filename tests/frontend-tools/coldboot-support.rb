@@ -366,6 +366,44 @@ def halt(console, limit_s = HALT_LIMIT_S)
   console.expect(/^Halted/, timeout: deadline.seconds_left)
 end
 
+# ---- a Lisp band at the console ---------------------------------------------
+
+# A band's top-level prompt: one or more ">", each led by any number of
+# "-", then a space, at the start of a line. Lucid's debugger levels add
+# a "-" or a ">", so an error's prompt matches too and the form's output
+# check is what fails.
+LISP_PROMPT = /(?:\A|\n)(?:-*>)+ \z/
+
+# One form typed at a band's prompt: the check's name, the form, and the
+# output it must print, nil where only its return to the prompt is
+# checked.
+LispStep = Data.define(:name, :form, :output)
+
+QUIT_BAND = "(lcl:quit)"
+
+# A Lisp form's output: what the band printed between the echo of the
+# form and its next prompt, without the line feed that ends the echo.
+def lisp_output(found)
+  found.before.delete_prefix("\n")
+end
+
+# Type each of steps at the band's prompt and check its output, then
+# quit the band and wait for the shell, all within deadline. A form
+# whose prompt does not come raises the console's Timeout, which ends the
+# run.
+def run_lisp_steps(console, steps, deadline)
+  steps.each do |step|
+    console.type_line(step.form, timeout: deadline.seconds_left)
+    found = console.expect(LISP_PROMPT, timeout: deadline.seconds_left)
+    next if step.output.nil?
+
+    check("the band prints #{step.name}", lisp_output(found) == step.output,
+          "expected #{step.output.inspect}")
+  end
+  console.type_line(QUIT_BAND, timeout: deadline.seconds_left)
+  console.wait_for_prompt(timeout: deadline.seconds_left)
+end
+
 # Check the file systems and mount them at the single-user shell, the
 # run named run_name. Returns whether that worked.
 def mount_file_systems(console, run_name)

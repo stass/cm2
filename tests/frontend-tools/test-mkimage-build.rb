@@ -2,24 +2,28 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # cm2-mkimage end to end: it builds an image for the shipped machine of
-# 8,192 processors from the SunOS 4.1.4 CD that CM2_SUNOS_CD names and
-# the three CMSS archives that CM2_CMSS61_ZIP, CM2_CMSS611_ZIP and
-# CM2_CMSS612_ZIP name, with the real launcher, the build's cm2-emu and
-# the QEMU of the installation CM2_QEMU names. The test checks
-# that the tool exits 0 and leaves the image directory alone beside it,
-# holding the image, its manifest, build-info, the symbol file and the
-# console and setup logs, read-only.
+# 8,192 processors from the media directory CM2_MEDIA_DIR names, which
+# holds the SunOS 4.1.4 CD image and the three CMSS archives (or symbolic
+# links to them), with the real launcher, the build's cm2-emu and the
+# QEMU of the installation CM2_QEMU names. The test checks that the tool
+# exits 0 and leaves the image directory alone beside it, holding the
+# image, its manifest, build-info, which names each input, the symbol
+# file and the console and setup logs, read-only.
 #
 # Then the acceptance run: a batch run of the image (cm2 run -g) boots
 # multi-user, logs in as root, types a Paris program,
 # research/qemu/guest/router-narrow-rt.c, compiles it against the
 # installed Paris library, and runs it under cmattach, which cold boots
-# the machine. cmattach must print the healthy attachment's lines, the
-# program the lines its header gives for an 8K machine, and the run must
-# end cleanly.
+# the machine. cmattach must print the healthy attachment's lines and
+# the program the lines its header gives for an 8K machine. Then *Lisp:
+# the image's starlisp-ts band, started by the one command README.md
+# gives, attaches the machine, cold boots it, sums the processors'
+# addresses, and runs TMC's cellular automaton example from the image's
+# /cm tree, whose two grid sums must be those the research runs
+# measured. The run must end cleanly.
 #
-# The test is skipped when any of the five variables is unset. It takes
-# several minutes.
+# The test is skipped when either variable is unset. It takes about
+# five minutes on the primary host.
 #
 # The image and the guest's console are historical material. The output
 # lies in a private temporary directory under /tmp, which the test
@@ -31,10 +35,6 @@ require_relative "coldboot-support"
 TEST_NAME = "test-mkimage-build"
 MKIMAGE = File.join(TOOLS_DIR, "cm2-mkimage")
 CONFIG = File.join(TOOLS_DIR, "conf", "cm2-8k.conf")
-INPUTS = {
-  "-C" => "CM2_SUNOS_CD", "-b" => "CM2_CMSS61_ZIP",
-  "-t" => "CM2_CMSS611_ZIP", "-d" => "CM2_CMSS612_ZIP"
-}.freeze
 
 # The tool bounds its guest steps, 105 minutes in all; this is the guard
 # above that, after which the tool gets SIGTERM, which stops its
@@ -87,10 +87,7 @@ CMATTACH_LINES = [*ATTACH_HEADER,
 finish_unless_runnable(
   TEST_NAME,
   { "CM2_QEMU" => "no front end runs",
-    "CM2_SUNOS_CD" => "SunOS cannot be installed",
-    "CM2_CMSS61_ZIP" => "the base programs are missing",
-    "CM2_CMSS611_ZIP" => "the runtime is missing",
-    "CM2_CMSS612_ZIP" => "the driver kit is missing" }
+    "CM2_MEDIA_DIR" => "no media directory holds the inputs" }
 )
 
 # Wait for the tool to exit within MKIMAGE_LIMIT_S; past that, end it.
@@ -130,16 +127,15 @@ end
 # Build the image at output; returns whether the build succeeded.
 def build_image(scratch, output)
   started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  inputs = INPUTS.flat_map { |option, variable| [option, ENV.fetch(variable)] }
   mkimage = start_launcher(scratch, ["-q", QEMU_DIR, "-c", CONFIG, "-o", output,
-                                     *inputs],
+                                     "-m", ENV.fetch("CM2_MEDIA_DIR")],
                            env: { "CM2_EMU" => EMU, "CM2_QEMU" => nil },
                            program: MKIMAGE)
   status = wait_for_mkimage(mkimage)
   elapsed_s = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
   puts "cm2-mkimage ran for #{elapsed_s.round} s"
   mkimage.stderr.each_line do |line|
-    puts "    #{line}" if line.include?(": done in ")
+    puts "    #{line}" if line.match?(/: done in |: installed from |: not installed: /)
   end
 
   left = Dir.children(scratch).reject { |name| name.start_with?("launcher-") }
@@ -150,6 +146,8 @@ def build_image(scratch, output)
     check("only the output is left beside it", left == ["image"], left.inspect)
     check_image_directory(output) if File.directory?(output)
   end
+  image = File.join(output, "image.qcow2")
+  puts "image.qcow2 is #{File.size(image)} bytes" if File.file?(image)
   status&.success? && File.directory?(output)
 end
 
@@ -169,6 +167,8 @@ def check_image_directory(output)
   build_info = File.join(output, "build-info")
   check("build-info names no host path",
         File.file?(build_info) && !File.read(build_info).include?(SCRATCH_PARENT))
+  inputs = File.file?(build_info) ? File.read(build_info).lines.grep(/\Ainput /).size : 0
+  check("build-info names the four inputs", inputs == 4, inputs.to_s)
 end
 
 # At the root shell of the acceptance run: type the program, compile it
@@ -186,6 +186,62 @@ def run_paris_program(console)
 
   console.run_command("#{CMATTACH} #{GUEST_PROGRAM}",
                       timeout: time_bound(ATTACHED_RUN_LIMIT_S))
+end
+
+# *Lisp as a user starts it on the image: the time-sharing band by its
+# link in /usr/local/bin (README.md, "Building an image"), in the login
+# shell, whose HOME the band needs.
+START_STARLISP = "/usr/local/bin/starlisp-ts"
+CA_EXAMPLE = "/cm/starlisp/interpreter/f6101/cellular-automata-example.lisp"
+
+# The forms and what the starlisp-ts band prints for them on the machine
+# of 8,192 processors without an FPU, as research run B5 measured them
+# (historical/qemu/runs/apps-1, B5-sl8k/console.log): (cm:attach)
+# attaches the 8,192 processors in single-user mode, (*cold-boot) loads
+# the microcode's entry points and reports the machine's grid of 128 by
+# 64, and the processors' addresses sum to 0 + 1 + ... + 8,191. Then
+# TMC's cellular automaton example, the same file as run B5's
+# ca-exmpl.lisp: 9life with von Neumann's and then Moore's
+# neighbourhood, set up and run for 51 steps, leaves grids whose sums
+# are 41 and 6911 (B5-sl8k/console.log; checks/ca-ts.txt compared run
+# B5's grids with a recomputation on the host).
+STARLISP_STEPS = [
+  LispStep.new(name: "*Lisp's package", form: "(*lisp)", output: nil),
+  LispStep.new(name: "the attachment of 8,192 processors",
+               form: "(cm:attach)", output: "8192\n:SINGLE-USER"),
+  LispStep.new(name: "the cold boot of 8,192 processors in a grid of 128 " \
+                     "by 64",
+               form: "(*cold-boot)",
+               output: "\n;;; Loading microcode entrypoints hash table for " \
+                       "CM2 ...\n;;; Microcode entrypoints set for CM2.\n" \
+                       "8192\n(128 64)"),
+  LispStep.new(name: "the sum of the 8,192 processors' addresses",
+               form: "(*sum (self-address!!))", output: "33550336"),
+  LispStep.new(name: "TMC's cellular automaton example, loaded",
+               form: "(load \"#{CA_EXAMPLE}\")", output: nil),
+  *%i[neumann moore].flat_map do |neighbourhood|
+    [LispStep.new(name: "9life #{neighbourhood}", form: "(setup 9life :#{neighbourhood})",
+                  output: nil),
+     LispStep.new(name: "a step", form: "(run)", output: nil),
+     LispStep.new(name: "50 steps", form: "(run 50)", output: nil),
+     LispStep.new(name: "the #{neighbourhood} grid's sum after 51 steps",
+                  form: "(*sum *automata-grid*)",
+                  output: neighbourhood == :neumann ? "41" : "6911")]
+  end
+].freeze
+
+# The band's session, from its start to its quit, for an idle host: run
+# B5's session up to the automaton took a minute at a load average near
+# 10 on the primary host (B5-sl8k/steps.log), its cold boot 42 s.
+STARLISP_LIMIT_S = 120
+
+# At the root shell of the acceptance run: start *Lisp and run
+# STARLISP_STEPS at its prompt.
+def run_starlisp(console)
+  deadline = StepDeadline.start("the *Lisp session", STARLISP_LIMIT_S)
+  console.type_line(START_STARLISP, timeout: deadline.seconds_left)
+  console.expect(LISP_PROMPT, timeout: deadline.seconds_left)
+  run_lisp_steps(console, STARLISP_STEPS, deadline)
 end
 
 # The acceptance run: a batch run of the image, multi-user.
@@ -207,6 +263,7 @@ def acceptance_run(scratch, image)
       console.expect(/# \z/, timeout: time_bound(COMMAND_LIMIT_S))
       console.exec_shell(timeout: time_bound(COMMAND_LIMIT_S))
       attached = run_paris_program(console)
+      run_starlisp(console)
       halt(console)
       console.check_transcript
       launcher.wait(END_LIMIT_S)

@@ -4,10 +4,11 @@
 # Tests of cm2-mkimage's payload library, cm2fe/payload.rb, without QEMU
 # and without the archives: the SIMH tape reader on synthetic images
 # (records, tape marks, failed reads, a truncated image, a wrong length),
-# the base programs' checks and their addition to the runtime tree on a
+# the base members' checks and their addition to the runtime tree on a
 # synthetic tar archive the host's tar extracts, the conf.c blocks'
-# extraction and pin check on synthetic text, and the payload's modes
-# and files. test-mkimage-build.rb builds a real image.
+# extraction and pin check on synthetic text, the trees' modes and
+# their merge, the recipe's tables, and the payload's files.
+# test-mkimage-build.rb builds a real image.
 
 require_relative "support"
 require "cm2fe/guest_config"
@@ -119,19 +120,24 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
   # A synthetic runtime file, written by the host's tar from files
   # named as the tape's are, with a leading "./".
   source = File.join(dir, "source")
-  FileUtils.mkdir_p([File.join(source, "bin.sun4"), File.join(source, "etc.sun4")])
+  FileUtils.mkdir_p([File.join(source, "bin.sun4"), File.join(source, "etc.sun4"),
+                     File.join(source, "include", "cm")])
   File.write(File.join(source, "bin.sun4", "prog"), "a program\n")
   File.write(File.join(source, "etc.sun4", "daemon"), "a daemon\n")
   File.write(File.join(source, "etc.sun4", "other"), "not listed\n")
+  File.write(File.join(source, "include", "cm", "head.h"), "/* the base */\n")
   archive = File.join(dir, "runtime-file.tar")
   Payload.run_tool("tar", ["-cf", archive, "-C", source, "./bin.sun4/prog",
-                           "./etc.sun4/daemon", "./etc.sun4/other"],
+                           "./etc.sun4/daemon", "./etc.sun4/other",
+                           "./include/cm/head.h"],
                    log: File.join(dir, "tar.log"))
   members = [
     Payload::BaseMember.new(path: "bin.sun4/prog", mode: 0o755, bytes: 10,
                             sha256: Digest::SHA256.hexdigest("a program\n")),
     Payload::BaseMember.new(path: "etc.sun4/daemon", mode: 0o555, bytes: 9,
-                            sha256: Digest::SHA256.hexdigest("a daemon\n"))
+                            sha256: Digest::SHA256.hexdigest("a daemon\n")),
+    Payload::BaseMember.new(path: "include/cm/head.h", mode: 0o644, bytes: 15,
+                            sha256: Digest::SHA256.hexdigest("/* the base */\n"))
   ]
 
   base = File.join(dir, "base")
@@ -141,9 +147,10 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
                    log: File.join(dir, "tar.log"))
   check("the host's tar extracts only the listed members",
         Dir.glob("**/*", base: base).sort ==
-          %w[bin.sun4 bin.sun4/prog etc.sun4 etc.sun4/daemon])
+          %w[bin.sun4 bin.sun4/prog etc.sun4 etc.sun4/daemon include include/cm
+             include/cm/head.h])
   check("an extracted member of its size and hash passes",
-        raised(Failed) { Payload.check_member(File.join(base, "bin.sun4/prog"), members[0]) }.nil?)
+        raised(Failed) { Payload.check_member(File.join(base, "bin.sun4/prog"), members[0], "tape 1's runtime file") }.nil?)
 
   {
     "a member of another size" =>
@@ -151,16 +158,16 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
     "a member with another hash" =>
       [members[0].with(sha256: "0" * 64), "its SHA-256 is not the recipe's #{'0' * 64}"],
     "a member the archive lacks" =>
-      [members[0].with(path: "bin.sun4/missing"), "not in the runtime file"]
+      [members[0].with(path: "bin.sun4/missing"), "missing"]
   }.each do |name, (member, message)|
-    error = raised(Failed) { Payload.check_member(File.join(base, member.path), member) }
+    error = raised(Failed) { Payload.check_member(File.join(base, member.path), member, "tape 1's runtime file") }
     check("#{name} is refused",
-          error&.message == "base program #{member.path}: #{message}",
+          error&.message == "#{member.path} of tape 1's runtime file: #{message}",
           error.inspect)
   end
   link = File.join(dir, "link")
   File.symlink(File.join(base, "bin.sun4/prog"), link)
-  error = raised(Failed) { Payload.check_member(link, members[0]) }
+  error = raised(Failed) { Payload.check_member(link, members[0], "tape 1's runtime file") }
   check("a symbolic link to the right bytes is refused",
         error&.message&.include?("not a regular file"), error.inspect)
 
@@ -171,20 +178,22 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
   error = raised(Failed) { Payload.add_base_members(base, runtime, members) }
   check("a base program the runtime tree holds too is refused, and " \
         "nothing moves",
-        error&.message == "base program bin.sun4/prog is in the runtime " \
+        error&.message == "base member bin.sun4/prog is in the runtime " \
                           "tree too" &&
           File.exist?(File.join(base, "etc.sun4/daemon")), error.inspect)
 
   File.delete(File.join(runtime, "bin.sun4", "prog"))
   Payload.add_base_members(base, runtime, members)
-  check("the base programs join the runtime tree",
+  check("the base members join the runtime tree, a header of the tape's " \
+        "include/cm/ in the tree's include/",
         File.read(File.join(runtime, "bin.sun4", "prog")) == "a program\n" &&
-          File.read(File.join(runtime, "etc.sun4", "daemon")) == "a daemon\n")
+          File.read(File.join(runtime, "etc.sun4", "daemon")) == "a daemon\n" &&
+          File.read(File.join(runtime, "include", "head.h")) == "/* the base */\n")
 
   File.write(File.join(runtime, "include", "header.h"), "/* a header */\n")
   File.chmod(0o777, File.join(runtime, "include", "header.h"))
   File.chmod(0o700, File.join(runtime, "include"))
-  Payload.set_runtime_modes(runtime)
+  Payload.set_tree_modes(runtime, Payload::PROGRAM_DIRS)
   modes = %w[bin.sun4/prog etc.sun4/daemon include/header.h include].to_h do |path|
     [path, File.stat(File.join(runtime, path)).mode & 0o7777]
   end
@@ -194,30 +203,94 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
         modes.inspect)
   File.write(File.join(runtime, "include", ".hidden"), "a dotfile\n")
   File.chmod(0o777, File.join(runtime, "include", ".hidden"))
-  Payload.set_runtime_modes(runtime)
+  Payload.set_tree_modes(runtime, Payload::PROGRAM_DIRS)
   check("a dotfile gets its mode too",
         (File.stat(File.join(runtime, "include", ".hidden")).mode & 0o777) == 0o644)
   File.symlink("header.h", File.join(runtime, "include", "link.h"))
-  error = raised(Failed) { Payload.set_runtime_modes(runtime) }
+  error = raised(Failed) { Payload.set_tree_modes(runtime, Payload::PROGRAM_DIRS) }
   check("a runtime tree with a symbolic link is refused",
         error&.message&.include?("include/link.h"), error.inspect)
 
-  check("base-modes lists each program's mode and path",
-        Payload.base_modes(members) == "0755 bin.sun4/prog\n0555 etc.sun4/daemon\n")
-  check("base-modes covers the recipe's 41 programs",
-        Payload.base_modes.lines.size == 41 &&
-          Payload::BASE_MEMBERS.map(&:path).uniq.size == 41)
+  check("base-modes lists each member's mode and path in the tree",
+        Payload.base_modes(members) ==
+          "0755 bin.sun4/prog\n0555 etc.sun4/daemon\n0644 include/head.h\n")
+  check("base-modes covers the recipe's 41 programs and 31 headers",
+        Payload::BASE_PROGRAMS.size == 41 && Payload::BASE_HEADERS.size == 31 &&
+          Payload.base_modes.lines.size == 72 &&
+          Payload::BASE_MEMBERS.map { |member| Payload.tree_path(member.path) }.uniq.size == 72 &&
+          Payload::BASE_HEADERS.all? { |member| member.path.start_with?("include/cm/") })
 
-  # The design's table of the base programs (design-frontend.md section
-  # 6.9) and the recipe's must agree row for row.
+  # The design's tables of the base programs and headers
+  # (design-frontend.md section 6.9) and the recipe's must agree row for
+  # row.
   design = File.read(File.expand_path("../../docs/design-frontend.md", __dir__))
-  table = design.scan(/^\| `((?:bin|etc)\.sun4\/[^`]+)` \| (0[0-7]{3}) \| ([\d,]+) \| `(\h{64})` \|$/)
+  table = design.scan(/^\| `((?:bin\.sun4|etc\.sun4|include\/cm)\/[^`]+)` \| (0[0-7]{3}) \| ([\d,]+) \| `(\h{64})` \|$/)
                 .map do |path, mode, bytes, sha256|
     Payload::BaseMember.new(path:, mode: Integer(mode, 8),
                             bytes: Integer(bytes.delete(","), 10), sha256:)
   end
-  check("the design's table of base programs is the recipe's",
+  check("the design's tables of base programs and headers are the recipe's",
         table == Payload::BASE_MEMBERS, "#{table.size} rows in the design")
+
+  # set_tree_modes on a tree of read-only directories, as the tapes'
+  # tar archives make them: every directory, the top one included,
+  # becomes 0755 and every file 0644 when no directory holds programs.
+  tree = File.join(dir, "tree")
+  FileUtils.mkdir_p(File.join(tree, "sub", "deeper"))
+  File.write(File.join(tree, "sub", "deeper", "file.lisp"), "(the base)\n")
+  File.write(File.join(tree, "top.lisp"), "(the top)\n")
+  File.chmod(0o555, File.join(tree, "sub", "deeper"))
+  File.chmod(0o555, File.join(tree, "sub"))
+  File.chmod(0o555, tree)
+  Payload.set_tree_modes(tree)
+  modes = ["", "sub", "sub/deeper", "sub/deeper/file.lisp", "top.lisp"].to_h do |path|
+    [path, File.stat(File.join(tree, path)).mode & 0o7777]
+  end
+  check("set_tree_modes opens read-only directories, the top one too",
+        modes == { "" => 0o755, "sub" => 0o755, "sub/deeper" => 0o755,
+                   "sub/deeper/file.lisp" => 0o644, "top.lisp" => 0o644 },
+        modes.inspect)
+
+  # merge_tree: a patch tree over the tree, as ARC611's copy goes over a
+  # base release's.
+  patch = File.join(dir, "patch")
+  FileUtils.mkdir_p([File.join(patch, "sub", "deeper"), File.join(patch, "new", "dir")])
+  File.write(File.join(patch, "sub", "deeper", "file.lisp"), "(the patch)\n")
+  File.write(File.join(patch, "sub", "added.lisp"), "(added)\n")
+  File.write(File.join(patch, "new", "dir", "file"), "(new)\n")
+  Payload.merge_tree(patch, tree)
+  check("merge_tree puts the patch's files over the tree's, adds the " \
+        "others, and moves a new directory whole",
+        File.read(File.join(tree, "sub", "deeper", "file.lisp")) == "(the patch)\n" &&
+          File.read(File.join(tree, "sub", "added.lisp")) == "(added)\n" &&
+          File.read(File.join(tree, "new", "dir", "file")) == "(new)\n" &&
+          File.read(File.join(tree, "top.lisp")) == "(the top)\n" &&
+          Dir.children(patch).sort == %w[sub] &&
+          Dir.glob("**/*", base: patch).none? { |path| File.file?(File.join(patch, path)) })
+  clash = File.join(dir, "clash")
+  FileUtils.mkdir_p(File.join(clash, "top.lisp"))
+  error = raised(Failed) { Payload.merge_tree(clash, tree) }
+  check("merge_tree refuses a directory in a file's place",
+        error&.message&.include?("\"top.lisp\": a file and a directory") &&
+          File.file?(File.join(tree, "top.lisp")), error.inspect)
+  File.symlink("top.lisp", File.join(patch, "link"))
+  error = raised(Failed) { Payload.merge_tree(patch, tree) }
+  check("merge_tree refuses a symbolic link",
+        error&.message&.include?("\"link\", neither a file nor a directory") &&
+          !File.symlink?(File.join(tree, "link")), error.inspect)
+
+  # The tape files: each tape's image is in the table, each name is
+  # given once, and the files the layout reads are there.
+  check("each tape file names a tape image of the table, and a name once",
+        Payload::TAPE_FILES.all? do |file|
+          Payload::TAPE_IMAGES.any? { |tape| tape.number == file.tape }
+        end && Payload::TAPE_FILES.map(&:name).uniq.size == Payload::TAPE_FILES.size &&
+          %w[runtime-file cm-required examples bands cm-optional].all? do |name|
+            Payload::TAPE_FILES.any? { |file| file.name == name }
+          end)
+  check("the bands are the four of research survey section 17.1, programs",
+        Payload::BANDS.map(&:path) == %w[starlisp starlisp-ts starlisp-simulator lisp-paris] &&
+          Payload::BANDS.all? { |band| band.mode == 0o755 })
 
   config = File.join(dir, "config")
   files = [Cm2fe::GuestConfig::GuestFile.new("units", "cm0\n"),
@@ -239,12 +312,12 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
   listed = File.join(dir, "listed")
   Payload.run_tool("tar", ["-tf", archive], out: listed, log: File::NULL)
   check("a host tool's output goes to a new file of mode 0600",
-        File.read(listed).lines.size == 3 &&
+        File.read(listed).lines.size == 4 &&
           (File.stat(listed).mode & 0o777) == 0o600)
   error = raised(Failed) { Payload.run_tool("tar", ["-tf", archive], out: listed, log: File::NULL) }
   check("an output file that exists is refused, and left as it was",
         error&.message&.include?("cannot create") &&
-          File.read(listed).lines.size == 3, error.inspect)
+          File.read(listed).lines.size == 4, error.inspect)
   log_link = File.join(dir, "log-link")
   File.symlink(File.join(dir, "elsewhere.log"), log_link)
   error = raised(Failed) { Payload.run_tool("tar", ["-tf", archive], log: log_link) }
@@ -252,7 +325,7 @@ Dir.mktmpdir("mkimage-payload-") do |dir|
         "written through it",
         error&.message&.include?("cannot open") &&
           !File.exist?(File.join(dir, "elsewhere.log")), error.inspect)
-  error = raised(Failed) { Payload.check_member(File.join(base, "bin.sun4"), members[0]) }
+  error = raised(Failed) { Payload.check_member(File.join(base, "bin.sun4"), members[0], "tape 1's runtime file") }
   check("a directory in a base program's place is refused",
         error&.message&.include?("not a regular file"), error.inspect)
 end

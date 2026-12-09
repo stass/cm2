@@ -114,6 +114,12 @@ module Cm2fe
     # choice: the tree keeps the name it has in ARC611.
     RUNTIME_TREE = "/home/cm-runtime-6104"
 
+    # Where the image puts the Lisp bands, which BANDS-DIR names: a
+    # directory of /home, since /usr, where TMC's installer offers
+    # /usr/cm/bands [IG61 p. 42], has no room for them (design-frontend.md
+    # section 6.9). A labelled choice.
+    BANDS_DIR = "/home/cm-bands"
+
     # The machine description's path: the directory TMC's installer
     # offers, where the Lisp bands look for configuration.lisp [IG61
     # pp. 8, 14; ARC611 install/install-cm-bss].
@@ -452,13 +458,13 @@ module Cm2fe
     # (manual 16.6).
     #
     # The entries are the installer's for a CM-2 installation whose parts
-    # all stay in the runtime tree, less two that would name nothing the
-    # image holds: CM200-UCODE-DIR, for which the installer writes a
-    # placeholder on a CM-2, and BANDS-DIR, since the image has no Lisp
-    # bands. A labelled choice: COLDBOOT-PROGRAM names the cold-boot
-    # program by the name ARC611's tree ships it under, coldboot-paris,
-    # where the installer names coldboot-paris-6104, the base release's
-    # name, which ARC611's tree lacks.
+    # all stay in the runtime tree, with the Lisp bands in BANDS_DIR, less
+    # CM200-UCODE-DIR, for which the installer writes a placeholder on a
+    # CM-2, which would name nothing the image holds. A labelled choice:
+    # COLDBOOT-PROGRAM names the cold-boot program by the name ARC611's
+    # tree ships it under, coldboot-paris, where the installer names
+    # coldboot-paris-6104, the base release's name, which ARC611's tree
+    # lacks.
     def self.format_base_config(machine)
       tree = RUNTIME_TREE
       entries = [
@@ -475,6 +481,8 @@ module Cm2fe
         ["NQS-LIB-DIR", "#{tree}/nqslib.sun4/"],
         ["NQS-QMGR-HELPFILE", "#{tree}/nqslib.sun4/qmgr.hlp"],
         ["NQS-USR-DIR", "#{tree}/nqsbin.sun4/"],
+        # Where cmdiag looks for a band to run the diagnostics in.
+        ["BANDS-DIR", "#{BANDS_DIR}/"],
         ["IMPASS-MACHINE-TYPE", machine.impass_machine_type],
         # The tree's manual directories, joined by ":", as the installer
         # lists them.

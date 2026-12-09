@@ -4,11 +4,11 @@
 # The payload of cm2-mkimage: what its customize step moves into the
 # guest on an exchange disk, taken from the three CMSS archives
 # (design-frontend.md section 6.9). Every archive is pinned by size and
-# SHA-256 before anything here runs, so the host's own unzip and tar read
-# them; this module only names what to take, reads the one format no
-# host tool reads (the SIMH tape image), and checks what it took against
-# the recipe: the base programs by size and SHA-256, the two conf.c
-# blocks by SHA-256.
+# SHA-256 before anything here runs, so the host's own unzip, tar and
+# gzip read them; this module only names what to take, reads the one
+# format no host tool reads (the SIMH tape image), and checks what it
+# took against the recipe: each tape file it reads, the base members and
+# the Lisp bands by size and SHA-256, the two conf.c blocks by SHA-256.
 #
 # The payload directory, which cm2-xchg packs whole and the guest
 # extracts as /home/cm2-payload:
@@ -18,11 +18,16 @@
 #                         kern_exit.o.sun4m
 #   conf-declarations     the driver's declarations for SunOS's conf.c
 #   conf-cdevsw-entry     its character-device entry, renumbered 110
-#   base-modes            "MODE PATH" for each base program, PATH under
+#   base-modes            "MODE PATH" for each base member, PATH under
 #                         the runtime tree
 #   config/               the guest configuration generator's files
 #   cm-runtime-6104/      ARC611's runtime tree with the base programs
-#                         added to its bin.sun4/ and etc.sun4/
+#                         added to its bin.sun4/ and etc.sun4/ and the
+#                         base headers to its include/
+#   cm/                   TMC's /cm tree: tape 1's cm-required and tape
+#                         2's cm-optional, each with ARC611's copy over it
+#   cm-examples/          tape 1's examples
+#   cm-bands/             the four Lisp bands of tape 2, expanded
 #
 # Host files go into the exchange disk with mode 0755 when executable and
 # 0644 otherwise (cm2-xchg), so the layout sets those bits: programs and
@@ -71,6 +76,11 @@ module Cm2fe
     PROGRAM_DIRS = %w[bin.sun4 etc.sun4 nqsbin.sun4 nqslib.sun4
                       install].freeze
 
+    # ARC611's copies of TMC's /cm trees, which go over the base
+    # release's (cm2-mkimage's lay_out_cm_tree).
+    CM_REQUIRED_DIR = "cmss611/extracted/cm-required"
+    CM_OPTIONAL_DIR = "cmss611/extracted/cm-optional"
+
     # ---- the conf.c blocks -----------------------------------------------
 
     # A block of lines of the driver kit's conf.c, first to last counted
@@ -116,15 +126,16 @@ module Cm2fe
       entry.sub(CDEVSW_KIT_INDEX, CDEVSW_INDEX)
     end
 
-    # ---- the base programs ------------------------------------------------
+    # ---- the base members ---------------------------------------------------
 
-    # One program of the CMSS 6.1 base release: its path in the tape's
-    # runtime file (and in the runtime tree), its mode, size and SHA-256.
+    # One file the recipe takes from an archive member: its path there,
+    # the mode it is installed with, its size and its SHA-256.
     BaseMember = Data.define(:path, :mode, :bytes, :sha256)
 
     # The 41 base programs of design-frontend.md section 6.9's table, which
-    # research survey section 41 selects.
-    BASE_MEMBERS = [
+    # research survey section 41 selects, by their paths in tape 1's
+    # runtime file, which are their paths in the runtime tree too.
+    BASE_PROGRAMS = [
       ["etc.sun4/cmidletime", 0o555, 327_680, "5053502681ef4717ebb0b41e7aa40ab0703f9f04ae38e3a9f790e3d3652136c9"],
       ["etc.sun4/cmdiag", 0o555, 5_389, "2ebfde674da26d2ebf3ba96d32b1412bce688d4a670a1926e3babfcdcabeb393"],
       ["etc.sun4/using-cm", 0o555, 360_448, "0bcd2e2e4abbaa4da9a15dcbc1bd22006ae5cf2e747b0ddbddefcf01d4588031"],
@@ -168,26 +179,114 @@ module Cm2fe
       ["bin.sun4/impload", 0o555, 450_560, "de24cbe639a9f50c7093dd8d127d7ad5254010c851d9c9a7a60a1655acdb2817"]
     ].map { |path, mode, bytes, sha256| BaseMember.new(path:, mode:, bytes:, sha256:) }.freeze
 
-    # The base programs exist only in tape 1's runtime file, the third
-    # file of the tape, which ARC61 holds as a SIMH image inside a zip
-    # member (research survey sections 11 and 41). The member, the image's
-    # size, and the runtime file's size and SHA-256 once its failed reads
-    # are filled with zero bytes.
-    TAPE_MEMBER = "cmss61/tape1/cmss61tape1.tap"
-    TAPE_BYTES = 94_537_812
-    RUNTIME_FILE_INDEX = 2
-    RUNTIME_FILE_BYTES = 91_090_944
-    RUNTIME_FILE_SHA256 =
-      "7d5ccd2a6531a0c51a483f630914f77598b5a4512cd92aef00e1551d6f1e11ba"
+    # The 31 headers of tape 1's runtime file that ARC611's tree lacks,
+    # design-frontend.md section 6.9's second table. TMC's tape keeps its
+    # headers in include/cm/; ARC611's tree keeps them in include/, which
+    # the image links as /usr/include/cm (tree_path), so that
+    # <cm/cmfb.h> finds the base release's header as TMC's installer
+    # placed it. Their mode is that of the tree's other headers.
+    BASE_HEADERS = [
+      ["include/cm/attach.h", 0o644, 6_928, "f8d4435b101e79b18cd58b5d294dac04abaefc191fa49c8bf6f706f239673869"],
+      ["include/cm/cm_attrfile.h", 0o644, 2_864, "ec5a96817d096ce07b2f2a3a1904b4378a71c1b66309398bfe9ef4fbc2de1cfe"],
+      ["include/cm/cm_compat.h", 0o644, 4_664, "0eb31c52c0526ca275d8a33ce117359df2e8b68289c7caf96032686ebf2e7f61"],
+      ["include/cm/cm_conf.h", 0o644, 2_061, "57b5a456d8dc2d2145af449801ee80dda6e6e5e2e01b372d6d6f0b9423b3def8"],
+      ["include/cm/cm_config.h", 0o644, 10_109, "0396baad17285a36a58687927610f47c8c0381692dfd4e8d8a77cb8480f78dd7"],
+      ["include/cm/cm_dir.h", 0o644, 1_915, "c2da322ee5a2b8f35c83412fd160893a108d3c08dbf2be25ac5dea038df2c2d3"],
+      ["include/cm/cm_errno.h", 0o644, 13_502, "ab7df8052dd080ba46b1b1f9150bd03f97591f1d5e2a7108e16c436ed9acb489"],
+      ["include/cm/cm_file.h", 0o644, 4_163, "ed21b87242087775a867d43f2eeee750036743a762aea3de588e15f8fabeb2c4"],
+      ["include/cm/cm_fs.h", 0o644, 1_369, "b5e37c9c7cc4370bd5b42f2d2e17bf6a3b3ba99786313c3520fd5828e17ca0a1"],
+      ["include/cm/cm_ioctl.h", 0o644, 2_055, "2c6410d258a2bf5b4a12ed7adaf675c3f3e08a8cdeb94b632d40480d0af303f1"],
+      ["include/cm/cm_log.h", 0o644, 9_037, "bcb48d924ee51072066efb1267212adb9ab4d56935dd622aa81900ec6e4666bf"],
+      ["include/cm/cm_memory.h", 0o644, 645, "3ed3c46ae57e7a1cbfefe7351faa83e36433bc8e9ca46426930cac969d9ca7d9"],
+      ["include/cm/cm_mount.h", 0o644, 1_551, "75902fb0a8a41bb6da159090577658c1e3ca2c76ca46b7dee833751b140616e5"],
+      ["include/cm/cm_mtio.h", 0o644, 1_365, "63b09db63ef754dabbbea6b7acd2f76b8801f9ea8813ff1ed1dac590268c5930"],
+      ["include/cm/cm_param.h", 0o644, 6_164, "f7bd35ec9865d0f3152a7e3380d7afddc5c5b65de1150af34611d43b08616f6c"],
+      ["include/cm/cm_stat.h", 0o644, 3_682, "8c9db6cf264be75557f95556d35d408c592e30fdf3a94bf2215f0e3cc710cb46"],
+      ["include/cm/cm-interface.h", 0o644, 5_781, "263b08d3b3476eb75c8b4441177213fb04e23fd3de967d6eb297c5da49ea5bb7"],
+      ["include/cm/cmfb.h", 0o644, 13_053, "ad9e67f421524da922644cef94f321043e01f0cc4ecc25099ab26b467d799fd4"],
+      ["include/cm/cmfs_in.h", 0o644, 2_329, "8550533fde03c4340773fbce521b3b8cb330994c67e760c73b81db77a3d28218"],
+      ["include/cm/cmfs_socket.h", 0o644, 2_164, "e7cc0006a76cb946d882a06790a2db469855cf383a67d7b7fa21968958dd8a0d"],
+      ["include/cm/cmfs.h", 0o644, 3_955, "9d8f47747c4bde91faa49eb5772ebb2dac6c5d6c6631eb07d2bc39bd4f3f1cc9"],
+      ["include/cm/cmreg.h", 0o644, 11_703, "9bd0107abcf4c6ed01df2249dc22a8ec6e765191dd57f61c913421c2e3612af5"],
+      ["include/cm/cmssl-fort-paris.h", 0o644, 3_381, "af24def7c4e4e8a8fd060f15fe841a237aefb8edbb4200d8e5425f58c4751f7f"],
+      ["include/cm/cmssltypes.h", 0o644, 2_741, "0f25cc17b9be5d18138cbc5a6cc16cfc967f81600d474742af446b6ee5dd638d"],
+      ["include/cm/febi-code.h", 0o644, 2_092, "38a22fbcfee8680377a04809fd3c19621deeda4c7dbf9c1eb6b9945bb12a52f9"],
+      ["include/cm/field-decoding.h", 0o644, 3_339, "682cf5de504173168744f166b76329dc5b78211d517d0a06b31ea9b05d6b7a88"],
+      ["include/cm/hippi_ioctl.h", 0o644, 4_756, "6c372beed42a7c9945d35d97eaaf899ebeab7180e3ce1a430632014eab9ef41b"],
+      ["include/cm/impmacros.h", 0o644, 27_731, "a9a7c3119fe257125644987847327b552de1d8dd57999876701cd33405230bb3"],
+      ["include/cm/nexus-code.h", 0o644, 5_060, "75941604b46d88b28da4e85e5eb429f3ec933d717e75239c2fcbc3674fd0b364"],
+      ["include/cm/paris-configuration-fort.h", 0o644, 16_325, "7911c690d1515197dac9894f90ee24de10484056078ef7755a0621e0de75e289"],
+      ["include/cm/ufb_ioctl.h", 0o644, 1_096, "cce5864bc20bff0ed8e0324c668d7e0512f3ddcbfcd6babb2fe3d01d0fc3cc75"]
+    ].map { |path, mode, bytes, sha256| BaseMember.new(path:, mode:, bytes:, sha256:) }.freeze
+
+    BASE_MEMBERS = (BASE_PROGRAMS + BASE_HEADERS).freeze
+
+    # A base member's path in the runtime tree: its path in the runtime
+    # file, with the tape's include/cm/ as the tree's include/.
+    def self.tree_path(path)
+      path.sub(%r{\Ainclude/cm/}, "include/")
+    end
+
+    # The four Lisp bands of tape 2's first file, each a compress(1) file
+    # PATH.Z in the file's tar archive, by their expanded size and SHA-256
+    # (research survey section 17.1). Each is a program.
+    BANDS = [
+      ["starlisp", 0o755, 43_835_392, "2a3a807b1d3a8545f40c06812ad06639f67b7b574b11d31e2be09ab44f9e30a0"],
+      ["starlisp-ts", 0o755, 27_844_608, "c7644da1f3b9ef376d8b78263805949c2b4e0929e097ed720d98529744411f6b"],
+      ["starlisp-simulator", 0o755, 9_297_920, "8dbcd2e7f0582efd26b97fbce1ea2d497fea7cc6670efd113574c6e526ba9a2d"],
+      ["lisp-paris", 0o755, 32_825_344, "8415911825fe22ca70bfd655f7042249975edd7fdfa19939c403a9881c731941"]
+    ].map { |path, mode, bytes, sha256| BaseMember.new(path:, mode:, bytes:, sha256:) }.freeze
+
+    # ---- the tape files -----------------------------------------------------
+
+    # The CMSS 6.1 base release exists only as two SIMH tape images, each
+    # a member of ARC61 (research survey sections 11 and 17.1): the
+    # image's number, its member and its size.
+    TapeImage = Data.define(:number, :member, :bytes)
+    TAPE_IMAGES = [
+      TapeImage.new(number: 1, member: "cmss61/tape1/cmss61tape1.tap", bytes: 94_537_812),
+      TapeImage.new(number: 2, member: "cmss61/tape2/cmss61tape2.tap", bytes: 99_394_992)
+    ].freeze
+
+    # A tar archive the recipe reads off a tape image: the name it is
+    # written under, its tape and its index there, counted from 0, and
+    # its size and SHA-256 once its failed reads are filled with zero
+    # bytes (copy_tape_file). Tape 1's file 2 is the runtime file, which
+    # holds the base members (research survey section 41); file 3 is TMC's
+    # cm-required tree and file 4 its examples, whose destinations TMC's
+    # installation guide gives as /cm and /usr/cm/examples. Tape 2's file
+    # 1 holds the Lisp bands and file 2 TMC's cm-optional tree, for /cm
+    # too. The runtime file lost 17 reads (research survey section 41)
+    # and the cm-optional file one, inside CM_OPTIONAL_DAMAGED; the others
+    # lost none (measured with copy_tape_file).
+    TapeFile = Data.define(:name, :tape, :index, :bytes, :sha256)
+    TAPE_FILES = [
+      TapeFile.new(name: "runtime-file", tape: 1, index: 2, bytes: 91_090_944,
+                   sha256: "7d5ccd2a6531a0c51a483f630914f77598b5a4512cd92aef00e1551d6f1e11ba"),
+      TapeFile.new(name: "cm-required", tape: 1, index: 3, bytes: 1_612_800,
+                   sha256: "f3074677331f8e26820da632399e1f8a4cf6ee4f3dcdb7e6327aa5a738ac34c7"),
+      TapeFile.new(name: "examples", tape: 1, index: 4, bytes: 193_536,
+                   sha256: "3d113510a6ccc72bf9278bc6389fdc95d8eca7a4184c8ecb41c25b486cc95870"),
+      TapeFile.new(name: "bands", tape: 2, index: 1, bytes: 45_932_544,
+                   sha256: "27b9706ba8b6668fd4da0fb060ba4c630e10665d54555b44a2180d4894a0b601"),
+      TapeFile.new(name: "cm-optional", tape: 2, index: 2, bytes: 47_351_808,
+                   sha256: "4e4dfc370c64c93456f0ab7e75f0c82b60593e189ac32b2ad6d58dc7f563eaf4")
+    ].freeze
+
+    # The member of the cm-optional file whose last 72 bytes the failed
+    # read replaced with zeros, which research survey section 17.6 found
+    # damaged from its byte 1,024; the layout leaves it out, so no zero
+    # block reaches the image.
+    CM_OPTIONAL_DAMAGED = "utilities/f6102/cm-types.sbin4"
 
     # ---- the SIMH tape image ----------------------------------------------
 
-    # A SIMH tape image is a sequence of 32-bit little-endian words. Tape 1
-    # holds exactly three kinds of item (research survey sections 11 and
-    # 41): a data record, the word 512, 512 bytes and the word 512 again;
-    # a tape mark, the word 0, which ends a tape file; and a failed read,
-    # the word 0x0000FFFF twice with no data between, which stands for 512
-    # bytes the reading lost.
+    # A SIMH tape image is a sequence of 32-bit little-endian words. Both
+    # tapes hold exactly three kinds of item (research survey sections 11
+    # and 41; tape 2 measured with copy_tape_file): a data record, the
+    # word 512, 512 bytes and the word 512 again; a tape mark, the word 0,
+    # which ends a tape file; and a failed read, the word 0x0000FFFF twice
+    # with no data between, which stands for 512 bytes the reading lost.
     RECORD_BYTES = 512
     TAPE_MARK = 0
     FAILED_READ = 0xFFFF
@@ -250,100 +349,148 @@ module Cm2fe
     # ---- checks of extracted files ---------------------------------------
 
     # Check that path is a regular file, not a symbolic link, of member's
-    # size and SHA-256, hashing the descriptor whose size was checked.
-    def self.check_member(path, member)
+    # size and SHA-256, hashing the descriptor whose size was checked;
+    # source names where it came from, for a diagnostic.
+    def self.check_member(path, member, source)
       sha256 = Files.open_input(path, max_bytes: member.bytes,
                                       nofollow: true) do |file, stat|
-        raise Failed, wrong_member(member) unless stat.size == member.bytes
+        unless stat.size == member.bytes
+          raise Failed, wrong_member(member, source)
+        end
 
         Files.sha256_open(file, path, max_bytes: member.bytes,
                                       interrupt: -> {}).first
       end
       return if sha256 == member.sha256
 
-      raise Failed, "base program #{member.path}: its SHA-256 is not the " \
+      raise Failed, "#{member.path} of #{source}: its SHA-256 is not the " \
                     "recipe's #{member.sha256}"
     rescue Files::Refused => e
-      raise Failed, refused_member(member, e.open_error)
+      raise Failed, refused_member(member, source, e.open_error)
     end
 
     # Why check_member refused member when the funnel did: a missing
     # file, a symbolic link (ELOOP under O_NOFOLLOW), a file that is not
     # regular or is too long, or another error of the open.
-    def self.refused_member(member, open_error)
+    def self.refused_member(member, source, open_error)
       case open_error
       when Errno::ENOENT
-        "base program #{member.path}: not in the runtime file"
+        "#{member.path} of #{source}: missing"
       when nil, Errno::ELOOP
-        wrong_member(member)
+        wrong_member(member, source)
       else
-        "base program #{member.path}: cannot open: " \
+        "#{member.path} of #{source}: cannot open: " \
           "#{Cm2fe.error_text(open_error)}"
       end
     end
     private_class_method :refused_member
 
-    def self.wrong_member(member)
-      "base program #{member.path}: not a regular file of #{member.bytes} bytes"
+    def self.wrong_member(member, source)
+      "#{member.path} of #{source}: not a regular file of #{member.bytes} bytes"
     end
     private_class_method :wrong_member
 
     # ---- the layout --------------------------------------------------------
 
-    # Add the base programs, extracted into base_dir and each checked, to
-    # the runtime tree at runtime_dir. The base list shares no path with
-    # ARC611's tree (research survey section 41); a path both hold is
-    # refused, so neither replaces the other.
+    # Add the base members, extracted from the runtime file into base_dir
+    # and each checked, to the runtime tree at runtime_dir, each at its
+    # tree_path. The base list shares no path with ARC611's tree (research
+    # survey section 41); a path both hold is refused, so neither replaces
+    # the other.
     def self.add_base_members(base_dir, runtime_dir, members = BASE_MEMBERS)
       members.each do |member|
-        check_member(File.join(base_dir, member.path), member)
-        target = File.join(runtime_dir, member.path)
+        check_member(File.join(base_dir, member.path), member,
+                     "tape 1's runtime file")
+        target = File.join(runtime_dir, tree_path(member.path))
         if File.exist?(target) || File.symlink?(target)
-          raise Failed, "base program #{member.path} is in the runtime " \
+          raise Failed, "base member #{member.path} is in the runtime " \
                         "tree too"
         end
       end
       members.each do |member|
         File.rename(File.join(base_dir, member.path),
-                    File.join(runtime_dir, member.path))
+                    File.join(runtime_dir, tree_path(member.path)))
       end
     end
 
-    # The base-modes file: one line "MODE PATH" for each base program,
-    # the mode in octal, which setup.sh applies.
+    # The base-modes file: one line "MODE PATH" for each base member, the
+    # mode in octal and the path in the runtime tree, which setup.sh
+    # applies.
     def self.base_modes(members = BASE_MEMBERS)
-      members.map { |member| format("%04o %s\n", member.mode, member.path) }.join
+      members.map do |member|
+        format("%04o %s\n", member.mode, tree_path(member.path))
+      end.join
     end
 
-    # Give every file under runtime_dir mode 0755 if it lies in one of
-    # PROGRAM_DIRS and 0644 otherwise, and every directory 0755. ARC611
-    # stores every member with mode 0777, so the archive's modes say
-    # nothing; the exchange disk carries only the executable bit. The
-    # tree is walked with a list of the directories still to visit, not
-    # by recursion, so the archive's depth cannot exhaust the stack; a
-    # directory gets its mode before it is listed.
-    def self.set_runtime_modes(runtime_dir)
+    # Give every directory of the tree at dir, dir included, mode 0755,
+    # and every file mode 0755 if it lies in one of program_dirs, named
+    # by the first component of its path in the tree, and 0644 otherwise.
+    # The archives' modes say nothing the image keeps: ARC611 stores every
+    # member with mode 0777, the tapes their sources read-only, and the
+    # exchange disk carries only the executable bit. Writable directories
+    # also let merge_tree move what they hold. The tree is walked with a
+    # list of the directories still to visit, not by recursion, so the
+    # archive's depth cannot exhaust the stack; a directory gets its mode
+    # before it is listed. Anything but a file or a directory is refused.
+    def self.set_tree_modes(dir, program_dirs = [])
+      File.chmod(0o755, dir)
+      each_entry(dir) do |components, stat|
+        if stat.directory?
+          File.chmod(0o755, File.join(dir, *components))
+          next :descend
+        end
+        program = program_dirs.include?(components.first)
+        File.chmod(program ? 0o755 : 0o644, File.join(dir, *components))
+        :skip
+      end
+    end
+
+    # Move everything in the tree at from into the tree at into, in
+    # place of a file of the same path: a directory into holds already is
+    # merged, any other entry renamed into place, a whole directory at a
+    # time, so nothing is copied. Both must be on one file system.
+    # Anything but a file or a directory is refused, and so is a file in
+    # a directory's place or the other way round.
+    def self.merge_tree(from, into)
+      each_entry(from) do |components, stat|
+        target = File.join(into, *components)
+        target_stat = begin
+          File.lstat(target)
+        rescue Errno::ENOENT
+          nil
+        end
+        next :descend if stat.directory? && target_stat&.directory?
+
+        if target_stat && !(stat.file? && target_stat.file?)
+          raise Failed, "#{Cm2fe.shown(components.join('/'))}: a file and a " \
+                        "directory of the same path"
+        end
+        File.rename(File.join(from, *components), target)
+        :skip
+      end
+    end
+
+    # Yield the path's components and the File::Stat (lstat) of each
+    # entry of the tree at dir, dotfiles included, parents first; the
+    # block returns :descend to visit a directory's entries and :skip
+    # not to. Anything but a file or a directory raises Failed. A
+    # directory is listed only once the block has returned for it.
+    def self.each_entry(dir)
       pending = [[]] # each directory to visit, as its path's components
       until pending.empty?
         directory = pending.pop
-        Dir.children(File.join(runtime_dir, *directory)).each do |name|
+        Dir.children(File.join(dir, *directory)).each do |name|
           components = directory + [name]
-          path = File.join(runtime_dir, *components)
-          stat = File.lstat(path)
-          if stat.directory?
-            File.chmod(0o755, path)
-            pending << components
-          elsif stat.file?
-            program = PROGRAM_DIRS.include?(components.first)
-            File.chmod(program ? 0o755 : 0o644, path)
-          else
-            raise Failed, "the runtime tree holds " \
-                          "#{Cm2fe.shown(components.join('/'))}, neither a " \
-                          "file nor a directory"
+          stat = File.lstat(File.join(dir, *components))
+          unless stat.directory? || stat.file?
+            raise Failed, "the tree holds #{Cm2fe.shown(components.join('/'))}, " \
+                          "neither a file nor a directory"
           end
+          pending << components if yield(components, stat) == :descend && stat.directory?
         end
       end
     end
+    private_class_method :each_entry
 
     # Write each guest file of files (GuestConfig::GuestFile) into dir,
     # a new directory, each a new file of mode 0644, set after the write

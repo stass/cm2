@@ -4735,32 +4735,54 @@ machine definition that later runs it. The tool is
 and tape reader, and `tools/frontend/guest/setup.sh` is the script it
 runs in the guest.
 
-**Inputs.**
+**Inputs.** The builder takes its inputs from a media directory
+(`-m`); the launcher configuration is its only other input (`-c`).
 
-| Input | Option | Pinned size and SHA-256 | What the builder takes |
-|---|---|---|---|
-| SunOS 4.1.4 CD image | `-C` | 329,297,920 bytes, `559c8455...`: the Internet Archive dump (research survey §10); the WinWorld image `7b9b092a...` is refused with a message that names its damage | the installation |
-| ARC61, Bitsavers `cmss61.zip` | `-b` | 296,751,809 bytes, `ddf21d8b...` (research survey §11, §41) | the 41 base programs, from tape 1's runtime file (below) |
-| ARC611, Bitsavers `cmss611.zip` | `-t` | 60,615,199 bytes, `85ca0e10...` (research survey §11) | the runtime tree `cmss611/extracted/cm-runtime-6104/` (research survey §3.2), and from it the driver's `sys/cm_acct.c` and the symbol file `microcode-cm2/paris-ucode.mis` |
-| ARC612, Bitsavers `cmss612.zip` | `-d` | 124,283,886 bytes, `bdd2e67f...` (research survey §12) | the driver kit in `cmss612/extract/cm-runtime-6104/sys/`: `cm.c`, `cmreg.h`, `cmsoft.h`, `cmioctl.h`, `cmacct.h`, `nexus-code.h`, `attach.h`, `files.cm`, `MAKEDEV.cm`, `sun4-4.1.2/kern_exit.o.sun4m`, and two blocks of `sun4-4.1.2/conf.c` (below) |
-| launcher configuration | `-c` | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
+| Input | Published as | Pinned size and SHA-256 | Where to get it | What the builder takes |
+|---|---|---|---|---|
+| SunOS 4.1.4 CD image | `solaris112sparc.iso` | 329,297,920 bytes, `559c8455...`: the Internet Archive dump (research survey §10); the WinWorld image `7b9b092a...` is ignored with a message that names its damage | the Internet Archive, item `solaris112sparc` | the installation |
+| ARC61 | `cmss61.zip` | 296,751,809 bytes, `ddf21d8b...` (research survey §11, §41) | Bitsavers, `bits/ThinkingMachines/CM2/` | from tape 1: the 41 base programs and 31 base headers of its runtime file, its `cm-required` tree and its examples; from tape 2: the Lisp bands and the `cm-optional` tree (below) |
+| ARC611 | `cmss611.zip` | 60,615,199 bytes, `85ca0e10...` (research survey §11) | Bitsavers, `bits/ThinkingMachines/CM2/` | the runtime tree `cmss611/extracted/cm-runtime-6104/` (research survey §3.2), and from it the driver's `sys/cm_acct.c` and the symbol file `microcode-cm2/paris-ucode.mis`; its `cm-required` and `cm-optional` trees, which update the base release's |
+| ARC612 | `cmss612.zip` | 124,283,886 bytes, `bdd2e67f...` (research survey §12) | Bitsavers, `bits/ThinkingMachines/CM2/` | the driver kit in `cmss612/extract/cm-runtime-6104/sys/`: `cm.c`, `cmreg.h`, `cmsoft.h`, `cmioctl.h`, `cmacct.h`, `nexus-code.h`, `attach.h`, `files.cm`, `MAKEDEV.cm`, `sun4-4.1.2/kern_exit.o.sun4m`, and two blocks of `sun4-4.1.2/conf.c` (below) |
+| launcher configuration | `-c` | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
 
-**Reading the inputs.** Every input file must be a regular file, not a
-symbolic link, of the table's size and SHA-256. Any other file is
-refused, with a message that names the option, before any step starts,
-and so is an output that exists. The recipe is written for these exact
+The four media are all required. The table in the tool marks each medium
+required or optional. The steps read only required media, through one
+accessor that refuses any other, so a missing optional medium cannot
+break them: an optional medium is installed by a stage of its own that
+runs only when the directory holds it, and when it does not, the build's
+summary and `build-info` name what was left out.
+
+**Reading the inputs.** The builder knows each medium by its size and
+SHA-256, never by its file name. It lists the media directory, follows
+symbolic links, and takes as candidates the regular files whose size is
+a medium's; every other entry, a file of no medium's size, a
+directory, a dangling link, is ignored with one line that says why. No
+two media have one size.
+If a required medium has no candidate, the build is refused before
+anything is copied, with each missing medium's file name, size, SHA-256
+and where to get it. Each candidate is then read once: its bytes are
+hashed as they are copied into `WORK/inputs/`, under the medium's name,
+and every later step reads only the copy, so a file changed or replaced
+after its check cannot reach the image. A copy whose hash is not its
+medium's is removed and the file ignored, with the reason a known other
+copy is refused or with both hashes; a file that cannot be opened is
+ignored with the reason; one that changed since the listing, in size or
+kind, refuses the build; a second file of a medium already
+taken is ignored unread; and a required medium still missing then
+refuses the build. Every refusal comes before any step starts, and so
+does an output that exists. The recipe is written for these exact
 bytes, so no other version of an archive can be built from; this is
 stricter than the machine's own input files, which load with a warning
-unless the strict switch is on (design §1.3). Each input is read once:
-its bytes are hashed as they are copied into `WORK/inputs/`, and every
-later step reads only the copy, so a file changed or replaced after its
-check cannot reach the image. The copies take about 800 MB of the work
-directory's file system, and are removed when the build ends, whether it
-succeeds or fails. Because the copies are pinned by hash and size, the
-host's own `unzip` and `tar` read the archives, started with an argument
-vector and never through a shell; the builder itself reads only the one
-format no host tool reads, the SIMH tape image, and checks what it takes
-against the recipe. QEMU reads the CD's copy.
+unless the strict switch is on (design §1.3). The copies take about
+800 MB of the work directory's file system, and are removed when the
+build ends, whether it succeeds or fails. Because the copies are pinned
+by hash and size, the host's own `unzip`, `tar` and `gzip` read the
+archives, started with an argument vector and never through a shell;
+the builder itself reads only the one format no host tool reads, the
+SIMH tape image, and checks what it takes against the recipe. QEMU reads
+the CD's copy. A symbolic link in the media directory is safe to follow
+because only the copy, whose bytes were hashed, is ever used.
 
 ARC612 lacks `cm_acct.c`, which its `files.cm` lists. The builder takes
 it from ARC611's copy of the same kit, as the kernel of research survey
@@ -4778,17 +4800,18 @@ is commented as index 105, which 4.1.4 gives its audio device; the
 builder writes the comment as 110, the index the entry takes at the end
 of 4.1.4's table (research survey §10).
 
-**The base release's programs.** TMC's installation order puts CMSS 6.1
-on first and the 6.1.1 patch after it (TB92 p. 1; II611 p. 3).
-*Inference:* a 6.1.1 site therefore kept the 6.1 programs the patch does
-not replace. The image holds the same programs (decision M11, section
-17.2). They exist only in tape 1's runtime file. ARC61 stores that file as
-a tar archive, inside a SIMH tape image, inside the zip entry
+**The base release's programs and headers.** TMC's installation order
+puts CMSS 6.1 on first and the 6.1.1 patch after it (TB92 p. 1; II611
+p. 3). *Inference:* a 6.1.1 site therefore kept the 6.1 programs and
+headers the patch does not replace. The image holds the same (decision
+M11, section 17.2). They exist only in tape 1's runtime file. ARC61
+stores that file as a tar archive, inside a SIMH tape image, inside the
+zip entry
 `cmss61/tape1/cmss61tape1.tap`, the first of the tape's three readings.
 That reading's 17 failed reads cost the tar archive 512 bytes each,
 counted between any two of its headers, which leaves eight members short
-(research survey §41, finding 4). The builder takes the programs in three
-steps, each checked against the recipe:
+(research survey §41, finding 4). The builder takes the base members, the
+programs and headers, in three steps, each checked against the recipe:
 
 1. *The tape image.* `unzip -p` writes `cmss61/tape1/cmss61tape1.tap`
    into the work directory, where it must be 94,537,812 bytes long.
@@ -4877,6 +4900,54 @@ The names in the archive carry a leading `./`. Mode is the permission
 field of the member's tar header, and setup step 7 installs the program
 with it, owned by root.
 
+The recipe's base headers are the 31 headers of the runtime file's
+`include/cm/` that ARC611's `include/` lacks. ARC611's 13 headers are
+kept: 11 replace the base release's of the same names, and 2,
+`ckpt-fort.h` and `cmrt.h`, are new in 6.1.1. TMC's installer put the headers in
+`/usr/include/cm` [ARC611 `install/install-cm-bss`]; the image's
+`/usr/include/cm` is the runtime tree's `include/` (setup step 6), so
+each header goes there under its own name, and `<cm/cmfb.h>`, which
+TMC's graphics headers include, resolves. Each header's bytes in
+reading 1 are those the merge of the tape's three readings gives it
+(research survey §41;
+`.research/archive/cmss61-zip/x-runtime/merge/file02-merged.walk.txt`),
+so no failed read touched it. Mode is that of the tree's other headers
+(*labelled choice*).
+
+| Member | Mode | Bytes | SHA-256 |
+|---|---|---:|---|
+| `include/cm/attach.h` | 0644 | 6,928 | `f8d4435b101e79b18cd58b5d294dac04abaefc191fa49c8bf6f706f239673869` |
+| `include/cm/cm_attrfile.h` | 0644 | 2,864 | `ec5a96817d096ce07b2f2a3a1904b4378a71c1b66309398bfe9ef4fbc2de1cfe` |
+| `include/cm/cm_compat.h` | 0644 | 4,664 | `0eb31c52c0526ca275d8a33ce117359df2e8b68289c7caf96032686ebf2e7f61` |
+| `include/cm/cm_conf.h` | 0644 | 2,061 | `57b5a456d8dc2d2145af449801ee80dda6e6e5e2e01b372d6d6f0b9423b3def8` |
+| `include/cm/cm_config.h` | 0644 | 10,109 | `0396baad17285a36a58687927610f47c8c0381692dfd4e8d8a77cb8480f78dd7` |
+| `include/cm/cm_dir.h` | 0644 | 1,915 | `c2da322ee5a2b8f35c83412fd160893a108d3c08dbf2be25ac5dea038df2c2d3` |
+| `include/cm/cm_errno.h` | 0644 | 13,502 | `ab7df8052dd080ba46b1b1f9150bd03f97591f1d5e2a7108e16c436ed9acb489` |
+| `include/cm/cm_file.h` | 0644 | 4,163 | `ed21b87242087775a867d43f2eeee750036743a762aea3de588e15f8fabeb2c4` |
+| `include/cm/cm_fs.h` | 0644 | 1,369 | `b5e37c9c7cc4370bd5b42f2d2e17bf6a3b3ba99786313c3520fd5828e17ca0a1` |
+| `include/cm/cm_ioctl.h` | 0644 | 2,055 | `2c6410d258a2bf5b4a12ed7adaf675c3f3e08a8cdeb94b632d40480d0af303f1` |
+| `include/cm/cm_log.h` | 0644 | 9,037 | `bcb48d924ee51072066efb1267212adb9ab4d56935dd622aa81900ec6e4666bf` |
+| `include/cm/cm_memory.h` | 0644 | 645 | `3ed3c46ae57e7a1cbfefe7351faa83e36433bc8e9ca46426930cac969d9ca7d9` |
+| `include/cm/cm_mount.h` | 0644 | 1,551 | `75902fb0a8a41bb6da159090577658c1e3ca2c76ca46b7dee833751b140616e5` |
+| `include/cm/cm_mtio.h` | 0644 | 1,365 | `63b09db63ef754dabbbea6b7acd2f76b8801f9ea8813ff1ed1dac590268c5930` |
+| `include/cm/cm_param.h` | 0644 | 6,164 | `f7bd35ec9865d0f3152a7e3380d7afddc5c5b65de1150af34611d43b08616f6c` |
+| `include/cm/cm_stat.h` | 0644 | 3,682 | `8c9db6cf264be75557f95556d35d408c592e30fdf3a94bf2215f0e3cc710cb46` |
+| `include/cm/cm-interface.h` | 0644 | 5,781 | `263b08d3b3476eb75c8b4441177213fb04e23fd3de967d6eb297c5da49ea5bb7` |
+| `include/cm/cmfb.h` | 0644 | 13,053 | `ad9e67f421524da922644cef94f321043e01f0cc4ecc25099ab26b467d799fd4` |
+| `include/cm/cmfs_in.h` | 0644 | 2,329 | `8550533fde03c4340773fbce521b3b8cb330994c67e760c73b81db77a3d28218` |
+| `include/cm/cmfs_socket.h` | 0644 | 2,164 | `e7cc0006a76cb946d882a06790a2db469855cf383a67d7b7fa21968958dd8a0d` |
+| `include/cm/cmfs.h` | 0644 | 3,955 | `9d8f47747c4bde91faa49eb5772ebb2dac6c5d6c6631eb07d2bc39bd4f3f1cc9` |
+| `include/cm/cmreg.h` | 0644 | 11,703 | `9bd0107abcf4c6ed01df2249dc22a8ec6e765191dd57f61c913421c2e3612af5` |
+| `include/cm/cmssl-fort-paris.h` | 0644 | 3,381 | `af24def7c4e4e8a8fd060f15fe841a237aefb8edbb4200d8e5425f58c4751f7f` |
+| `include/cm/cmssltypes.h` | 0644 | 2,741 | `0f25cc17b9be5d18138cbc5a6cc16cfc967f81600d474742af446b6ee5dd638d` |
+| `include/cm/febi-code.h` | 0644 | 2,092 | `38a22fbcfee8680377a04809fd3c19621deeda4c7dbf9c1eb6b9945bb12a52f9` |
+| `include/cm/field-decoding.h` | 0644 | 3,339 | `682cf5de504173168744f166b76329dc5b78211d517d0a06b31ea9b05d6b7a88` |
+| `include/cm/hippi_ioctl.h` | 0644 | 4,756 | `6c372beed42a7c9945d35d97eaaf899ebeab7180e3ce1a430632014eab9ef41b` |
+| `include/cm/impmacros.h` | 0644 | 27,731 | `a9a7c3119fe257125644987847327b552de1d8dd57999876701cd33405230bb3` |
+| `include/cm/nexus-code.h` | 0644 | 5,060 | `75941604b46d88b28da4e85e5eb429f3ec933d717e75239c2fcbc3674fd0b364` |
+| `include/cm/paris-configuration-fort.h` | 0644 | 16,325 | `7911c690d1515197dac9894f90ee24de10484056078ef7755a0621e0de75e289` |
+| `include/cm/ufb_ioctl.h` | 0644 | 1,096 | `cce5864bc20bff0ed8e0324c668d7e0512f3ddcbfcd6babb2fe3d01d0fc3cc75` |
+
 Left out, with the reasons (research survey §41, §42):
 - The eight short members lack records in the first reading, which the
   builder reads. The tape's other two readings lost all but two of those
@@ -4901,8 +4972,69 @@ Left out, with the reasons (research survey §41, §42):
   member of the base's `nqsbin.sun4/` and `nqslib.sun4/`.
 - The rest of the runtime file is not program code: the driver kit,
   microcode, headers, manual pages, lint libraries and installer. The
-  image takes its driver kit from ARC612, and its microcode and headers
-  from ARC611.
+  image takes its driver kit from ARC612, and its microcode and the
+  headers the base and ARC611 share from ARC611.
+
+**The other tape files.** The same tape reader, with the same checks,
+reads four more tar archives out of ARC61's two tape images, each pinned
+by its length and SHA-256 with its failed reads filled. Their roles and
+destinations are the tape table's in TMC's installation guide [IG61
+p. 42]:
+
+| Tape image | File | Bytes | SHA-256 | Contents | TMC's destination |
+|---|---|---:|---|---|---|
+| `cmss61/tape1/cmss61tape1.tap`, 94,537,812 bytes | 3 | 1,612,800 | `f3074677331f8e26820da632399e1f8a4cf6ee4f3dcdb7e6327aa5a738ac34c7` | `cm-required`: the Lisp configuration files, the band patches, `dfs` | `/cm` |
+| the same | 4 | 193,536 | `3d113510a6ccc72bf9278bc6389fdc95d8eca7a4184c8ecb41c25b486cc95870` | `examples`: the C/Paris programming guide's examples and the `cm-logger` sources | `/usr/cm/examples` |
+| `cmss61/tape2/cmss61tape2.tap`, 99,394,992 bytes | 1 | 45,932,544 | `27b9706ba8b6668fd4da0fb060ba4c630e10665d54555b44a2180d4894a0b601` | `bands.sun4`: the four Lisp bands, each a `compress` file | `/usr/cm/bands` |
+| the same | 2 | 47,351,808 | `4e4dfc370c64c93456f0ab7e75f0c82b60593e189ac32b2ad6d58dc7f563eaf4` | `cm-optional`: the Lisp sources and compiled files of TMC's Lisp software | `/cm` |
+
+Tape 2 holds only the three items of tape 1 (measured with the builder's
+reader). Of these four files only the `cm-optional` one lost a read:
+the 512 zero bytes fill the last 72 bytes of
+`utilities/f6102/cm-types.sbin4`, the file research survey §17.6 found
+damaged from its byte 1,024. The layout leaves that file out, so no zero
+block reaches the image. The `cm-optional` archive's tar entries are all
+files and directories; so are the others'.
+
+**TMC's `/cm` tree.** The bands read the machine description from
+`/cm/configuration` [IG61 p. 8], and TMC's installer puts both
+`cm-required` and `cm-optional` in `/cm` [IG61 p. 42]. The two trees
+share no path. The payload's `cm/` is tape 1's `cm-required`, then
+ARC611's `cmss611/extracted/cm-required/` over it, then tape 2's
+`cm-optional`, then ARC611's `cmss611/extracted/cm-optional/` over it:
+TMC's order, a release and then its patch (TB92 p. 1; II611 p. 3).
+ARC611's `cm-optional` holds the *Lisp examples of 6.1.1, missing from
+6.1, in `starlisp/interpreter/f6101/` [ARC611
+`extracted/6.1.1-patch-release-notes` §7.1], among them
+`cellular-automata-example.lisp`. Each tree is extracted into the work
+directory, its directories made 0755 and its files 0644, since TMC's
+tapes store every directory read-only and ARC611 every member 0777, and
+then merged into `cm/` by renaming: a file over a file of the same path,
+a directory into one that exists, and a whole directory where none does;
+anything else, or a file and a directory at the same path, stops the
+build. TMC's sources hold no program the image runs. The payload's
+`cm-examples/` is tape 1's examples, with the same modes.
+
+**The Lisp bands.** Tape 2's first file is a tar archive of four
+`compress` files, `./starlisp.Z`, `./starlisp-ts.Z`,
+`./starlisp-simulator.Z` and `./lisp-paris.Z` (research survey §17.1).
+TMC's installer reads them into the bands directory and leaves the user
+to run `uncompress` [IG61 p. 8]. The builder expands them on the host
+with `gzip -dc`, which reads that format, into the payload's
+`cm-bands/`, and checks each expanded band against the recipe, as it
+checks a base program; the image then holds them ready to run. Each is
+mode 0755.
+
+| Band | Bytes | SHA-256 | What it holds [IG61 p. 8] |
+|---|---:|---|---|
+| `starlisp` | 43,835,392 | `2a3a807b1d3a8545f40c06812ad06639f67b7b574b11d31e2be09ab44f9e30a0` | Lucid Common Lisp with all of TMC's Lisp software: Paris, *Lisp, the diagnostics |
+| `starlisp-ts` | 27,844,608 | `c7644da1f3b9ef376d8b78263805949c2b4e0929e097ed720d98529744411f6b` | the same without the diagnostics, for time sharing |
+| `starlisp-simulator` | 9,297,920 | `8dbcd2e7f0582efd26b97fbce1ea2d497fea7cc6670efd113574c6e526ba9a2d` | the *Lisp simulator, which needs no CM |
+| `lisp-paris` | 32,825,344 | `8415911825fe22ca70bfd655f7042249975edd7fdfa19939c403a9881c731941` | Paris and the diagnostics |
+
+`cmdiag` runs the diagnostics in `lisp-paris`, or else `starlisp`, from
+the directory the base configuration's `BANDS-DIR` names [tape 1
+runtime file, `etc.sun4/cmdiag`].
 
 **The CM configuration files.** The guest-configuration generator writes
 the files the runtime reads to learn its machine: the base system
@@ -4989,7 +5121,7 @@ The generated files, which the builder installs and the hash covers:
 
 | File | Installed as | Content |
 |---|---|---|
-| `cm-base-system-config-6104` | `/etc/cm-base-system-config-6104`, with `/etc/cm-base-system-config` a symbolic link to it | the C-shell header that hands its argument to `cm-config-lookup` and exits with its status, as TMC's installer writes it [ARC611 `install/install-cm-bss`], then one line per entry, `UCODE=6104` first and every other as `KEY = value`, as the installer writes them: the directories, `COLDBOOT-PROGRAM` (the cold-boot program by the name ARC611 ships it under, `coldboot-paris`), `CONFIG-FILE-COMPILER`, `CM-CONFIGURATION-FILE`, the timesharing daemon's and NQS's entries, `IMPASS-MACHINE-TYPE` and `ONLINE-MANPAGE-DIRS` (manual §16.6; *The base configuration's entries*, below) |
+| `cm-base-system-config-6104` | `/etc/cm-base-system-config-6104`, with `/etc/cm-base-system-config` a symbolic link to it | the C-shell header that hands its argument to `cm-config-lookup` and exits with its status, as TMC's installer writes it [ARC611 `install/install-cm-bss`], then one line per entry, `UCODE=6104` first and every other as `KEY = value`, as the installer writes them: the directories, `COLDBOOT-PROGRAM` (the cold-boot program by the name ARC611 ships it under, `coldboot-paris`), `CONFIG-FILE-COMPILER`, `CM-CONFIGURATION-FILE`, the timesharing daemon's and NQS's entries, `BANDS-DIR`, `IMPASS-MACHINE-TYPE` and `ONLINE-MANPAGE-DIRS` (manual §16.6; *The base configuration's entries*, below) |
 | `configuration.lisp` | `/cm/configuration/configuration.lisp`, which `cm-update-config` compiles | one machine, named `cm2emu`, in the shape of TMC's sample, with its keys in the sample's order: the keys of the table above, `:host-list` with the host name at each unit's position and `nil` elsewhere, and `:clock-delay :none` (manual §16.6). The sample's `:pretty-name`, `:physical-size` and `:location` are left out (*labelled choice:* no setting fixes them) |
 | `hostname` | the host name `suninstall` is given, and `/etc/hostname.le0` (setup step 8) | the launcher configuration's host name and a line feed |
 | `netmasks` | `/etc/netmasks` (setup step 8) | `10.0.0.0`, a tab, `255.255.255.0` and a line feed: network 10's mask, so that `le0` is on slirp's 10.0.2.0/24 [SUNOS414-CD `netmasks(5)`] (section 6.14) |
@@ -5019,13 +5151,14 @@ the tree's `microcode-cm2/`, `bin.sun4/`, `etc.sun4/`, `include/` and
 `TS-DAEMON-NOTIFY-USER` and `TS-DAEMON`, its `etc.sun4/notify-user.sh`
 and `etc.sun4/ts-daemon`; `NQS-LIB-DIR`, `NQS-QMGR-HELPFILE` and
 `NQS-USR-DIR`, its `nqslib.sun4/`, `nqslib.sun4/qmgr.hlp` and
-`nqsbin.sun4/`; `IMPASS-MACHINE-TYPE` (the table above); and
-`ONLINE-MANPAGE-DIRS`, its `man/CMFS`, `man/CMOST` and `man/PARIS`
-joined by `:`, as the installer lists the tree's manual directories. The
-installer's two other entries are left out, since they would name
-nothing the image holds: `CM200-UCODE-DIR`, for which a CM-2
-installation gets a placeholder, and `BANDS-DIR`, since the image has no
-Lisp bands.
+`nqsbin.sun4/`; `BANDS-DIR`, `/home/cm-bands/`, where setup step 6
+installs the Lisp bands (*labelled choice:* TMC's installer offers
+`/usr/cm/bands` [IG61 p. 42], and `/usr` has no room for them);
+`IMPASS-MACHINE-TYPE` (the table above); and `ONLINE-MANPAGE-DIRS`, its
+`man/CMFS`, `man/CMOST` and `man/PARIS` joined by `:`, as the installer
+lists the tree's manual directories. The installer's other entry,
+`CM200-UCODE-DIR`, for which a CM-2 installation gets a placeholder, is
+left out, since it would name nothing the image holds.
 
 The hash is the SHA-256 over, for each file in name order, its name, a
 NUL byte, its length in decimal, a NUL byte and its contents.
@@ -5040,13 +5173,16 @@ with `cm2-xchg pack` (section 10.2):
 | `kit/` | the driver kit's files of the inputs table, with ARC611's `cm_acct.c` |
 | `conf-declarations`, `conf-cdevsw-entry` | the two `conf.c` blocks, the entry commented as index 110 |
 | `config/` | the generated guest files, under their names (above) |
-| `base-modes` | one line per base program: its mode in octal, a space, and its path in the runtime tree |
-| `cm-runtime-6104/` | ARC611's runtime tree, with the base programs in its `bin.sun4/` and `etc.sun4/` |
+| `base-modes` | one line per base member: its mode in octal, a space, and its path in the runtime tree |
+| `cm-runtime-6104/` | ARC611's runtime tree, with the base programs in its `bin.sun4/` and `etc.sun4/` and the base headers in its `include/` |
+| `cm/` | TMC's `/cm` tree (above) |
+| `cm-examples/` | tape 1's examples |
+| `cm-bands/` | the four Lisp bands, expanded |
 
-TMC's order is followed: the base programs first, then ARC611's tree
+TMC's order is followed: the base members first, then ARC611's tree
 over them (TB92 p. 1; II611 p. 3). The base list shares no path with
 ARC611's tree (research survey §41), and the builder refuses a base
-program whose path the tree holds, so neither overwrites the other. An
+member whose path the tree holds, so neither overwrites the other. An
 exchange disk gives a file mode 0755 when it is executable on the host
 and 0644 otherwise (section 10.2). ARC611 stores every member with mode
 0777, so its modes say nothing: the builder makes the files of the
@@ -5072,9 +5208,10 @@ has a bound in host time.
    configuration's machine settings, as `cm2-emu config` prints them, and
    its host name. Unzip ARC611's runtime tree and copy its symbol file
    into the work directory as `paris-ucode.mis`; unzip the driver kit and
-   take the `conf.c` blocks; read the base programs out of ARC61 and add
-   them to the tree; lay out the payload and write it to the exchange
-   disk, then remove the payload's directory.
+   take the `conf.c` blocks; read the tape files out of ARC61, add the
+   base members to the tree, lay out the `/cm` tree and the examples,
+   and expand the Lisp bands; write the payload to the exchange disk,
+   about 260 MB, then remove the payload's directory.
 2. **Install.** Boot the CD on a blank 2 GiB session disk and stop at
    the firmware prompt
    (`cm2 run -f -B 2048 -C CD -c CONFIG -S WORK/session`). The console
@@ -5090,9 +5227,10 @@ has a bound in host time.
    payload with `tar xmf /dev/rsd1a` in `/home` (research survey §12,
    *Moving files*): `/` has about 22 MB free after the installation and
    `/home` about 1.4 GB, where the runtime tree is installed. Run
-   `sh setup.sh /home/cm-runtime-6104 /var/adm/cm2-setup.log` (below):
-   the builder gives it the runtime tree's path, the generator's, and the
-   log's, so each is written in one place. It logs to the log and runs
+   `sh setup.sh /home/cm-runtime-6104 /home/cm-bands
+   /var/adm/cm2-setup.log` (below): the builder gives it the runtime
+   tree's and the bands' paths, the generator's, and the log's, so each
+   is written in one place. It logs to the log and runs
    `sync` after each of its steps. Whether it exits 0 or not, write the
    log back with `tar cf /dev/rsd1a cm2-setup.log`, then
    `sync; sync; halt`; the builder unpacks it with `cm2-xchg unpack` into
@@ -5134,8 +5272,9 @@ has a bound in host time.
    is recorded as `unknown`, with a warning), the
    SHA-256s of the QEMU binary and the firmware, the host name, the
    machine settings, the units, the guest-configuration hash, each
-   input's option, SHA-256 and name, and the symbol file's SHA-256, and
-   no host path. Remove the runs' directories, the session, the exchange
+   input's name, SHA-256 and published file name, each optional input
+   the media directory lacked, and the symbol file's SHA-256, and no host
+   path. Remove the runs' directories, the session, the exchange
    disk, the inputs' and the configuration's copies, and every log but
    those the image keeps (below), and make every file read-only. Rename
    the work directory to the output.
@@ -5161,9 +5300,10 @@ console and in the log, on failure:
 
 1. Check that `/sys/sun/conf.c`, `/sys/conf.common/files.cmn`,
    `/sys/sun4m/OBJ/kern_exit.o` and `/sys/sun4m/conf/GENERIC` have the
-   `sum` values the recipe records for SunOS 4.1.4, and that neither
-   `/vmunix.generic` nor the runtime tree exists. The CD's hash already
-   pins the files; this catches a wrong disk.
+   `sum` values the recipe records for SunOS 4.1.4, and that none of
+   `/vmunix.generic`, the runtime tree, `/home/cm`, `/home/cm-examples`,
+   the bands' directory, `/cm` and `/usr/cm` exists. The CD's hash
+   already pins the files; this catches a wrong disk.
 2. Install the driver source and headers in `/sys/suncm`, linked as
    `/usr/include/suncm`; append `files.cm`'s lines for the Sun, run
    through `cc -E`, to `files.cmn`, and check its `sum`; keep `conf.c` as
@@ -5209,19 +5349,30 @@ console and in the log, on failure:
      `libckpt.a`, and so on); the headers as `/usr/include/cm`; and the
      manual pages under `/usr/local/man`. NQS, which the image does not
      run, is left out.
+   - Move TMC's `/cm` tree into place as `/home/cm`, with `/cm` a
+     symbolic link to it, and the examples as `/home/cm-examples`, with
+     `/usr/cm/examples` a link to it: the paths TMC's installer gives
+     them [IG61 p. 42], on the file system with room for them. Move the
+     Lisp bands into place as `/home/cm-bands`, the base configuration's
+     `BANDS-DIR`, and link each into `/usr/local/bin` under its own name,
+     beside the runtime's programs (*labelled choice:* TMC's installer
+     leaves the bands in their directory), so that `starlisp-ts` starts
+     *Lisp.
    - Install the generated base configuration as
      `/etc/cm-base-system-config-6104`, mode 0755, with
      `/etc/cm-base-system-config` a symbolic link to it, and the machine
-     description as `/cm/configuration/configuration.lisp`.
+     description as `/cm/configuration/configuration.lisp`, beside the
+     sample of `cm-required`.
    - Compile the machine description with the runtime's own
      `cm-update-config`, so the compiled format stays Thinking Machines'
      (research survey §11), and check that
      `/usr/spool/cm/configuration.bin` exists.
-7. Give the tree to root; give each of its directories mode 0755, since
-   SunOS's `tar` gives every directory it extracts mode 2777 whatever the
-   archive says (research survey §12); and give each base program the
-   mode of the table above. Every other file keeps the mode the exchange
-   disk gave it.
+7. Give the runtime tree, `/home/cm`, the examples and the bands to
+   root; give each of their directories mode 0755, since SunOS's `tar`
+   gives every directory it extracts mode 2777 whatever the archive says
+   (research survey §12); and give each base member the mode of the
+   tables above. Every other file keeps the mode the exchange disk gave
+   it: 0755 for the runtime's programs and the bands, 0644 for the rest.
 8. Configure the Ethernet interface for the guest network (section
    6.14): remove every `/etc/hostname.*` file, install the generated
    `hostname` as `/etc/hostname.le0`, `hosts` as `/etc/hosts` and
@@ -5238,10 +5389,15 @@ a script cm2 does not control.
 
 **What the image holds.** A full SunOS 4.1.4 installation; the built
 kernel as `/vmunix` and the stock one as `/vmunix.generic`; the `/dev/cm`
-nodes; the 6.1.1 runtime with the 6.1 programs it does not replace, its
-links under `/usr/local` and `/usr/include/cm`, and its configuration, so
-that `cc -Bstatic -o prog prog.c -L/usr/local/lib -lparis -lm` builds a
-Paris program and `/usr/local/bin/cmattach` runs it; root with an empty
+nodes; the 6.1.1 runtime with the 6.1 programs and headers it does not
+replace, its links under `/usr/local` and `/usr/include/cm`, and its
+configuration, so that `cc -Bstatic -o prog prog.c -L/usr/local/lib
+-lparis -lm` builds a Paris program and `/usr/local/bin/cmattach` runs
+it; the four Lisp bands in `/home/cm-bands`, linked into
+`/usr/local/bin`, so that `/usr/local/bin/starlisp-ts` starts *Lisp on
+the machine; TMC's `/cm` tree, with the Lisp sources and the 6.1.1 *Lisp
+examples in `/cm/starlisp/interpreter/f6101/`, and the C/Paris examples
+in `/usr/cm/examples`; root with an empty
 password, as the measured installation sets it (decision Q5, section
 17.2); the configured host name; `le0` configured at 10.0.2.15/24 on
 every boot, which only a run with the guest network connects to anything
@@ -6399,17 +6555,17 @@ stream has begun (`design-sequencer.md` §7.3).
 ### 7.3 Tools
 
 ```text
-cm2-mkimage [-q qemudir] -b cmss61.zip -c config -d cmss612.zip
-            -o imagedir -C sunos-cd -t cmss611.zip
+cm2-mkimage [-q qemudir] -c config -m mediadir -o imagedir
 cm2-guest [-k] [-o resultdir] [-q qemudir] -c config -g imagedir scenario
 cm2-xchg pack [-B size] -o disk file ...
 cm2-xchg unpack disk outdir
 ```
 
-`cm2-mkimage` builds an image (section 6.9): `-C` names the SunOS CD
-image, `-b` the base release's archive, `-d` the driver kit's and `-t`
-the runtime's, from which it also copies the runtime's symbol file into
-the image directory (section 5.4); each must be the pinned file.
+`cm2-mkimage` builds an image (section 6.9): `-m` names the media
+directory, which holds the SunOS CD image and the CMSS archives under
+any names, each known by its pinned size and SHA-256; from the runtime's
+archive it also copies the runtime's symbol file into the image
+directory (section 5.4).
 `cm2-guest` runs one scenario (section 6.11); `-k` keeps the run
 directory of a passing run, and `-o` names where results and logs go.
 `cm2-xchg pack` writes an exchange disk holding the named files (`-B`
@@ -6421,8 +6577,8 @@ and keeps its project-wide meaning (`docs/style.md`): `-B` a size in
 MiB, `-c` the configuration (the launcher configuration for `cm2` and
 these tools, a cm2 configuration for `cm2-emu` and the native tools),
 `-F` no fast paths, `-G` the framebuffer's picture to write, `-g` the
-image, `-I` the strict switch, `-M` a
-budget limit, `-n` one fast path off, `-O` a snapshot to write, `-o` the
+image, `-I` the strict switch, `-M` a budget limit, `-m` a media
+directory, `-n` one fast path off, `-O` a snapshot to write, `-o` the
 output, `-P` the front panel (a port for the launcher, an inherited
 descriptor for `cm2-emu`), `-R` pacing, `-q` the cm2-qemu installation,
 `-r` a snapshot to restore from, `-y` the symbol file whose names the
@@ -6439,7 +6595,7 @@ library, and they load code only from `tools/frontend/lib/`, never from
 a data directory. `cm2-mkimage` and `cm2-guest` run `cm2` and `qemu-img`
 and use the launcher's library, through which the builder generates the
 guest files (section 6.9); `cm2-mkimage` also runs `cm2-xchg`, the
-host's `unzip` and `tar` on the pinned archives, `cm2-emu config`, and
+host's `unzip`, `tar` and `gzip` on the pinned archives, `cm2-emu config`, and
 `git` for its own revision,
 and `cm2 image-seal` creates the key.
 
@@ -8331,10 +8487,10 @@ its coverage (decision M8, section 17.2).
     leading `./` or is spelled any other way does not count as the
     member.
 
-  A further test reads the user's ARC61 when `CM2_CMSS61_ZIP` names it, and
-  is skipped with a message otherwise. It checks the filled runtime file's
-  hash, that the walk reaches the archive's end, and the hash of every
-  member in the recipe.
+  A further test reads the user's ARC61 when the media directory
+  `CM2_MEDIA_DIR` names holds it, and is skipped with a message
+  otherwise. It checks each tape file's hash, that the walk reaches the
+  archive's end, and the hash of every member in the recipe.
 - Differential tests: posted versus synchronous writes on recorded streams
   (design §12.1), and at the machine level the posting pair of
   `design-sequencer.md` §11.4, which begins a stream with posting on over

@@ -99,12 +99,6 @@ UNPACK_BAND = "mkdir -p #{BAND_DIR} && cd #{BAND_DIR} && tar xmf /dev/rsd1a " \
               "export HOME USER"
 START_BAND = "./#{BAND_FILE}"
 
-# The band's top-level prompt: one or more ">", each led by any number of
-# "-", then a space, at the start of a line. Lucid's debugger levels add
-# a "-" or a ">", so an error's prompt matches too and the form's output
-# check is what fails.
-LISP_PROMPT = /(?:\A|\n)(?:-*>)+ \z/
-
 # The steps at the band's prompt, each a form and the output it must
 # print, nil where only its return to the prompt is checked. The outputs
 # are runs W8's and N6's (historical/qemu/runs/starlisp-4, out-w8/ and
@@ -113,8 +107,6 @@ LISP_PROMPT = /(?:\A|\n)(?:-*>)+ \z/
 # machine's grid, the reversal returns r at processors 0, 1, 100 and
 # 8,191 and its *sum, and the last form counts the processors whose r
 # differs from 8,191 minus their address.
-LispStep = Data.define(:name, :form, :output)
-
 REVERSAL = "(progn (*pset :no-collisions (self-address!!) r " \
            "(-!! (!! 8191) (self-address!!))) (list (pref r 0) (pref r 1) " \
            "(pref r 100) (pref r 8191) (*sum r)))"
@@ -140,8 +132,6 @@ LISP_STEPS = [
                form: MISCOUNT, output: "0")
 ].freeze
 
-QUIT_BAND = "(lcl:quit)"
-
 # Host-time bounds, in seconds, of the scenario's own steps, for an idle
 # host and scaled by time_bound like coldboot-support.rb's. In run N6,
 # at a load average near 10 on the primary host, unpacking the band took
@@ -162,29 +152,6 @@ QUIT_BAND = "(lcl:quit)"
 # twice and the band once.
 LISP_SESSION_LIMIT_S = 90
 
-# A Lisp form's output: what the band printed between the echo of the
-# form and its next prompt, without the line feed that ends the echo.
-def lisp_output(found)
-  found.before.delete_prefix("\n")
-end
-
-# Type each step's form at the band's prompt and check its output, then
-# quit the band and wait for the shell, all within deadline. A form
-# whose prompt does not come raises the console's Timeout, which ends the
-# run.
-def run_lisp_steps(console, deadline)
-  LISP_STEPS.each do |step|
-    console.type_line(step.form, timeout: deadline.seconds_left)
-    found = console.expect(LISP_PROMPT, timeout: deadline.seconds_left)
-    next if step.output.nil?
-
-    check("the band prints #{step.name}", lisp_output(found) == step.output,
-          "expected #{step.output.inspect}")
-  end
-  console.type_line(QUIT_BAND, timeout: deadline.seconds_left)
-  console.wait_for_prompt(timeout: deadline.seconds_left)
-end
-
 # At the single-user shell, with the file systems mounted: describe the
 # machine to the guest, unpack the band and start it, then run the
 # scenario's steps at its prompt.
@@ -199,7 +166,7 @@ def lisp_from_shell(console, configuration_lisp)
   deadline = StepDeadline.start("the band's session", LISP_SESSION_LIMIT_S)
   console.type_line(START_BAND, timeout: deadline.seconds_left)
   console.expect(LISP_PROMPT, timeout: deadline.seconds_left)
-  run_lisp_steps(console, deadline)
+  run_lisp_steps(console, LISP_STEPS, deadline)
 end
 
 # Copy the band to path once it is the expected one: a regular file of

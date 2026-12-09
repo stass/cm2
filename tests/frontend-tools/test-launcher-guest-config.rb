@@ -60,9 +60,9 @@ FILE_NAMES = %w[cm-base-system-config-6104 configuration.lisp hostname hosts
 # here makes every image built before it unbootable: it must be
 # deliberate, with the golden files rewritten to match.
 PINNED_SHA256 = {
-  "cm2-8k" => "778f4ef6b3fec4d3b23d0bf7ece9ab98c64979997236ac6805dd6aa6bc89a78c",
-  "cm2-64k" => "c6dffbbe04b97384a877022b3a4fd24fe3585f4e68fa849ccb2cda6c5f953848",
-  "cm2-8k-fb" => "933a3adb25a139bfd782c79b1fd5e67fdc6157d5132a16109588eb15905dde07"
+  "cm2-8k" => "2dbcbbd0264f57355b66c5dfc5dcebb8e486003223b5c299b596e5b30b2c575c",
+  "cm2-64k" => "dcda78129a0656dfa8deffddb05342e94e5aa91f8e7d1d1d3ff49110910bff86",
+  "cm2-8k-fb" => "8a5bcb85c55f9939e43cced7ab5ffe694d7684ddddffae3da51c0395088e26ff"
 }.freeze
 
 # The hash of the seven file names, each file holding its own name and a
@@ -453,8 +453,8 @@ check("every line after the script is an entry", entries.none?(&:nil?),
       base_lines.inspect)
 entries.compact!
 keys = entries.map(&:first)
-check("the base configuration has 16 entries, each key once",
-      keys.size == 16 && keys.uniq == keys, keys.inspect)
+check("the base configuration has 17 entries, each key once",
+      keys.size == 17 && keys.uniq == keys, keys.inspect)
 check("UCODE=6104 is written without blanks, as TMC's installer writes it",
       base_lines[3] == "UCODE=6104")
 entries.each do |key, value|

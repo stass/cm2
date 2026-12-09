@@ -7397,7 +7397,7 @@ tape 1, its member list; research survey §37].
 | `UCODE` | the microcode version, `6104` | no lookup found; the word appears only in a message of the cold-boot program | nothing found depends on it |
 | `BIN-DIR`, `ETC-DIR`, `INCLUDE-DIR`, `LIBRARY-DIR` | the directories of the user programs, system programs, headers and libraries | no program of the tree | nothing found depends on them |
 | `TS-DAEMON` | path of the timesharing daemon, for the script that starts it | no program of the tree | nothing found depends on it |
-| `BANDS-DIR` | the directory of the Lisp bands, for the automatic diagnostics | no program of the tree | nothing found depends on it |
+| `BANDS-DIR` | the directory of the Lisp bands, for the automatic diagnostics | no program of the tree; the base tape's `cmdiag` script, which runs the diagnostics in the band `lisp-paris` of that directory, or else `starlisp` [ARC61, the runtime file of tape 1, `etc.sun4/cmdiag`] | `cmdiag` looks for `lisp-paris` on the `PATH`, and without one mails that it cannot find a band [the same] |
 | `IMPASS-MACHINE-TYPE` | the default machine type for the IMP assembler: CM2, CM200 or CM2/CM200 | no program of the tree | nothing found depends on it |
 
 The values that the traced programs test:

@@ -85,16 +85,14 @@ time, and are skipped with a message when the variable is unset:
   the host whose display number `CM2_TEST_X11_DISPLAY` names, set up as
   [The guest network and X](#the-guest-network-and-x) says, runs
   OpenWindows's `xdpyinfo` against it.
-- `CM2_SUNOS_CD`, `CM2_CMSS61_ZIP`, `CM2_CMSS611_ZIP` and
-  `CM2_CMSS612_ZIP`: the SunOS 4.1.4 installation CD image, the Internet
-  Archive dump that `docs/research-survey.md` §10 names, and Bitsavers'
-  `cmss61.zip`, `cmss611.zip` and `cmss612.zip`, the CM system
-  software. The image builder's end-to-end test, which also needs
-  `CM2_QEMU`, builds an image from them with `cm2-mkimage` in a
-  temporary directory, boots it, compiles a Paris program in the guest
-  and runs it under `cmattach` on the machine of 8,192 processors, and
-  removes the image; the inputs themselves are only read. The build
-  takes several minutes.
+- `CM2_MEDIA_DIR`: a media directory for `cm2-mkimage`, as
+  [Building an image](#building-an-image) describes. The image builder's
+  end-to-end test, which also needs `CM2_QEMU`, builds an image from it
+  in a temporary directory, boots it, compiles a Paris program in the
+  guest and runs it under `cmattach` on the machine of 8,192 processors,
+  starts *Lisp, cold boots the machine from it and runs TMC's cellular
+  automaton example, and removes the image; the inputs themselves are
+  only read. The test takes about five minutes on the primary host.
 - `CM2_STARLISP_BAND`: TMC's *Lisp band `starlisp` for the sun4. The
   Lisp cold-boot scenario, which also needs `CM2_QEMU` and
   `CM2_COLDBOOT_DISK`, packs a copy of it onto an exchange disk, boots a
@@ -110,6 +108,76 @@ QEMU 11.1.2.
 
 An input file cm2 does not recognize loads with a warning that names its
 hash, as on a real CM-2; the `-I` switch of the tools refuses it instead.
+
+## Building an image
+
+`tools/frontend/cm2-mkimage` builds the image of the full-system front
+end, the disk `cm2 run -g` boots, from your own copies of the
+installation media. Put them, or symbolic links to them, in one
+directory; the builder knows each by its size and SHA-256, not by its
+name:
+
+| Published as | What it is | Where to get it |
+|---|---|---|
+| `solaris112sparc.iso` | the SunOS 4.1.4 CD image, 329,297,920 bytes | the Internet Archive, item `solaris112sparc` |
+| `cmss61.zip` | the CM System Software 6.1 base tapes, 296,751,809 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
+| `cmss611.zip` | CMOST 6.1.1, 60,615,199 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
+| `cmss612.zip` | the CMOST 6.1.2 tape, 124,283,886 bytes | Bitsavers, `bits/ThinkingMachines/CM2/` |
+
+With `CM2_QEMU` naming the cm2-qemu installation and `cm2-emu` built:
+
+```sh
+tools/frontend/cm2-mkimage -c tools/frontend/conf/cm2-8k.conf \
+    -m MEDIADIR -o IMAGEDIR
+```
+
+The builder prints each file it takes and each it ignores, with the
+reason. When an input is missing it stops before it starts, naming the
+file, its size, its SHA-256 and where to get it. When the build ends it
+prints what it installed, and `IMAGEDIR/build-info` records the same.
+The build needs about 1.5 GB beside the image while it runs.
+
+The image holds SunOS 4.1.4 with the CM driver built into its kernel;
+the CM runtime, configured for the machine of the configuration, with
+its programs in `/usr/local/bin` and its headers as `/usr/include/cm`;
+Thinking Machines' Lisp bands in `/home/cm-bands`, each linked into
+`/usr/local/bin`; TMC's `/cm` tree of Lisp sources and examples; and the
+C/Paris examples in `/usr/cm/examples`. Root's password is empty.
+
+**Starting *Lisp.** Boot the image (`cm2 run -c
+tools/frontend/conf/cm2-8k.conf -g IMAGEDIR`), log in as `root` on the
+console and type
+
+```sh
+/usr/local/bin/starlisp-ts
+```
+
+At its `>` prompt, attach the machine and cold boot it:
+
+```lisp
+(*lisp)
+(cm:attach)
+(*cold-boot)
+(*sum (self-address!!))
+```
+
+On the machine of 8,192 processors, `(cm:attach)` prints `8192` and
+`:SINGLE-USER`, `(*cold-boot)` prints `8192` and the grid `(128 64)`,
+and the sum is 33550336. `(lcl:quit)` leaves the band. The other bands are `starlisp`,
+the same with TMC's diagnostics; `starlisp-simulator`, the *Lisp
+simulator, which needs no CM; and `lisp-paris`, Paris and the
+diagnostics. A band needs `HOME` set, as a login sets it. TMC's *Lisp
+examples are in `/cm/starlisp/interpreter/f6101`; for example
+
+```lisp
+(load "/cm/starlisp/interpreter/f6101/cellular-automata-example.lisp")
+(setup 9life :neumann)
+(run 50)
+```
+
+runs a cellular automaton and prints its grid. *Lisp's graphics need
+an X display, as [The guest network and X](#the-guest-network-and-x)
+describes.
 
 ## The guest network and X
 

@@ -13,23 +13,30 @@
 # SunOS 4.1.4's /bin/sh is a Bourne shell: no $(...), no local, functions
 # as name() only, and grep without \| (egrep has |).
 #
-# usage: sh setup.sh runtime log
+# usage: sh setup.sh runtime bands log
 #
 #   runtime  where the runtime tree goes: the path the generated base
 #            system configuration names (cm2fe/guest_config.rb)
+#   bands    where the Lisp bands go: the directory its BANDS-DIR names
 #   log      the setup log, which cm2-mkimage copies out afterwards
 #
 # Everything the steps print goes to the log; each step's name and a
 # failure also go to the console. Each step checks its result, and a
 # failed check stops the script with status 1. sync runs after each step.
 
-if [ $# -ne 2 ]; then
-	echo "usage: sh setup.sh runtime log" >&2
+if [ $# -ne 3 ]; then
+	echo "usage: sh setup.sh runtime bands log" >&2
 	exit 1
 fi
 payload=`pwd`
 runtime=$1
-log=$2
+bands=$2
+log=$3
+# Where TMC's /cm tree and its examples go, on /home, the file system
+# with room for them; /cm and /usr/cm/examples, where TMC's installer
+# puts them [IG61 p. 42], link to them.
+cmtree=/home/cm
+examples=/home/cm-examples
 sys=/sys
 # The driver's major number: its entry is the character-device table's
 # index 110 (research survey section 10).
@@ -82,7 +89,9 @@ check_sum $sys/sun4m/OBJ/kern_exit.o "21983 8"
 check_sum $sys/sun4m/conf/GENERIC "03797 15"
 test -f /vmunix.generic &&
     fail "/vmunix.generic exists: not a fresh installation"
-test -d $runtime && fail "$runtime exists: not a fresh installation"
+for dir in $runtime $bands $cmtree $examples /cm /usr/cm; do
+	test -d $dir && fail "$dir exists: not a fresh installation"
+done
 
 # 2. The driver: its source and headers in $sys/suncm, which the kernel
 # build and /usr/include/suncm reach; its files.cm entries, run through
@@ -166,12 +175,13 @@ for unit in `cat config/units`; do
 done
 test -c /dev/cm || fail "MAKEDEV.cm made no /dev/cm"
 
-# 6. The runtime tree, with the base programs already in it, moved into
+# 6. The runtime tree, with the base members already in it, moved into
 # place on /home, the file system with room for it, without a copy; its
-# links and its configuration. The Bourne shell runs a loop whose input
-# is redirected in a subshell, where fail ends only the loop; "|| exit 1"
+# links; TMC's /cm tree, its examples and the Lisp bands, likewise; and
+# the configuration. The Bourne shell runs a loop whose input is
+# redirected in a subshell, where fail ends only the loop; "|| exit 1"
 # after such a loop ends the script.
-step "6: install the runtime"
+step "6: install the runtime, the /cm tree, the examples and the bands"
 mv $payload/cm-runtime-6104 $runtime || fail "cannot move the runtime"
 
 # The archives' tables of contents are older than the files, which tar
@@ -226,6 +236,20 @@ done
 link_each $runtime/man/CMOST/man1 /usr/local/man/man1
 link_each $runtime/man/CMOST/man8 /usr/local/man/man8
 
+# TMC's /cm tree, its examples and the Lisp bands, each moved into place
+# on /home like the runtime tree. /cm and /usr/cm/examples, the paths
+# TMC's installer gives the first two [IG61 p. 42], link to them: the
+# bands read their machine description from /cm/configuration [IG61
+# p. 8]. Each band is linked into /usr/local/bin under its own name, so
+# that a user starts *Lisp as starlisp-ts.
+mv $payload/cm $cmtree || fail "cannot move the /cm tree"
+ln -s $cmtree /cm || fail "cannot link /cm"
+mv $payload/cm-examples $examples || fail "cannot move the examples"
+mkdir /usr/cm || fail "cannot make /usr/cm"
+ln -s $examples /usr/cm/examples || fail "cannot link /usr/cm/examples"
+mv $payload/cm-bands $bands || fail "cannot move the Lisp bands"
+link_each $bands /usr/local/bin
+
 # The generated base system configuration under its versioned name, with
 # the unversioned name linked to it; the machine description; and its
 # compiled form, which the runtime's own cm-update-config writes to
@@ -244,13 +268,15 @@ $runtime/etc.sun4/cm-update-config || fail "cm-update-config failed"
 test -f /usr/spool/cm/configuration.bin || fail "no compiled configuration"
 
 # 7. Owner and modes. SunOS's tar gives every directory it extracts mode
-# 2777 (research survey section 12), so each directory of the tree gets
+# 2777 (research survey section 12), so each directory of the trees gets
 # 0755; the files kept the exchange disk's 0755 or 0644, and the base
-# programs get the recipe's modes.
+# members get the recipe's modes.
 step "7: set owner and modes"
-chown -R root $runtime || fail "cannot give the runtime to root"
-find $runtime -type d -exec chmod 755 {} \; ||
-    fail "cannot set directory modes"
+for tree in $runtime $cmtree $examples $bands; do
+	chown -R root $tree || fail "cannot give $tree to root"
+	find $tree -type d -exec chmod 755 {} \; ||
+	    fail "cannot set the directory modes of $tree"
+done
 while read mode path; do
 	chmod $mode $runtime/$path || fail "cannot set the mode of $path"
 done <base-modes || exit 1

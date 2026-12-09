@@ -10,29 +10,32 @@
 # launcher configuration. Every boot goes through the launcher beside
 # this script (cm2 run).
 #
-# usage: cm2-mkimage [-q qemudir] -c config -o imagedir -C sunos-cd.iso
-#                    -b cmss61.zip -t cmss611.zip -d cmss612.zip
+# usage: cm2-mkimage [-q qemudir] -c config -m mediadir -o imagedir
 #
 #   -c config     the launcher configuration (tools/frontend/conf/): the
 #                 machine the image is configured for, and the guest's
 #                 host name
+#   -m mediadir   the directory that holds the inputs (MEDIA): the SunOS
+#                 4.1.4 CD image, the Internet Archive dump (research
+#                 survey section 10), and Bitsavers' cmss61.zip,
+#                 cmss611.zip and cmss612.zip, the CM system software
 #   -o imagedir   the directory to make, which must not exist
 #   -q qemudir    the cm2-qemu installation (default: $CM2_QEMU)
-#   -C cd         the SunOS 4.1.4 CD image: the Internet Archive dump
-#                 (research survey section 10)
-#   -b, -t, -d    Bitsavers' cmss61.zip, cmss611.zip and cmss612.zip, the
-#                 CM system software: the base programs, the runtime, and
-#                 the driver kit
 #
-# Every input file must be a regular file, not a symbolic link, of the
-# size and SHA-256 that PINNED gives; anything else is refused before any
-# step starts. Each input is read once, copied into WORK/inputs as it is
-# hashed, and the build reads only the copies, so a file changed or
-# replaced once it is checked cannot reach the image. The copies take
-# about 800 MB, and are removed when the build ends. Since they are known
-# bytes, the host's unzip and tar read the archives. The launcher runs the
-# cm2-emu that CM2_EMU names, or else the first on PATH; so does this
-# tool, for the machine's settings.
+# The builder knows each input by its size and SHA-256 (MEDIA), not by
+# its name. It lists the regular files of the media directory, symbolic
+# links followed, and takes each file of an input's size whose SHA-256 is
+# that input's; it ignores every other entry, with a line that says why.
+# An input the build needs that the directory lacks is refused, with its
+# file name, size, SHA-256 and where to get it, before any step starts;
+# an optional one is left out, and the summary the build prints at its
+# end and build-info say so. Each input is read once, copied into
+# WORK/inputs as it is hashed, and the build reads only the copies, so a
+# file changed or replaced once it is checked cannot reach the image. The
+# copies take about 800 MB, and are removed when the build ends. Since
+# they are known bytes, the host's unzip, tar and gzip read the archives.
+# The launcher runs the cm2-emu that CM2_EMU names, or else the first on
+# PATH; so does this tool, for the machine's settings.
 #
 # The build works in OUTPUT.work.XXXXXX, a new directory of mode 0700
 # beside the output, and reaches its files by path. The output's
@@ -46,7 +49,7 @@
 #              (lib/cm2fe/payload.rb gives its layout) with the guest
 #              configuration generator's files and guest/setup.sh, and
 #              write it to the exchange disk WORK/exchange.disk
-#   install    cm2 run -f -B 2048 -C cd: a blank disk of 2 GiB with the
+#   install    cm2 run -f -B 2048 -C CD: a blank disk of 2 GiB with the
 #              CD at SCSI target 6, stopped at the firmware prompt; the
 #              installer's questions are answered as research-methods
 #              section 6.1 gives them, with the differences of the 600MP
@@ -120,24 +123,37 @@ end
 class Failed < StandardError
 end
 
+# A file of the media directory that cannot be opened, which the build
+# ignores (take_media).
+class Unreadable < Failed
+end
+
 USAGE = <<~TEXT
-  usage: cm2-mkimage [-q qemudir] -c config -o imagedir -C sunos-cd.iso
-                     -b cmss61.zip -t cmss611.zip -d cmss612.zip
+  usage: cm2-mkimage [-q qemudir] -c config -m mediadir -o imagedir
 TEXT
 
-# One pinned input file: what it is, its size in bytes, its SHA-256, and
-# the SHA-256s of known other copies, each with the reason it is refused.
-Pin = Data.define(:what, :bytes, :sha256, :known_bad)
+# One input the builder takes from the media directory: its name in the
+# work directory and build-info; the file name it is published under;
+# what it is, and what the image gains from it; its size in bytes and
+# SHA-256; whether the build needs it, or leaves out what it installs
+# when it is missing; where to get it; and the SHA-256s of known other
+# copies of its size, each with the reason it is refused.
+Medium = Data.define(:name, :file, :what, :installs, :bytes, :sha256,
+                     :required, :source, :known_bad)
 
-# The input files, by the option that names them. The CD's hashes are
-# research survey section 10's; the archives' are those of
-# microcode-provenance.md's archive table (research survey sections 11
-# and 12).
-PINNED = {
-  "C" => Pin.new(
+# The inputs. The CD's hashes are research survey section 10's; the
+# archives' are those of microcode-provenance.md's archive table
+# (research survey sections 11 and 12), each fetched from Bitsavers'
+# bits/ThinkingMachines/CM2/ (research survey sections 1 and 12).
+MEDIA = [
+  Medium.new(
+    name: "sunos-cd", file: "solaris112sparc.iso",
     what: "the SunOS 4.1.4 CD image, the Internet Archive dump",
+    installs: "SunOS 4.1.4",
     bytes: 329_297_920,
     sha256: "559c8455918029ffdaaf9890caf9f791c3a3604d2f2158793751b770593c0a3c",
+    required: true,
+    source: "the Internet Archive, item solaris112sparc",
     known_bad: {
       "7b9b092a63bf5dde9f09eea25614c6da58e5c065758a8c24b96be1574bcaa0c8" =>
         "is the WinWorld image of the SunOS 4.1.4 CD, which lost 139 " \
@@ -146,33 +162,40 @@ PINNED = {
         "Archive dump"
     }
   ),
-  "b" => Pin.new(
-    what: "cmss61.zip, the CMSS 6.1 base tapes",
+  Medium.new(
+    name: "cmss61", file: "cmss61.zip", what: "the CMSS 6.1 base tapes",
+    installs: "the base release's programs and headers, the Lisp bands " \
+              "and TMC's /cm tree and examples",
     bytes: 296_751_809,
     sha256: "ddf21d8b1671fbb4735a88f1bc3411e9cf019be00808cd6e8247e8c63ea7739a",
+    required: true, source: "Bitsavers, bits/ThinkingMachines/CM2/cmss61.zip",
     known_bad: {}
   ),
-  "t" => Pin.new(
-    what: "cmss611.zip, CMOST 6.1.1",
+  Medium.new(
+    name: "cmss611", file: "cmss611.zip", what: "CMOST 6.1.1",
+    installs: "the runtime and its updates to the /cm tree",
     bytes: 60_615_199,
     sha256: "85ca0e104342fcacda988acad8a2625997ddd231223b2534671c715cee9553f1",
+    required: true, source: "Bitsavers, bits/ThinkingMachines/CM2/cmss611.zip",
     known_bad: {}
   ),
-  "d" => Pin.new(
-    what: "cmss612.zip, the CMOST 6.1.2 tape",
+  Medium.new(
+    name: "cmss612", file: "cmss612.zip", what: "the CMOST 6.1.2 tape",
+    installs: "the CM driver",
     bytes: 124_283_886,
     sha256: "bdd2e67f227938a89426c84011eb501a4f78b9e453b062d85f43b3b9af71ab54",
+    required: true, source: "Bitsavers, bits/ThinkingMachines/CM2/cmss612.zip",
     known_bad: {}
   )
-}.freeze
+].freeze
 
-OPTION_LETTERS = (%w[c o q] + PINNED.keys).freeze
-REQUIRED_LETTERS = %w[c o C b t d].freeze
+OPTION_LETTERS = %w[c m o q].freeze
+REQUIRED_LETTERS = %w[c m o].freeze
 
 # What the command line asks for: the configuration's path, the output
-# directory, the cm2-qemu installation or nil, and the input files'
-# paths by option letter.
-Request = Data.define(:config_path, :output, :qemu_dir, :inputs)
+# directory, the cm2-qemu installation or nil, the media directory, and
+# the inputs' copies by medium name, which take_inputs fills in.
+Request = Data.define(:config_path, :output, :qemu_dir, :media_dir, :inputs)
 
 # One step: its name, the method of Build that runs it, and its bound
 # in host time, nil for a step on the host, whose tools end by
@@ -196,7 +219,7 @@ STEPS = [
 # format labels with its SUN2.1G type (research-methods section 6.1).
 DISK_MIB = 2048
 
-# The work directory's parts: the inputs' copies, by option letter; the
+# The work directory's parts: the inputs' copies, by medium name; the
 # logs, which the image keeps; the payload while it is laid out; the
 # exchange disk that carries it; and the files of the image directory
 # (design-frontend.md section 5.4).
@@ -288,10 +311,10 @@ def parse_arguments(argv)
   missing = REQUIRED_LETTERS.reject { |letter| values.key?(letter) }
   raise UsageError, "-#{missing.first} is required" unless missing.empty?
   raise UsageError, "-o names no directory" if values["o"].empty?
+  raise UsageError, "-m names no directory" if values["m"].empty?
 
   Request.new(config_path: values["c"], output: values["o"],
-              qemu_dir: values["q"],
-              inputs: values.slice(*PINNED.keys))
+              qemu_dir: values["q"], media_dir: values["m"], inputs: {})
 end
 
 # The request with every path absolute, so that no path the user gives
@@ -300,60 +323,153 @@ def absolute_paths(request)
   request.with(config_path: File.expand_path(request.config_path),
                output: File.expand_path(request.output),
                qemu_dir: request.qemu_dir && File.expand_path(request.qemu_dir),
-               inputs: request.inputs.transform_values { |path| File.expand_path(path) })
+               media_dir: File.expand_path(request.media_dir))
 end
 
-# Copy the file at path, named by option letter, to copy, a new file,
-# and check that the bytes copied are those pin describes: a regular
-# file, not a symbolic link, of its size and SHA-256. The file is read
-# once, and its bytes are hashed as they are written, so the copy is
-# what was checked. Raises Failed.
-def copy_input(letter, path, pin, copy)
+# Copy the file at path to copy, a new file, through the input funnel,
+# which follows a symbolic link, and return the SHA-256 of the bytes
+# copied: the file is read once, and its bytes are hashed as they are
+# written, so the copy is what was hashed. It must be a regular file of
+# bytes bytes, the size it had when it was listed. Raises Failed.
+def copy_input(path, bytes, copy)
   shown = Cm2fe.shown_path(path)
-  sha256 = Cm2fe::Files.open_input(path, max_bytes: pin.bytes,
-                                         nofollow: true) do |file, stat|
-    unless stat.size == pin.bytes
-      raise Failed, "-#{letter} #{shown}: #{stat.size} bytes, not the " \
-                    "#{pin.bytes} of #{pin.what}"
+  Cm2fe::Files.open_input(path, max_bytes: bytes) do |file, stat|
+    unless stat.size == bytes
+      raise Failed, "#{shown}: #{stat.size} bytes, not the #{bytes} it had " \
+                    "when the media directory was listed"
     end
     Cm2fe::Files.create_exclusive(copy) do |copy_file|
-      Cm2fe::Files.sha256_open(file, path, max_bytes: pin.bytes,
+      Cm2fe::Files.sha256_open(file, path, max_bytes: bytes,
                                            interrupt: -> {},
                                            copy_to: copy_file).first
     end
   end
-  return if sha256 == pin.sha256
-
-  reason = pin.known_bad[sha256]
-  raise Failed, "-#{letter} #{shown} #{reason}" if reason
-
-  raise Failed, "-#{letter} #{shown}: SHA-256 #{sha256}, not the " \
-                "#{pin.sha256} of #{pin.what}"
 rescue Cm2fe::Files::Refused => e
-  # The open refuses a symbolic link with ELOOP.
-  if e.open_error.is_a?(Errno::ELOOP)
-    raise Failed, "-#{letter} #{shown}: a symbolic link; give the file itself"
-  end
+  # A file that cannot be opened is ignored; one that is no longer a
+  # regular file, or grew past its size, which the funnel's own limit
+  # refuses, changed after the listing and is refused.
+  raise Unreadable, "cannot open: #{Cm2fe.error_text(e.open_error)}" if e.open_error
 
-  # A file larger than the pin is refused by the funnel's own limit.
-  raise Failed, "-#{letter} #{e.message}"
+  raise Failed, e.message
 rescue SystemCallError => e
   # A failed read of the input or a failed write of its copy.
-  raise Failed, "-#{letter} #{shown}: cannot copy: #{Cm2fe.error_text(e)}"
+  raise Failed, "#{shown}: cannot copy: #{Cm2fe.error_text(e)}"
 end
 
-# Copy every input into the work directory's inputs (copy_input), and
-# return the request with the copies in the inputs' places. Raises
-# Failed.
+# The inputs of media in the media directory dir, copied into
+# inputs_dir, each under its medium's name; returns the copies' paths by
+# medium name. Every regular file, symbolic links followed, of a medium's
+# size is copied as it is hashed (copy_input) and kept when its SHA-256
+# is that medium's; every other entry of the directory, a file that
+# cannot be opened included, is ignored, with a line that says why. The
+# sizes are checked before anything is copied, so a missing input is
+# refused at once (require_media); one whose file turns out to hold other
+# bytes is refused once every copy is hashed. Media of one size would
+# make a file ambiguous, so the table has none. Raises Failed.
+def take_media(dir, inputs_dir, media = MEDIA)
+  unless media.map(&:bytes).uniq.size == media.size
+    raise ArgumentError, "two media of one size"
+  end
+
+  candidates = sized_media(dir, media)
+  require_media(dir, media, candidates.values)
+  found = {}
+  taken_from = {} # the media directory's name of each copy taken
+  candidates.each do |name, medium|
+    shown = Cm2fe.shown_path(name)
+    if found.key?(medium.name)
+      say "ignoring #{shown}: #{medium.what} came from " \
+          "#{Cm2fe.shown_path(taken_from[medium.name])} already"
+      next
+    end
+    copy = File.join(inputs_dir, "incoming")
+    sha256 = copy_input(File.join(dir, name), medium.bytes, copy)
+    if sha256 == medium.sha256
+      found[medium.name] = File.join(inputs_dir, medium.name)
+      taken_from[medium.name] = name
+      File.rename(copy, found[medium.name])
+      say "#{shown}: #{medium.what}"
+    else
+      FileUtils.rm_f(copy)
+      say "ignoring #{shown}: #{unmatched_text(medium, sha256)}"
+    end
+  rescue Unreadable => e
+    say "ignoring #{shown}: #{e.message}"
+  end
+  require_media(dir, media, media.select { |medium| found.key?(medium.name) })
+  found
+end
+
+# The entries of the media directory dir that are regular files, found
+# through any symbolic link, of a medium's size, each with that medium,
+# in name order. Every other entry is ignored, with a line that says why.
+# Raises Failed when dir cannot be listed.
+def sized_media(dir, media)
+  names = begin
+    Dir.children(dir).sort
+  rescue SystemCallError => e
+    raise Failed, "-m #{Cm2fe.shown_path(dir)}: cannot list: " \
+                  "#{Cm2fe.error_text(e)}"
+  end
+  names.each_with_object({}) do |name, candidates|
+    stat = File.stat(File.join(dir, name))
+    medium = media.find { |known| known.bytes == stat.size }
+    if !stat.file?
+      say "ignoring #{Cm2fe.shown_path(name)}: not a regular file"
+    elsif medium.nil?
+      say "ignoring #{Cm2fe.shown_path(name)}: not an input this tool knows"
+    else
+      candidates[name] = medium
+    end
+  rescue SystemCallError => e
+    say "ignoring #{Cm2fe.shown_path(name)}: #{Cm2fe.error_text(e)}"
+  end
+end
+
+# Why a file of medium's size is not medium, given its SHA-256: the
+# reason a known other copy is refused, or the two hashes.
+def unmatched_text(medium, sha256)
+  medium.known_bad.fetch(sha256) do
+    "#{medium.bytes} bytes, the size of #{medium.what}, but SHA-256 " \
+      "#{sha256}, not its #{medium.sha256}"
+  end
+end
+
+# Refuse the build unless present holds every required medium of media,
+# naming each one the media directory dir lacks: its file name, what it
+# is, its size and SHA-256, and where to get it.
+def require_media(dir, media, present)
+  missing = media.select(&:required).reject { |medium| present.include?(medium) }
+  return if missing.empty?
+
+  lines = missing.map do |medium|
+    "  #{medium.file}, #{medium.what}: #{medium.bytes} bytes, SHA-256 " \
+      "#{medium.sha256}; from #{medium.source}"
+  end
+  raise Failed, "-m #{Cm2fe.shown_path(dir)} lacks the inputs the build " \
+                "needs:\n#{lines.join("\n")}"
+end
+
+# The summary of what the build installs: one line for each medium, what
+# it installs and the file it came from, or, for an optional medium the
+# media directory lacks, what is left out and where to get it.
+def media_summary(inputs, media = MEDIA)
+  media.map do |medium|
+    if inputs.key?(medium.name)
+      "installed from #{medium.file}: #{medium.installs}"
+    else
+      "not installed: #{medium.installs}, from #{medium.file}, which the " \
+        "media directory lacks; it comes from #{medium.source}"
+    end
+  end
+end
+
+# Copy the inputs of the media directory into the work directory's inputs
+# (take_media), and return the request with the copies. Raises Failed.
 def take_inputs(request, work)
   dir = File.join(work, INPUTS)
   make_private_dir(dir)
-  copies = request.inputs.to_h do |letter, path|
-    copy = File.join(dir, letter)
-    copy_input(letter, path, PINNED.fetch(letter), copy)
-    [letter, copy]
-  end
-  request.with(inputs: copies)
+  request.with(inputs: take_media(request.media_dir, dir))
 end
 
 # The guest's host name, from the launcher configuration at path.
@@ -596,9 +712,14 @@ class Build
     FileUtils.cp(File.join(runtime, Cm2fe::Payload::SYMBOL_FILE),
                  File.join(@work, SYMBOL_FILE))
     take_driver_kit(scratch, payload, runtime)
-    base = read_base_programs(scratch)
+    tape_files = read_tape_files(scratch)
+    base = extract_tar(tape_files.fetch("runtime-file"), File.join(scratch, "base"),
+                       Cm2fe::Payload::BASE_MEMBERS.map { |member| "./#{member.path}" })
     Cm2fe::Payload.add_base_members(base, runtime)
-    Cm2fe::Payload.set_runtime_modes(runtime)
+    Cm2fe::Payload.set_tree_modes(runtime, Cm2fe::Payload::PROGRAM_DIRS)
+    lay_out_cm_tree(scratch, payload, tape_files)
+    extract_tar(tape_files.fetch("examples"), File.join(payload, "cm-examples"))
+    expand_bands(scratch, payload, tape_files.fetch("bands"))
     write_payload_files(payload)
     FileUtils.rm_rf(scratch)
 
@@ -617,7 +738,7 @@ class Build
   # Every answer up to the login ends with a carriage return, which both
   # the firmware and SunOS before suninstall exits take as Return.
   def install_sunos
-    launch("install", ["-f", "-B", DISK_MIB.to_s, "-C", @request.inputs["C"]],
+    launch("install", ["-f", "-B", DISK_MIB.to_s, "-C", input("sunos-cd")],
            Cm2fe::Console::SUNOS_INSTALL) do |dialogue|
       dialogue.wait_for(FIRMWARE_PROMPT, 120)
       boot_installer(dialogue)
@@ -642,7 +763,8 @@ class Build
                            "the payload did not extract", EXTRACT_LIMIT_S)
       setup = dialogue.run_command(
         "cd #{GUEST_PAYLOAD_PARENT}/#{PAYLOAD} && sh setup.sh " \
-        "#{Cm2fe::GuestConfig::RUNTIME_TREE} #{GUEST_SETUP_LOG_DIR}/#{GUEST_SETUP_LOG}",
+        "#{Cm2fe::GuestConfig::RUNTIME_TREE} #{Cm2fe::GuestConfig::BANDS_DIR} " \
+        "#{GUEST_SETUP_LOG_DIR}/#{GUEST_SETUP_LOG}",
         SETUP_LIMIT_S
       )
       dialogue.run_checked("cd #{GUEST_SETUP_LOG_DIR} && " \
@@ -712,7 +834,7 @@ class Build
   # ARC611's runtime tree, unzipped and moved into the payload; returns
   # its path there.
   def unzip_runtime(scratch, payload)
-    host_tool("unzip", ["-qq", @request.inputs["t"],
+    host_tool("unzip", ["-qq", input("cmss611"),
                         "#{Cm2fe::Payload::RUNTIME_DIR}/*", "-d", scratch],
               "prepare")
     runtime = File.join(payload, Cm2fe::Payload::RUNTIME_NAME)
@@ -727,15 +849,15 @@ class Build
     kit = File.join(payload, "kit")
     Dir.mkdir(kit, 0o755)
     Cm2fe::Payload::KIT_MEMBERS.each do |name|
-      unzip_member("d", "#{Cm2fe::Payload::KIT_DIR}/#{name}", File.join(kit, name))
+      unzip_member("cmss612", "#{Cm2fe::Payload::KIT_DIR}/#{name}", File.join(kit, name))
     end
-    unzip_member("d", "#{Cm2fe::Payload::KIT_DIR}/#{Cm2fe::Payload::KIT_KERN_EXIT}",
+    unzip_member("cmss612", "#{Cm2fe::Payload::KIT_DIR}/#{Cm2fe::Payload::KIT_KERN_EXIT}",
                  File.join(kit, "kern_exit.o.sun4m"))
     FileUtils.cp(File.join(runtime, Cm2fe::Payload::RUNTIME_DRIVER_SOURCE), kit)
     Dir.each_child(kit) { |name| File.chmod(0o644, File.join(kit, name)) }
 
     conf_c = File.join(scratch, "conf.c")
-    unzip_member("d", "#{Cm2fe::Payload::KIT_DIR}/#{Cm2fe::Payload::KIT_CONF_C}",
+    unzip_member("cmss612", "#{Cm2fe::Payload::KIT_DIR}/#{Cm2fe::Payload::KIT_CONF_C}",
                  conf_c)
     text = File.binread(conf_c)
     declarations = Cm2fe::Payload.conf_block(text, Cm2fe::Payload::CONF_DECLARATIONS)
@@ -745,42 +867,98 @@ class Build
                        Cm2fe::Payload.renumbered_entry(entry))
   end
 
-  # The base programs, out of tape 1's runtime file of ARC61, into a
-  # directory of scratch, whose path is returned; each is checked when it
-  # is added to the runtime tree.
-  def read_base_programs(scratch)
-    tape = File.join(scratch, "tape1.tap")
-    unzip_member("b", Cm2fe::Payload::TAPE_MEMBER, tape)
-    unless File.size(tape) == Cm2fe::Payload::TAPE_BYTES
-      raise Failed, "tape 1's image is not the recipe's " \
-                    "#{Cm2fe::Payload::TAPE_BYTES} bytes"
-    end
-    runtime_file = File.join(scratch, "runtime-file.tar")
-    File.open(tape, "rb") do |input|
-      File.open(runtime_file, "wb") do |output|
-        Cm2fe::Payload.copy_tape_file(
-          input, output, index: Cm2fe::Payload::RUNTIME_FILE_INDEX,
-                         max_bytes: Cm2fe::Payload::RUNTIME_FILE_BYTES
-        )
+  # The tape files of ARC61 (Payload::TAPE_FILES), each read off its tape
+  # image into scratch and checked against the recipe's size and SHA-256;
+  # returns their paths by name. Each image is unzipped once, checked by
+  # its size, and removed once its files are read.
+  def read_tape_files(scratch)
+    Cm2fe::Payload::TAPE_IMAGES.each_with_object({}) do |tape, paths|
+      image = File.join(scratch, "tape#{tape.number}.tap")
+      unzip_member("cmss61", tape.member, image)
+      unless File.size(image) == tape.bytes
+        raise Failed, "tape #{tape.number}'s image is not the recipe's " \
+                      "#{tape.bytes} bytes"
       end
+      Cm2fe::Payload::TAPE_FILES.select { |file| file.tape == tape.number }.each do |file|
+        paths[file.name] = read_tape_file(image, file, scratch)
+      end
+      File.delete(image)
     end
-    File.delete(tape)
-    unless File.size(runtime_file) == Cm2fe::Payload::RUNTIME_FILE_BYTES &&
-           Digest::SHA256.file(runtime_file).hexdigest ==
-           Cm2fe::Payload::RUNTIME_FILE_SHA256
-      raise Failed, "tape 1's runtime file is not the recipe's " \
-                    "#{Cm2fe::Payload::RUNTIME_FILE_BYTES} bytes of SHA-256 " \
-                    "#{Cm2fe::Payload::RUNTIME_FILE_SHA256}"
-    end
-
-    base = File.join(scratch, "base")
-    Dir.mkdir(base, 0o700)
-    members = Cm2fe::Payload::BASE_MEMBERS.map { |member| "./#{member.path}" }
-    host_tool("tar", ["-xf", runtime_file, "-C", base, *members], "prepare")
-    base
   end
 
-  # setup.sh, the base programs' modes and the guest files, beside the
+  # Tape file file (Payload::TapeFile) of the tape image at image, read
+  # into scratch as NAME.tar, whose path is returned once it is the
+  # recipe's bytes.
+  def read_tape_file(image, file, scratch)
+    path = File.join(scratch, "#{file.name}.tar")
+    File.open(image, "rb") do |input|
+      File.open(path, "wb") do |output|
+        Cm2fe::Payload.copy_tape_file(input, output, index: file.index,
+                                                     max_bytes: file.bytes)
+      end
+    end
+    return path if File.size(path) == file.bytes &&
+                   Digest::SHA256.file(path).hexdigest == file.sha256
+
+    raise Failed, "tape #{file.tape}'s file #{file.index}, #{file.name}, is " \
+                  "not the recipe's #{file.bytes} bytes of SHA-256 #{file.sha256}"
+  end
+
+  # Extract members, or with none every member, of the tar archive tar
+  # into dir, a new directory, with the host's tar, and give the tree
+  # set_tree_modes's modes at once: the tapes store their directories
+  # read-only, and the extracted files are moved out of them. Returns
+  # dir.
+  def extract_tar(tar, dir, members = [])
+    Dir.mkdir(dir, 0o700)
+    host_tool("tar", ["-xf", tar, "-C", dir, *members], "prepare")
+    Cm2fe::Payload.set_tree_modes(dir)
+    dir
+  end
+
+  # TMC's /cm tree, in the payload's cm/: tape 1's cm-required, then
+  # ARC611's copy of it over it, then tape 2's cm-optional less its
+  # damaged member, then ARC611's copy of that over it, as TMC installs a
+  # release and then its patch over it (TB92 p. 1; II611 p. 3). The two
+  # trees share no path. Each is extracted into scratch and given its
+  # modes, ARC611's too (it stores 0777), before any is merged in.
+  def lay_out_cm_tree(scratch, payload, tape_files)
+    required = extract_tar(tape_files.fetch("cm-required"),
+                           File.join(scratch, "cm-required"))
+    optional = extract_tar(tape_files.fetch("cm-optional"),
+                           File.join(scratch, "cm-optional"))
+    File.delete(File.join(optional, Cm2fe::Payload::CM_OPTIONAL_DAMAGED))
+    host_tool("unzip", ["-qq", input("cmss611"),
+                        "#{Cm2fe::Payload::CM_REQUIRED_DIR}/*",
+                        "#{Cm2fe::Payload::CM_OPTIONAL_DIR}/*", "-d", scratch],
+              "prepare")
+    patches = [Cm2fe::Payload::CM_REQUIRED_DIR, Cm2fe::Payload::CM_OPTIONAL_DIR]
+                .map { |dir| File.join(scratch, dir) }
+    patches.each { |tree| Cm2fe::Payload.set_tree_modes(tree) }
+    trees = [required, patches[0], optional, patches[1]]
+    cm = File.join(payload, "cm")
+    Dir.mkdir(cm, 0o755)
+    trees.each { |tree| Cm2fe::Payload.merge_tree(tree, cm) }
+  end
+
+  # The Lisp bands of the bands file, expanded with the host's gzip,
+  # which reads compress(1) files, into the payload's cm-bands/, each
+  # checked against the recipe and given its mode.
+  def expand_bands(scratch, payload, bands_file)
+    compressed = extract_tar(bands_file, File.join(scratch, "bands"),
+                             Cm2fe::Payload::BANDS.map { |band| "./#{band.path}.Z" })
+    bands = File.join(payload, "cm-bands")
+    Dir.mkdir(bands, 0o755)
+    Cm2fe::Payload::BANDS.each do |band|
+      path = File.join(bands, band.path)
+      host_tool("gzip", ["-dc", File.join(compressed, "#{band.path}.Z")],
+                "prepare", out: path)
+      Cm2fe::Payload.check_member(path, band, "the Lisp bands")
+      File.chmod(band.mode, path)
+    end
+  end
+
+  # setup.sh, the base members' modes and the guest files, beside the
   # driver kit.
   def write_payload_files(payload)
     FileUtils.cp(SETUP_SCRIPT, payload)
@@ -795,10 +973,21 @@ class Build
     File.chmod(0o644, File.join(payload, name))
   end
 
-  # Unzip one member of the archive of option letter into path.
-  def unzip_member(letter, member, path)
-    host_tool("unzip", ["-p", @request.inputs[letter], member], "prepare",
-              out: path)
+  # Unzip one member of the input named name (MEDIA) into path.
+  def unzip_member(name, member, path)
+    host_tool("unzip", ["-p", input(name), member], "prepare", out: path)
+  end
+
+  # The copy of the input named name (MEDIA). The steps read only
+  # required media, which take_media guarantees, through this, so an
+  # optional medium cannot be read where it may be missing: the stage
+  # that installs one checks @request.inputs and is skipped without it
+  # (design-frontend.md section 6.9).
+  def input(name)
+    medium = MEDIA.find { |known| known.name == name }
+    raise ArgumentError, "#{name} is not a required medium" unless medium&.required
+
+    @request.inputs.fetch(name)
   end
 
   # Run a host tool, its diagnostics going to the step's log.
@@ -916,7 +1105,8 @@ class Build
   end
 
   # build-info: text for people, naming what the image was built from by
-  # name and SHA-256, and no host path (design-frontend.md section 5.4).
+  # name and SHA-256, and the optional inputs it was built without, and
+  # no host path (design-frontend.md section 5.4).
   def write_build_info(installation)
     config = Cm2fe::Config.read(@request.config_path)
     lines = [
@@ -930,7 +1120,13 @@ class Build
       "machine #{config.machine_settings.map(&:flag).join(' ')}",
       "units #{unit_names.join(' ')}",
       "guest-config-sha256 #{@guest_files.sha256}",
-      *PINNED.map { |letter, pin| "input -#{letter} #{pin.sha256} #{pin.what}" },
+      *MEDIA.map do |medium|
+        if @request.inputs.key?(medium.name)
+          "input #{medium.name} #{medium.sha256} #{medium.file}"
+        else
+          "not-installed #{medium.name} #{medium.file}"
+        end
+      end,
       "#{SYMBOL_FILE}-sha256 " \
       "#{Digest::SHA256.file(File.join(@work, SYMBOL_FILE)).hexdigest}"
     ]
@@ -1174,9 +1370,13 @@ def build(request)
     # the check; Ruby offers no rename that refuses to.
     File.rename(work, output)
     say "done: #{Cm2fe.shown_path(output)}"
+    media_summary(request.inputs).each { |line| say line }
   rescue StandardError, SignalException => e
     if step == "start"
-      FileUtils.rm_rf(work) if made
+      if made
+        make_removable(work)
+        FileUtils.rm_rf(work)
+      end
       say failure_text(e)
       return 1
     end
@@ -1204,13 +1404,37 @@ rescue SystemCallError => e
 end
 
 # Give the work directory of a failed build the failed directory's name,
-# and return the name it has.
+# and return the name it has. Its directories are made writable first
+# (make_removable).
 def keep_failed(work, output, suffix)
+  make_removable(work)
   failed = "#{output}.failed.#{suffix}"
   File.rename(work, failed)
   failed
 rescue SystemCallError
   work
+end
+
+# Give every directory under dir, dir included, its owner's read, write
+# and search bits, so that the user can remove it: the tapes store their
+# directories read-only, and a build stopped while a tar archive is
+# extracted, or before set_tree_modes has run, leaves them so. Entries
+# are examined with lstat, so no link is followed; a directory that
+# cannot be changed or listed is passed over.
+def make_removable(dir)
+  pending = [dir]
+  until pending.empty?
+    path = pending.pop
+    begin
+      File.chmod((File.lstat(path).mode & 0o7777) | 0o700, path)
+      Dir.each_child(path) do |name|
+        child = File.join(path, name)
+        pending << child if File.lstat(child).directory?
+      end
+    rescue SystemCallError
+      next
+    end
+  end
 end
 
 # The name of the signal behind error, such as SIGINT.

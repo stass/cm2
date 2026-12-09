@@ -39,11 +39,11 @@
 # (research survey 11), and also needs CM2_RUNTIME_DIR; its Lisp cold
 # boot, scenario coldboot-lisp, needs CM2_STARLISP_BAND in its place, the
 # user's copy of TMC's *Lisp band "starlisp" for the sun4. The image
-# builder's end-to-end test builds an image from the CD image
-# CM2_SUNOS_CD names, the Internet Archive dump of SunOS 4.1.4 (research
-# survey 10), and the archives CM2_CMSS61_ZIP, CM2_CMSS611_ZIP and
-# CM2_CMSS612_ZIP name, Bitsavers' cmss61.zip, cmss611.zip and
-# cmss612.zip, which it never writes. Each group is
+# builder's end-to-end test builds an image from the media directory
+# CM2_MEDIA_DIR names, which holds the Internet Archive dump of the
+# SunOS 4.1.4 CD (research survey 10) and Bitsavers' cmss61.zip,
+# cmss611.zip and cmss612.zip, or symbolic links to them, and never
+# writes them. Each group is
 # skipped with a message when its variable is unset. They reach
 # the tests through the environment, never through a recipe's command
 # line.
@@ -60,10 +60,7 @@ export CM2_COLDBOOT_FIXTURE_DIR
 export CM2_AUTOTEST_DISK
 export CM2_COLDBOOT_DISK
 export CM2_STARLISP_BAND
-export CM2_SUNOS_CD
-export CM2_CMSS61_ZIP
-export CM2_CMSS611_ZIP
-export CM2_CMSS612_ZIP
+export CM2_MEDIA_DIR
 export CM2_OPENBIOS_SPARC32
 export CM2_HISTORICAL_DIR
 export CM2_REQUIRE_HISTORICAL
@@ -789,13 +786,13 @@ check-research:
 # listener on the host with cm2 run -N, and fails to without it;
 # test-launcher-x11.rb, with CM2_TEST_X11_DISPLAY naming an X server on
 # the host as well, runs OpenWindows's xdpyinfo against it.
-# test-mkimage.rb checks cm2-mkimage's command line and input checks
+# test-mkimage.rb checks cm2-mkimage's command line and media directory
 # with crafted files, and test-mkimage-payload.rb its payload library:
-# the tape reader, the base programs' checks, the conf.c blocks and the
+# the tape reader, the base members' checks, the conf.c blocks and the
 # payload's layout, on synthetic inputs. test-mkimage-build.rb, with
-# CM2_QEMU, CM2_SUNOS_CD, CM2_CMSS61_ZIP, CM2_CMSS611_ZIP and
-# CM2_CMSS612_ZIP, builds an image with cm2-mkimage, boots it, and runs
-# a Paris program it compiles in the guest under cmattach.
+# CM2_QEMU and CM2_MEDIA_DIR, builds an image with cm2-mkimage, boots
+# it, runs a Paris program it compiles in the guest under cmattach, and
+# starts *Lisp and runs TMC's cellular automaton example.
 FRONTEND_TOOL_TESTS := $(sort $(wildcard tests/frontend-tools/test-*.rb))
 RUN_FRONTEND_TOOL_TEST = sh tests/ruby-test.sh check-frontend-tools
 

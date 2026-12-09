@@ -15,5 +15,6 @@ TS-DAEMON = /home/cm-runtime-6104/etc.sun4/ts-daemon
 NQS-LIB-DIR = /home/cm-runtime-6104/nqslib.sun4/
 NQS-QMGR-HELPFILE = /home/cm-runtime-6104/nqslib.sun4/qmgr.hlp
 NQS-USR-DIR = /home/cm-runtime-6104/nqsbin.sun4/
+BANDS-DIR = /home/cm-bands/
 IMPASS-MACHINE-TYPE = CM2
 ONLINE-MANPAGE-DIRS = /home/cm-runtime-6104/man/CMFS:/home/cm-runtime-6104/man/CMOST:/home/cm-runtime-6104/man/PARIS
