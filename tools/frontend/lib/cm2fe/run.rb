@@ -126,11 +126,6 @@ module Cm2fe
   class Run
     LOOP_WAIT_S = 0.1
 
-    # The sizes the launcher hashes: far above any cm2-qemu binary and
-    # the 382,048-byte firmware.
-    QEMU_BINARY_MAX_BYTES = 1 << 30
-    FIRMWARE_MAX_BYTES = 16 << 20
-
     # A batch run's disk, in the run directory.
     OVERLAY_NAME = "overlay.qcow2"
 
@@ -347,7 +342,7 @@ module Cm2fe
       @installation = Vector.locate_installation(dir)
       interrupt = -> { @signals.check_ending! }
       firmware_sha256, = Files.sha256_input(
-        @installation.firmware, max_bytes: FIRMWARE_MAX_BYTES,
+        @installation.firmware, max_bytes: Vector::FIRMWARE_MAX_BYTES,
                                 interrupt: interrupt
       )
       @firmware_entry = Vector::KNOWN_FIRMWARE[firmware_sha256]
@@ -359,7 +354,7 @@ module Cm2fe
       @firmware = Vector::InputFile.new(@installation.firmware,
                                         firmware_sha256)
       qemu_sha256, = Files.sha256_input(
-        @installation.qemu, max_bytes: QEMU_BINARY_MAX_BYTES,
+        @installation.qemu, max_bytes: Vector::QEMU_BINARY_MAX_BYTES,
                             interrupt: interrupt
       )
       @qemu_binary = Vector::InputFile.new(@installation.qemu, qemu_sha256)

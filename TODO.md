@@ -728,6 +728,18 @@ history records them.
   and not the generator's own tests. Have `GuestConfig` return the units
   as structured values (`febi_units` and the vector and address of each)
   and compare the attach lines with those.
+- **[Low] Front end: `cm2-mkimage` names the revision of any enclosing
+  git repository** (`tools/frontend/cm2-mkimage` `cm2_revision()`).
+  `git -C tools/frontend describe` searches upward, so a cm2 tree
+  without its own `.git` inside another repository records that
+  repository's revision in build-info. Record it only when
+  `git rev-parse --show-toplevel` is the cm2 tree itself, as cm2-qemu's
+  `cm2/build.sh` does.
+- **[Low] Front end: `cm2-mkimage` finds a wrong later input only after
+  copying the earlier ones** (`tools/frontend/cm2-mkimage`
+  `take_inputs()`). Inputs are copied and hashed in turn, so a missing
+  or wrong-sized `-d` is reported after about 690 MB of copying. Open
+  each input and check its size before any is copied.
 - **[Low] Front end: the exact-stamp rule for DETACH lives in the
   session, not the funnel** (`src/felink/session.c` `handle_detach()`;
   `src/frontend/funnel.c` `fe_end_time_valid()`;

@@ -4745,18 +4745,22 @@ runs in the guest.
 | ARC612, Bitsavers `cmss612.zip` | `-d` | 124,283,886 bytes, `bdd2e67f...` (research survey §12) | the driver kit in `cmss612/extract/cm-runtime-6104/sys/`: `cm.c`, `cmreg.h`, `cmsoft.h`, `cmioctl.h`, `cmacct.h`, `nexus-code.h`, `attach.h`, `files.cm`, `MAKEDEV.cm`, `sun4-4.1.2/kern_exit.o.sun4m`, and two blocks of `sun4-4.1.2/conf.c` (below) |
 | launcher configuration | `-c` | read by the launcher's reader, its machine settings parsed by `cm2-emu config` (sections 5.7, 7.1) | any launcher configuration whose machine settings the machine accepts and the guest configuration generator can map (below), and whose host name the generated files then hold |
 
-**Reading the inputs.** Every input file must be a regular file of the
-table's size and SHA-256. Any other file is refused, with a message that
-names the option, before any work starts, and so is an output that
-exists. The recipe is written for these exact bytes, so no other version
-of an archive can be built from; this is stricter than the machine's own
-input files, which load with a warning unless the strict switch is on
-(design §1.3). Because the inputs are pinned by hash and size, the host's
-own `unzip` and `tar` read the archives, started with an argument vector
-and never through a shell; the builder itself reads only the one format
-no host tool reads, the SIMH tape image, and checks what it takes against
-the recipe. QEMU reads the CD. *Accepted gap:* a file replaced between its
-check and its read is not detected; the inputs are the user's own files.
+**Reading the inputs.** Every input file must be a regular file, not a
+symbolic link, of the table's size and SHA-256. Any other file is
+refused, with a message that names the option, before any step starts,
+and so is an output that exists. The recipe is written for these exact
+bytes, so no other version of an archive can be built from; this is
+stricter than the machine's own input files, which load with a warning
+unless the strict switch is on (design §1.3). Each input is read once:
+its bytes are hashed as they are copied into `WORK/inputs/`, and every
+later step reads only the copy, so a file changed or replaced after its
+check cannot reach the image. The copies take about 800 MB of the work
+directory's file system, and are removed when the build ends, whether it
+succeeds or fails. Because the copies are pinned by hash and size, the
+host's own `unzip` and `tar` read the archives, started with an argument
+vector and never through a shell; the builder itself reads only the one
+format no host tool reads, the SIMH tape image, and checks what it takes
+against the recipe. QEMU reads the CD's copy.
 
 ARC612 lacks `cm_acct.c`, which its `files.cm` lists. The builder takes
 it from ARC611's copy of the same kit, as the kernel of research survey
@@ -5050,10 +5054,19 @@ tree's program directories, `bin.sun4/`, `etc.sun4/`, `nqsbin.sun4/`,
 `nqslib.sun4/` and `install/`, executable and every other file not
 (*labelled choice*).
 
-**Steps.** The builder works in `OUTPUT.work.XXXXXX`, a new directory
-beside the output, so the final rename is atomic. It runs five steps in
-order; each guest step is one `cm2 run` on the session `WORK/session`,
-driven over the console (section 6.10), and has a bound in host time.
+**Steps.** The builder works in `OUTPUT.work.XXXXXX`, a new directory of
+mode 0700 beside the output, so the final rename is atomic. It reaches
+the work directory's files by path, so the directory is private only if
+no other user can rename it or replace a directory or link on its path:
+the builder names the output by its directory's real path, and refuses
+the build, before it makes anything, unless that directory and every one
+above it is owned by the user or root and writable by no other user, or
+sticky as `/tmp` is. The check reads the mode bits only: an access
+control list that lets another user write a directory is not seen, and
+a group-writable directory is refused even when the group is the user's
+own. It runs five steps in order; each guest step is one `cm2 run` on
+the session `WORK/session`, driven over the console (section 6.10), and
+has a bound in host time.
 
 1. **Prepare** (on the host). Generate the guest files from the
    configuration's machine settings, as `cm2-emu config` prints them, and
@@ -5114,14 +5127,18 @@ driven over the console (section 6.10), and has a bound in host time.
    it (`design-panel-page.md` §6.6). The launcher passes the symbol file to
    the machine for the front panel's names (`design-panel.md` §7.4). Write
    `build-info`: the builder's cm2 revision as `git describe --dirty`
-   names it, the cm2-qemu revision, the
+   names it (any text but letters, digits, `.`, `_` and `-` is recorded
+   as `unknown`), the cm2-qemu revision as the installation's `REVISION` gives
+   it (one line of at most 25 lowercase letters, digits and hyphens, as
+   cm2-qemu's build script writes it, read within 64 bytes; anything else
+   is recorded as `unknown`, with a warning), the
    SHA-256s of the QEMU binary and the firmware, the host name, the
    machine settings, the units, the guest-configuration hash, each
    input's option, SHA-256 and name, and the symbol file's SHA-256, and
    no host path. Remove the runs' directories, the session, the exchange
-   disk and the configuration's copy, and every log but those the image
-   keeps (below), and make every file read-only. Rename the work directory
-   to the output.
+   disk, the inputs' and the configuration's copies, and every log but
+   those the image keeps (below), and make every file read-only. Rename
+   the work directory to the output.
 
 The builder copies the launcher configuration into the work directory
 before the first step, and every step, the guest files and the seal read
@@ -5244,11 +5261,11 @@ themselves. A step fails when a check fails, a wait times out, a host
 tool exits non-zero or a run does not end cleanly. The builder then stops
 the launcher if it still runs (a SIGTERM, which ends the run as a signal
 to `cm2 run` does, a second one after 30 seconds, and SIGKILL after
-another 30), renames the work directory to `OUTPUT.failed.XXXXXX` with
-every log and the session, prints the step that failed and why, and
-exits 1. When `setup.sh` exits with a failure, the customize step still
-writes its log back and halts the guest before it fails, and the message
-gives the script's last line. It never leaves a partial output directory, and it
+another 30), removes the inputs' copies, renames the work directory to
+`OUTPUT.failed.XXXXXX` with every log and the session, prints the step
+that failed and why, and exits 1. When `setup.sh` exits with a failure,
+the customize step still writes its log back and halts the guest before
+it fails, and the message gives the script's last line. It never leaves a partial output directory, and it
 does not resume: a rerun starts over.
 
 ### 6.10 The console driver
@@ -6783,6 +6800,7 @@ follows:
 | machine settings the machine refuses | the machine's parser, through `cm2-emu config` with the settings as `-s` flags | nothing started | none | the launcher configuration's path, then the machine's diagnostic, which names the key and the rule; exit 1 |
 | a configuration key or value, or a host name, the guest configuration generator cannot map, or settings that lack or repeat a key (section 6.9) | the generator's table (section 6.9) | nothing started | none | the key and its value, both keys and values for a pair mapped together, or the host name, and that the generator has no translation for it |
 | unknown firmware, image hash differing from its manifest, unknown builder input | hash check; for a builder archive, its size first | nothing started | none | the file and the expected and actual hash; for an archive of the wrong size, the expected size and the size read, or that the file is larger |
+| a builder output whose directory, or one above it, another user owns or can write without the sticky bit (section 6.9) | the builder's check of the output's real path, before it makes anything | nothing started | none | the directory, and its mode or that another user owns it; exit 1 |
 | a part of a builder input failing its recipe check: a CRC-32, the filled runtime file's hash, a header that does not checksum, or a listed member missing or with the wrong type, size or hash (section 6.9) | the check | `OUTPUT.failed.XXXXXX` | none | the input, the part, the check and the expected and actual values; exit 1. The archive's hash already pins these bytes, so such a failure means a fault in the builder or the recipe |
 | manifest not tagged under this user's key (decision M7) | the tag check | nothing started | none | that the image comes from elsewhere, and `cm2 image-seal -a` |
 | per-user key missing at a launch, unreadable, or readable or writable by another user | the key check (section 5.4) | nothing started | none | the key's state and its path; for a missing key at a launch, that images must be sealed or adopted first |

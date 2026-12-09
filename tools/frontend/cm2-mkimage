@@ -24,15 +24,23 @@
 #                 CM system software: the base programs, the runtime, and
 #                 the driver kit
 #
-# Every input file must have the size and SHA-256 that PINNED gives;
-# anything else is refused before any work starts. Since the inputs are
-# known bytes, the host's unzip and tar read the archives. The launcher
-# runs the cm2-emu that CM2_EMU names, or else the first on PATH; so does
-# this tool, for the machine's settings.
+# Every input file must be a regular file, not a symbolic link, of the
+# size and SHA-256 that PINNED gives; anything else is refused before any
+# step starts. Each input is read once, copied into WORK/inputs as it is
+# hashed, and the build reads only the copies, so a file changed or
+# replaced once it is checked cannot reach the image. The copies take
+# about 800 MB, and are removed when the build ends. Since they are known
+# bytes, the host's unzip and tar read the archives. The launcher runs the
+# cm2-emu that CM2_EMU names, or else the first on PATH; so does this
+# tool, for the machine's settings.
 #
-# The build works in OUTPUT.work.XXXXXX, a new directory beside the
-# output, and runs the steps of STEPS in order. Each step but prepare and
-# seal is one cm2 run on the session WORK/session:
+# The build works in OUTPUT.work.XXXXXX, a new directory of mode 0700
+# beside the output, and reaches its files by path. The output's
+# directory, named by its real path, and every directory above it must
+# therefore be the user's or root's, and writable by no other user unless
+# sticky, as /tmp is; otherwise the build is refused. It runs the steps of
+# STEPS in order. Each step but prepare and seal is one cm2 run on the
+# session WORK/session:
 #
 #   prepare    on the host: take the payload from the archives
 #              (lib/cm2fe/payload.rb gives its layout) with the guest
@@ -66,9 +74,9 @@
 #
 # When every step has succeeded, the work directory is renamed to the
 # output. When one fails, the build stops (it does not resume), renames
-# the work directory to OUTPUT.failed.XXXXXX with everything in it,
-# prints the step that failed and why, and exits 1. Exit status: 0 on
-# success, 1 on failure.
+# the work directory to OUTPUT.failed.XXXXXX with everything in it but
+# the inputs' copies, prints the step that failed and why, and exits 1.
+# Exit status: 0 on success, 1 on failure.
 
 # Fail clearly under an old Ruby, such as macOS's /usr/bin/ruby 2.6. The
 # guard runs only if the old Ruby can parse this file, so the file uses no
@@ -188,9 +196,11 @@ STEPS = [
 # format labels with its SUN2.1G type (research-methods section 6.1).
 DISK_MIB = 2048
 
-# The work directory's parts: the logs, which the image keeps; the
-# payload while it is laid out; the exchange disk that carries it; and
-# the files of the image directory (design-frontend.md section 5.4).
+# The work directory's parts: the inputs' copies, by option letter; the
+# logs, which the image keeps; the payload while it is laid out; the
+# exchange disk that carries it; and the files of the image directory
+# (design-frontend.md section 5.4).
+INPUTS = "inputs"
 LOGS = "logs"
 PAYLOAD = "cm2-payload"
 EXCHANGE_DISK = "exchange.disk"
@@ -242,6 +252,17 @@ CM_MAJOR = 110
 # How much of the guest's output a diagnostic shows.
 SHOWN_BYTES = 500
 
+# The cm2-qemu installation's REVISION: one line of lowercase letters,
+# digits and hyphens, as cm2-qemu's build script (cm2/build.sh) writes
+# it, of at most 25 characters, the most that script allows beside a
+# QEMU version of six characters; a 12-digit hash with "-dirty" takes 18.
+# Read within REVISION_MAX_BYTES.
+QEMU_REVISION = /\A([0-9a-z-]{1,25})\n\z/
+REVISION_MAX_BYTES = 64
+# The cm2 revision as git describe prints it: a hash, or a tag's name
+# with a count and a hash, and "-dirty".
+CM2_REVISION = /\A[0-9A-Za-z._-]{1,128}\z/
+
 # Split argv as getopt(3) does for options that all take a value, given
 # attached ("-cfile") or as the next argument, and return the Request.
 # The command takes no operands.
@@ -282,17 +303,24 @@ def absolute_paths(request)
                inputs: request.inputs.transform_values { |path| File.expand_path(path) })
 end
 
-# Check that the file at path, named by option letter, is the one pin
-# describes: a regular file of its size and SHA-256. Raises Failed.
-def check_input(letter, path, pin)
+# Copy the file at path, named by option letter, to copy, a new file,
+# and check that the bytes copied are those pin describes: a regular
+# file, not a symbolic link, of its size and SHA-256. The file is read
+# once, and its bytes are hashed as they are written, so the copy is
+# what was checked. Raises Failed.
+def copy_input(letter, path, pin, copy)
   shown = Cm2fe.shown_path(path)
-  sha256 = Cm2fe::Files.open_input(path, max_bytes: pin.bytes) do |file, stat|
+  sha256 = Cm2fe::Files.open_input(path, max_bytes: pin.bytes,
+                                         nofollow: true) do |file, stat|
     unless stat.size == pin.bytes
       raise Failed, "-#{letter} #{shown}: #{stat.size} bytes, not the " \
                     "#{pin.bytes} of #{pin.what}"
     end
-    Cm2fe::Files.sha256_open(file, path, max_bytes: pin.bytes,
-                                         interrupt: -> {}).first
+    Cm2fe::Files.create_exclusive(copy) do |copy_file|
+      Cm2fe::Files.sha256_open(file, path, max_bytes: pin.bytes,
+                                           interrupt: -> {},
+                                           copy_to: copy_file).first
+    end
   end
   return if sha256 == pin.sha256
 
@@ -302,8 +330,30 @@ def check_input(letter, path, pin)
   raise Failed, "-#{letter} #{shown}: SHA-256 #{sha256}, not the " \
                 "#{pin.sha256} of #{pin.what}"
 rescue Cm2fe::Files::Refused => e
+  # The open refuses a symbolic link with ELOOP.
+  if e.open_error.is_a?(Errno::ELOOP)
+    raise Failed, "-#{letter} #{shown}: a symbolic link; give the file itself"
+  end
+
   # A file larger than the pin is refused by the funnel's own limit.
   raise Failed, "-#{letter} #{e.message}"
+rescue SystemCallError => e
+  # A failed read of the input or a failed write of its copy.
+  raise Failed, "-#{letter} #{shown}: cannot copy: #{Cm2fe.error_text(e)}"
+end
+
+# Copy every input into the work directory's inputs (copy_input), and
+# return the request with the copies in the inputs' places. Raises
+# Failed.
+def take_inputs(request, work)
+  dir = File.join(work, INPUTS)
+  make_private_dir(dir)
+  copies = request.inputs.to_h do |letter, path|
+    copy = File.join(dir, letter)
+    copy_input(letter, path, PINNED.fetch(letter), copy)
+    [letter, copy]
+  end
+  request.with(inputs: copies)
 end
 
 # The guest's host name, from the launcher configuration at path.
@@ -871,9 +921,11 @@ class Build
     config = Cm2fe::Config.read(@request.config_path)
     lines = [
       "cm2-mkimage #{cm2_revision}",
-      "cm2-qemu #{File.read(installation.revision).strip}",
-      "qemu-sha256 #{Digest::SHA256.file(installation.qemu).hexdigest}",
-      "firmware-sha256 #{Digest::SHA256.file(installation.firmware).hexdigest}",
+      "cm2-qemu #{qemu_revision(installation)}",
+      "qemu-sha256 " \
+      "#{installed_sha256(installation.qemu, Cm2fe::Vector::QEMU_BINARY_MAX_BYTES)}",
+      "firmware-sha256 " \
+      "#{installed_sha256(installation.firmware, Cm2fe::Vector::FIRMWARE_MAX_BYTES)}",
       "host-name #{@hostname}",
       "machine #{config.machine_settings.map(&:flag).join(' ')}",
       "units #{unit_names.join(' ')}",
@@ -885,16 +937,43 @@ class Build
     File.write(File.join(@work, BUILD_INFO), lines.map { |line| "#{line}\n" }.join)
   end
 
+  # The installation's revision, from its REVISION file read through the
+  # file funnel within REVISION_MAX_BYTES; when the file cannot be read or
+  # is not in the build script's form (QEMU_REVISION), "unknown", with a
+  # warning. Only text of that form reaches build-info.
+  def qemu_revision(installation)
+    shown = Cm2fe.shown_path(installation.revision)
+    text = Cm2fe::Files.read_input(installation.revision,
+                                   max_bytes: REVISION_MAX_BYTES)
+    match = QEMU_REVISION.match(text)
+    return match[1] if match
+
+    say "#{shown}: not a cm2-qemu revision; build-info records it as unknown"
+    "unknown"
+  rescue Cm2fe::Files::Refused => e
+    say "#{e.message}; build-info records the cm2-qemu revision as unknown"
+    "unknown"
+  end
+
+  # The SHA-256 of the installation's file at path, hashed through the
+  # file funnel within max_bytes. Raises Failed.
+  def installed_sha256(path, max_bytes)
+    Cm2fe::Files.sha256_input(path, max_bytes: max_bytes).first
+  rescue Cm2fe::Files::Refused => e
+    raise Failed, e.message
+  end
+
   # The revision of the cm2 tree this tool runs from, as git names it,
   # with "-dirty" when the tree has changes, or "unknown" outside a git
-  # checkout.
+  # checkout or when git prints anything but a revision (CM2_REVISION).
   def cm2_revision
     out = File.join(@work, "revision")
     Cm2fe::Payload.run_tool("git", ["-C", MKIMAGE_DIR, "describe", "--always",
                                    "--dirty", "--abbrev=40"],
                             out: out, log: File::NULL)
-    File.read(out).strip
-  rescue Cm2fe::Payload::Failed
+    revision = Cm2fe::Files.read_input(out, max_bytes: 4096).strip
+    CM2_REVISION.match?(revision) ? revision : "unknown"
+  rescue Cm2fe::Payload::Failed, Cm2fe::Files::Refused
     "unknown"
   ensure
     FileUtils.rm_f(out)
@@ -904,7 +983,7 @@ class Build
   # configuration's copy, and every log but the consoles' and the setup
   # log, which name no host path (design-frontend.md section 5.4); the
   # others hold the launcher's messages, which do. Make every file
-  # read-only.
+  # read-only. (build removes the inputs' copies.)
   def tidy_work_directory
     STEPS.each { |step| FileUtils.rm_rf(run_dir_of(step.name)) }
     [@session, @exchange_disk, File.join(@work, CONFIG_COPY)].each do |path|
@@ -1027,17 +1106,11 @@ class Build
   end
 end
 
-# Make the work directory beside output, mode 0700, with its logs
-# directory; returns its path and its random suffix, which the failed
-# directory's name repeats.
-def make_work_dir(output)
-  suffix = SecureRandom.alphanumeric(6)
-  work = "#{output}.work.#{suffix}"
-  Dir.mkdir(work, 0o700)
-  Dir.mkdir(File.join(work, LOGS), 0o700)
-  [work, suffix]
+# Make the directory path, mode 0700. Raises Failed.
+def make_private_dir(path)
+  Dir.mkdir(path, 0o700)
 rescue SystemCallError => e
-  raise Failed, "cannot make #{Cm2fe.shown_path(work)}: " \
+  raise Failed, "cannot make #{Cm2fe.shown_path(path)}: " \
                 "#{Cm2fe.error_text(e)}"
 end
 
@@ -1052,42 +1125,65 @@ def failure_text(error)
   end
 end
 
-# Run the steps in the work directory and give it the output's name;
-# on a failure, give it the failed directory's name instead. Returns the
-# exit status. Signals reach the steps at once, but wait while a failure
-# is reported and its directory renamed, so that a second Ctrl-C cannot
-# cut the report short; such a signal is raised once that is done.
+# Build the image at output in a new work directory beside it, and
+# return the exit status. This function alone owns the work directory,
+# from its creation to its last rename. It starts as the work directory
+# is made and the configuration and inputs are copied into it; a failure
+# then is a refusal: the directory is removed and the message printed
+# alone. Then the steps run, and the directory takes the output's name,
+# or on a failure the failed directory's name, with the step and why.
+# Either way the inputs' copies, about 800 MB, are removed first: they
+# are not part of the image and tell nothing of a failure. Signals reach
+# the work at once, but wait while the work directory is made and the
+# copies removed, and while a failure is reported and the directory
+# renamed, so that no signal leaves the directory behind unowned and a
+# second Ctrl-C cannot cut the report short; such a signal is raised
+# once that is done.
 def build(request)
   output = request.output
-  work, suffix = make_work_dir(output)
+  suffix = SecureRandom.alphanumeric(6)
+  work = "#{output}.work.#{suffix}"
+  made = false
   step = "start"
   Thread.handle_interrupt(SignalException => :never) do
-    Thread.handle_interrupt(SignalException => :immediate) do
-      request = keep_config(request, work)
-      builder = Build.new(request, configured_hostname(request.config_path), work)
-      STEPS.each do |known|
-        step = known.name
-        say "#{step}: started"
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        builder.public_send(known.method)
-        elapsed_s = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
-        say "#{step}: done in #{elapsed_s.round} s"
+    make_private_dir(work)
+    made = true
+    begin
+      Thread.handle_interrupt(SignalException => :immediate) do
+        make_private_dir(File.join(work, LOGS))
+        request = take_inputs(keep_config(request, work), work)
+        builder = Build.new(request, configured_hostname(request.config_path), work)
+        STEPS.each do |known|
+          step = known.name
+          say "#{step}: started"
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          builder.public_send(known.method)
+          elapsed_s = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+          say "#{step}: done in #{elapsed_s.round} s"
+        end
       end
-      step = "finish"
-      if exists?(output)
-        raise Failed, "#{Cm2fe.shown_path(output)} appeared during the build"
-      end
-
-      # rename(2) would replace an empty directory made at output since
-      # the check; Ruby offers no rename that refuses to.
-      File.rename(work, output)
+    ensure
+      FileUtils.rm_rf(File.join(work, INPUTS)) if made
     end
+    step = "finish"
+    if exists?(output)
+      raise Failed, "#{Cm2fe.shown_path(output)} appeared during the build"
+    end
+
+    # rename(2) would replace an empty directory made at output since
+    # the check; Ruby offers no rename that refuses to.
+    File.rename(work, output)
+    say "done: #{Cm2fe.shown_path(output)}"
   rescue StandardError, SignalException => e
+    if step == "start"
+      FileUtils.rm_rf(work) if made
+      say failure_text(e)
+      return 1
+    end
     say "step #{step} failed: #{failure_text(e)}"
     say "its files are in #{Cm2fe.shown_path(keep_failed(work, output, suffix))}"
     return 1
   end
-  say "done: #{Cm2fe.shown_path(output)}"
   0
 end
 
@@ -1102,6 +1198,9 @@ def keep_config(request, work)
   request.with(config_path: copy)
 rescue Cm2fe::Files::Refused => e
   raise Failed, "-c #{e.message}"
+rescue SystemCallError => e
+  raise Failed, "-c #{Cm2fe.shown_path(request.config_path)}: cannot copy: " \
+                "#{Cm2fe.error_text(e)}"
 end
 
 # Give the work directory of a failed build the failed directory's name,
@@ -1124,6 +1223,37 @@ def exists?(path)
   File.exist?(path) || File.symlink?(path)
 end
 
+# The output, named in its directory's real path, once that directory
+# and every one above it is one no other user can change: the work
+# directory beside the output is private only while nobody else can
+# rename it or a directory above it, or replace a symbolic link on the
+# way. Each must be the user's or root's, and writable by no other user
+# unless it is sticky, as /tmp is, so that others cannot rename what is
+# in it. Raises Failed.
+def private_output(output)
+  parent = File.realpath(File.dirname(output))
+  dir = parent
+  loop do
+    stat = File.stat(dir)
+    unless [Process.euid, 0].include?(stat.uid)
+      raise Failed, "#{Cm2fe.shown_path(dir)}: owned by another user, so " \
+                    "the build's files in it would not be private"
+    end
+    if (stat.mode & 0o022).nonzero? && !stat.sticky?
+      raise Failed, "#{Cm2fe.shown_path(dir)}: writable by other users " \
+                    "(mode #{format('%04o', stat.mode & 0o7777)}), so the " \
+                    "build's files in it would not be private"
+    end
+    break if dir == "/"
+
+    dir = File.dirname(dir)
+  end
+  File.join(parent, File.basename(output))
+rescue SystemCallError => e
+  raise Failed, "#{Cm2fe.shown_path(File.dirname(output))}: " \
+                "#{Cm2fe.error_text(e)}"
+end
+
 # Refuse an output whose run directories' socket paths would pass the
 # platform's limit, which the launcher would refuse only once a step has
 # begun. The suffix of the work directory's name is six characters.
@@ -1140,14 +1270,12 @@ end
 
 def main(argv)
   request = absolute_paths(parse_arguments(argv))
+  request = request.with(output: private_output(request.output))
   raise Failed, "#{Cm2fe.shown_path(request.output)} exists" \
     if exists?(request.output)
 
   check_socket_paths(request.output)
   configured_hostname(request.config_path)
-  request.inputs.each do |letter, path|
-    check_input(letter, path, PINNED.fetch(letter))
-  end
   build(request)
 rescue UsageError => e
   warn "cm2-mkimage: #{e.message}"

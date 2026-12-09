@@ -149,8 +149,11 @@ module Cm2fe
     # The bytes hashed are counted, so a file that grew past max_bytes
     # after its size was checked is refused. Returns the SHA-256 in
     # lowercase hex and the file's first HEAD_BYTES bytes (fewer for a
-    # shorter file), taken from the bytes hashed. Raises Refused.
-    def self.sha256_open(file, path, max_bytes:, interrupt:)
+    # shorter file), taken from the bytes hashed. With copy_to, an IO
+    # open for writing, each piece is also written to it, so that a copy
+    # holds exactly the bytes hashed. Raises Refused, and SystemCallError
+    # for a failed write.
+    def self.sha256_open(file, path, max_bytes:, interrupt:, copy_to: nil)
       digest = Digest::SHA256.new
       head = "".b
       hashed_bytes = 0
@@ -161,6 +164,7 @@ module Cm2fe
           head << piece.byteslice(0, HEAD_BYTES - head.bytesize)
         end
         digest.update(piece)
+        copy_to&.write(piece)
         interrupt.call
       end
       [digest.hexdigest, head]

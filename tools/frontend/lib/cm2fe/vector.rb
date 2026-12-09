@@ -167,6 +167,11 @@ module Cm2fe
       revision: "share/cm2-qemu/REVISION"
     }.freeze
 
+    # The sizes an installation's binary and firmware are hashed within:
+    # far above any cm2-qemu binary and the 382,048-byte firmware.
+    QEMU_BINARY_MAX_BYTES = 1 << 30
+    FIRMWARE_MAX_BYTES = 16 << 20
+
     # An installation file the launcher cannot use, or an instruction
     # time QEMU cannot run.
     class Refused < StandardError
