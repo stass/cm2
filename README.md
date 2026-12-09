@@ -4,6 +4,10 @@ cm2 is a software model of the Thinking Machines CM-2 that runs Thinking
 Machines' own microcode and front-end software on a modern host. It is
 written in C17, with tools and tests in C, POSIX `sh` and Ruby.
 
+**New to cm2? Start with the [user guide](docs/user-guide.md):** it
+installs cm2, boots the machine and walks you through programs to run
+on it, step by step.
+
 What the machine was and how it works, with sources, is in the
 [reference manual](docs/cm2-manual.md); the architecture of the emulator is
 [docs/design.md](docs/design.md), and the staged roadmap, with what each
@@ -515,6 +519,7 @@ has the details.
 
 | Document | Contents |
 |---|---|
+| [docs/user-guide.md](docs/user-guide.md) | installing and running cm2, for a first-time user |
 | [docs/design.md](docs/design.md) | the architecture, and the decisions that bind more than one subsystem |
 | `docs/design-*.md` | one design per subsystem: array, microword, sequencer, timing, FEBI, front end, partitions, front panel |
 | [docs/plan.md](docs/plan.md) | the staged roadmap, with exit criteria |

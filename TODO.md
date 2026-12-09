@@ -735,6 +735,37 @@ history records them.
   repository's revision in build-info. Record it only when
   `git rev-parse --show-toplevel` is the cm2 tree itself, as cm2-qemu's
   `cm2/build.sh` does.
+- **[Medium] Front end: a `cm2-mkimage` build hung once in its kernel
+  build** (`tools/frontend/cm2-mkimage` `customize`,
+  `tools/frontend/guest/setup.sh` step 3). Two builds started together
+  on the primary host from an installed copy, `cm2-8k` and `cm2-64k`;
+  the 64K one finished its customize step in 77 s, while the 8K one
+  printed `setup.sh: step 3: configure and build kernel CMFE` and then
+  nothing for over 10 minutes, until it was stopped. Through the QEMU
+  monitor the guest sat in the kernel's idle loop (`spl0` called again
+  and again), with no interrupt pending and both disks idle, so every
+  guest process was asleep; cm2-emu was busy in `felink_serve()`. A
+  second build of the same configuration, run alone, passed in 59 s.
+  The step's bound is 45 minutes, so a user waits that long before the
+  build fails. Find what the sleeping process waits for (a lost wake-up,
+  a guest clock that stops advancing while the guest idles under load),
+  and whether two front ends at once make it likelier.
+- **[Low] Front end: `cm2-mkimage` finds out about cm2-qemu late**
+  (`tools/frontend/cm2-mkimage`). With neither `-q` nor `CM2_QEMU`, the
+  builder hashes all the media, about 840 MB, and writes the exchange
+  disk before its install step's launcher says "no cm2-qemu
+  installation: give -q or set CM2_QEMU" and the build fails, leaving
+  `OUTPUT.failed.XXXXXX`. Resolve the installation, as the launcher
+  does, before the first step.
+- **[Low] Front end: every link against the Paris library warns that
+  its table of contents is out of date** (`tools/frontend/guest/setup.sh`
+  step 6). `cc ... -lparis` on an image prints "ld:
+  /usr/local/lib/libparis.sa.6104.0: warning: table of contents for
+  archive is out of date; rerun ranlib(1)", and the program links and
+  runs. The step touches the tables of `lib.sun4/*.a` with `ranlib -t`,
+  as TMC's installer does, but not those of the shared libraries' data
+  archives, `*.sa.*`. Touch those too and check that the image
+  builder's end-to-end test sees no warning.
 - **[Low] Front end: no test reads the user's ARC61 apart from a full
   build** (`tools/frontend/lib/cm2fe/payload.rb`; `docs/design-frontend.md`
   §11, the tape reader's tests). The design's test that reads ARC61 from
@@ -971,6 +1002,24 @@ history records them.
   Re-measure on an idle host. Cut the per-sequencer cost of a stepped
   slot, running or halted, and measure it with those runs and
   recordings.
+- **[Medium] Machine: after *Lisp lets go of the 64K gang, the guest
+  runs about a hundred times slower** (`src/seq/seq_skip.c`,
+  `src/core/machine.c` `machine_advance()`; `docs/user-guide.md` §4.8).
+  On the `cm2-64k` image, `starlisp-ts`, `(cm:attach :64kp)` and
+  `(*cold-boot)` leave the front panel's effective clock at 50 to
+  60 MHz while *Lisp stays attached, so idle skipping covers the gang.
+  After `(cm:detach)` or `(lcl:quit)` it falls to about 0.66 MHz and
+  stays there for the rest of the run: compiling `maze.cs` with `cs`
+  then took 194 s instead of 1.9 s, and `halt` 139 s, in two such runs
+  side by side on the primary host; in a third, alone, the guest had
+  not halted 300 s after `halt`. After a one-sequencer `(cm:attach)`,
+  `(*cold-boot)` and `(lcl:quit)` the clock stays near 100 MHz, and
+  after `cmattach`'s detach of a gang the item above measured idle
+  skipping covering it, so the slowdown follows *Lisp's release of a
+  gang. Find what the members run after it (a loop idle skipping does
+  not recognize, or members left out of step), and make it skippable.
+  The user guide puts the four-sequencer demo last, and ends its run
+  with Ctrl-A x, for this reason.
 - **[Medium] Machine: no machine trace** (`src/core/machine.c`,
   `src/seq/seq_febi.c`; `docs/design-sequencer.md` §9, §11.4). The
   design describes the trace's events and who writes them, but names no
