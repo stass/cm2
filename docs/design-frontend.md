@@ -1287,7 +1287,7 @@ this document, `design-febi.md` and the code cite the specification.
 
 Keeping the text only in cm2-qemu leaves one text and nothing to keep
 equal, and cm2's tree, all BSD-2-Clause, holds no GPL file. A reader of
-cm2 reaches the text in the cm2-qemu repository (branch `cm2`,
+cm2 reaches the text in the cm2-qemu repository (branch `master`,
 `docs/interop/vme-remote.rst`) or in an installation's
 `share/cm2-qemu/vme-remote.rst` (section 7.4).
 
@@ -6960,7 +6960,7 @@ and unclaimed or refused cycles are logged under `-d guest_errors`.
 `share/cm2-qemu/vme-remote.rst`, the text of the protocol that the
 installation speaks, for a reader, the fork's
 `docs/interop/vme-remote.rst` (section 5.2). The fork's build script,
-`cm2/build.sh BUILDDIR PREFIX` on branch `cm2` of the cm2-qemu
+`cm2/build.sh BUILDDIR PREFIX` on branch `master` of the cm2-qemu
 repository, builds `qemu-img` from the same tree as `qemu-system-sparc`,
 installs that layout with either firmware configuration (section 6.13),
 and the tests that cover both run against one installation of each. The
@@ -10014,7 +10014,7 @@ decision settles:
   6/4/86: `MAXHOSTNAMELEN` is 64. Read 2026-10-26 at
   <https://www.tuhs.org/cgi-bin/utree.pl?file=4.3BSD/usr/src/sys/h/param.h>.
 - [CM2-QEMU] cm2-qemu, the fork of QEMU's git repository of section 15
-  (branch `cm2`), and the archived patch-set repository that preceded it,
+  (branch `master`), and the archived patch-set repository that preceded it,
   cm2-qemu-patches, whose commit hashes cited here are commits of that
   repository. The patch set for QEMU 11.1.2, read 2026-10-23: patch 3
   (`target/sparc/translate.c`, `target/sparc/ldst_helper.c`,

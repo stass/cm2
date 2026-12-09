@@ -53,9 +53,9 @@ takes longer.
 
 ## 2. Install
 
-All of section 2 runs in your home directory. Two addresses below are
-placeholders: replace `CM2_REPOSITORY_URL` and `CM2_QEMU_REPOSITORY_URL`
-with the addresses where cm2 and cm2-qemu are published.
+All of section 2 runs in your home directory. One address below is a
+placeholder: replace `CM2_REPOSITORY_URL` with the address where cm2 is
+published.
 
 ### 2.1 cm2
 
@@ -81,12 +81,11 @@ again.)
 ### 2.2 cm2-qemu
 
 The workstation runs on cm2-qemu, a patched copy of QEMU, a program
-that emulates other computers. It lives in a repository of its own. Get
-its `cm2` branch and build it with its own script, which installs it in
-a new directory:
+that emulates other computers. It lives in a repository of its own. Get it
+and build it with its own script, which installs it in a new directory:
 
 ```sh
-git clone -b cm2 CM2_QEMU_REPOSITORY_URL cm2-qemu
+git clone https://github.com/stass/cm2-qemu.git cm2-qemu
 cd cm2-qemu
 cm2/build.sh ../cm2-qemu-build ~/cm2-qemu-install
 cd ~

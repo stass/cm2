@@ -1635,7 +1635,7 @@ history records them.
   offset of a time the guest wrote and the time the guest stopped the
   clock (QEMU 11.1.2 `hw/rtc/m48t59.c:525-535`), so a guest that set its
   clock reads another time after a paired snapshot's restore. Add the
-  subsection and its qtest to the cm2-qemu fork (branch `cm2`), committed
+  subsection and its qtest to the cm2-qemu fork (branch `master`), committed
   in that repository only, before paired snapshots are built.
 - **[Low] Array: bundles no part takes part in cost a little more
   with the one pass for bundles that latch** (`src/array/decode.c`

@@ -933,7 +933,7 @@ runs in. A reproduction needs the following.
 
 **Tools outside the tree:**
 
-- the `cm2-qemu` fork of QEMU (branch `cm2`), a separate repository
+- the `cm2-qemu` fork of QEMU (branch `master`), a separate repository
   [methods §6];
 - the local patch `0003-fsr-rd.patch`, kept in
   `historical/scripts/lucid-qemu/` [survey §17], which the cm2-qemu

@@ -466,7 +466,7 @@ host only reads and writes disk images and the console. The helpers are in
 | `run-600mp.sh` | an interactive session on the 600MP model, on a persistent overlay |
 | `febi-compare.rb` | compares the FEBI logs of two runs |
 
-The 600MP model needs the `cm2-qemu` fork of QEMU, branch `cm2`
+The 600MP model needs the `cm2-qemu` fork of QEMU, branch `master`
 (GPL-2.0-or-later, kept apart from cm2 as design §10.3 requires). Its
 `cm2/build.sh BUILDDIR PREFIX` configures the tree, builds
 `qemu-system-sparc` and `qemu-img`, and installs them with the
