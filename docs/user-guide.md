@@ -511,9 +511,9 @@ eight faces of the panel come on.
 
 Keep this demo for last. Once *Lisp lets go of the four sequencers, by
 `(cm:detach)` or `(lcl:quit)`, the emulated machine keeps cm2 busy, and
-the workstation, which waits for it, becomes about a hundred times
-slower: even `halt` can take several minutes ("after *Lisp lets go of
-the 64K gang" in [TODO.md](../TODO.md)). Since this run's changes are
+the workstation, which waits for it, becomes about ten times slower:
+even `halt` takes about half a minute ("after *Lisp lets go of the 64K
+gang" in [TODO.md](../TODO.md)). Since this run's changes are
 thrown away anyway, leave *Lisp and then, at the `cmfe#` prompt, end the
 run at once with Ctrl-A and then `x`:
 

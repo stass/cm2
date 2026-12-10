@@ -129,7 +129,8 @@ Decisions every reader must know:
   are derived from the field table, never listed. The blinking display's counted wait is such a
   loop, so an idle modeled second after cold boot costs about one jump
   and one stepped period per refresh request, not a step per microcycle
-  (section 6.9).
+  (section 6.9). One core's backward branch names a head, so sequencers
+  of groups of their own are skipped while they wait out of phase.
 - **Active skipping covers the display's scans.** A loop whose bundles
   are active but leave the array as they find it, the blinking
   display's address scan over rows that hold zero among them, is
@@ -3421,9 +3422,15 @@ period advance and `seq_pm_advance()` ("Applying it"). The induction
 of "Why it equals stepping" joins the five.
 
 **Finding a period.** While no summary lives, when a slot transfers
-control to an address not above its own in every running core (a loop's
-backward branch, or a branch to itself), the scheduler takes those
-addresses as a candidate head. Unless the head is in back-off, it
+control to an address not above its own in any running core (a loop's
+backward branch, or a branch to itself), the scheduler takes every
+running core's next address as a candidate head ("Cores out of
+phase"). A head named where not every running core branched back is a
+candidate for an idle summary alone: an active log drains the queue
+run-ahead fills, at its audit's begin and at every slot it logs
+(section 6.17), and groups running programs of their own would open
+one at nearly every backward branch; with `seq-idle-skip` off, such a
+head opens no log. Unless the head is in back-off, the scheduler
 captures the slot environment and then steps the next slots as usual
 while it logs, for each slot, every running core's address, effects
 record, bundle and timing records. The log ends when every running
@@ -3496,10 +3503,13 @@ for every running core:
    decodes to 0, as every field absent under its LIT-VERT does
    (`design-microword.md` §1.3), or is on the allowlist below, and
    `microword_reads()` reports that u's records depend neither on the Y
-   bus nor on `bound_error`, so no record carries c. u is not the
-   period's last word, and the word after it reads the latched status
-   only through condition 8, if at all; since every word latches its
-   own status, the status a period starts with never depends on c.
+   bus nor on `bound_error`, so no record carries c. The word after u,
+   the period's first when u is its last, reads the latched status
+   only through condition 8, if at all. Every word latches its own
+   status, so when u is not the period's last the status a period
+   starts with never depends on c; when u is its last, the period
+   starts with the status u latched, which item 2 compares and "How
+   many periods" keeps.
 4. **The performance monitor.** No word of the period uses the monitor.
    Its count then changes only through `seq_pm_advance()`, by the events
    its sticky mode counts, and item 2 holds the mode fixed and the
@@ -3572,11 +3582,43 @@ number of periods that repeat is K_c = (−c1·δ mod 2^32) − 1. A loop
 that runs while its result is zero is therefore never skipped: its
 observed period read 0.
 
+When u is the period's last word, the status at each head is the one u
+latched for the register's current value c1, read by the period's
+first word, and a skip leaves it in place. The counting form computes
+c ± 1 with a zero operand, and its status is the result's zero bit,
+its bit 31 and the carry, the shift ends and the logic mark being
+clear (section 6.3). Counting up sets the carry only for the result 0;
+counting down clears it only for the result 2^32 − 1, whose count
+started at 0. So every further result that is neither 0 nor across
+bit 31 from c1 latches the same status, c1's unless c1 is 2^32 − 1
+counting down, and such a counter bounds K, tested or not, by K_last,
+the periods k = 1..K whose results c1 + k·δ keep it: with δ = −1, 0
+when c1 = 2^32 − 1, c1 − 2^31 when 2^31 ≤ c1 < 2^32 − 1 and c1 − 1
+when c1 < 2^31; with δ = +1, 2^31 − 1 − c1 when c1 < 2^31 and
+2^32 − 1 − c1 otherwise; 0 when c1 = 0 (`seq_skip_status_repeats()`).
+K_last ≤ K_c, and when the period's first word tests the status,
+period k reads the result of period k − 1, c1 + (k − 1)·δ, which is
+not 0 for every k ≤ K_last, so the outcomes hold too. Before a skip
+changes anything, it runs the first and the last of the K_last counts
+through the ALU (`seq_alu()`) and requires each to yield its result and
+latch the status the core holds; otherwise the counter allows no
+periods (`last_count_repeats()`). Each status bit of the counting
+form either does not depend on the counted value (the shift ends and
+the logic mark) or changes at most once along those counts (zero, sign
+and carry), so the two end points decide every count between them; a
+static assertion on the number of status fields makes a new one wait
+for that judgment. Stepping latches every word's status, so the head's
+status is the count into c1's, and the check refuses nothing the
+closed form allows; it guards the closed form, and a mismatch costs a
+skip, never a difference from stepping.
+
 K_c depends only on the register's current value and the sense the
 observed period fixed, so a period stepped along the log, or a loop
 left and re-entered with another count, needs no correction of it. A
-counting register that no word tests sets no bound. K is the least K_c
-over the cores; at most ⌊m / p⌋, with m the microcycles left before the
+counting register that no word tests and whose counting word does not
+end the period sets no bound. K is the least K_c of the tested
+counters and K_last of the counters whose counting word ends the
+period, over the cores; at most ⌊m / p⌋, with m the microcycles left before the
 budget's limit, so that no skip passes the slot at which stepping would
 stop with `budget`; and at most ⌊(CM2_ARRAY_CYCLE_LIMIT − 1 − n) / p⌋,
 with n the array's next cycle, so that the periodic repeat never takes
@@ -3660,7 +3702,9 @@ by the read sets. u's result reaches only c, since its destination
 writes c alone, each other field it sets is on the allowlist and its
 records depend on neither the Y bus nor `bound_error`, and the status
 the next word reads, whose only test is condition 8 and whose outcome
-first differs in period K_c + 1. No word uses the monitor, so its count
+first differs in period K_c + 1. When u ends the period, that status is
+also the one the next period starts with, and K_last keeps it equal to
+the head's in every skipped period. No word uses the monitor, so its count
 reaches nothing. So every such period executes the same words with the
 same conditions, writes the same values everywhere but c and the count,
 issues the same bundles and changes no memory, and the next period
@@ -3678,16 +3722,15 @@ executed, so the skipped copies record nothing new, and they cannot stop
 refills or pushes a FIFO, writes the scratch RAM, changes a line the
 FEBI reads, uses the performance monitor, takes traps, issues active
 bundles, counts in two registers or by more than one, reads its counter
-in a second word, counts in its last word, carries the counting word's
-result into a record, or runs longer than `CM2_ARRAY_PERIOD_MAX` slots
-is stepped. So is a loop whose 2910 counter changes: the image's RPCT
-self-loops are delays inside the routines that run them (section 12),
-not the machine's idle waits, and a closed form for them would save
-little. The image's one-word counted loops, its eight self-loops on
-condition 8, are stepped for two reasons: each counts in its last word,
-and each shifts the shift register on every pass while the shift
-register is the core's global output, taking in the global the Nexus
-returns, so the shift register, a register other than the counter,
+in a second word, carries the counting word's result into a record, or
+runs longer than `CM2_ARRAY_PERIOD_MAX` slots is stepped. So is a loop
+whose 2910 counter changes: the image's RPCT self-loops are delays
+inside the routines that run them (section 12), not the machine's idle
+waits, and a closed form for them would save little. The image's
+one-word counted loops, its eight self-loops on condition 8, are
+stepped because each shifts the shift register on every pass while the
+shift register is the core's global output, taking in the global the
+Nexus returns, so the shift register, a register other than the counter,
 changes in every period. They do not sample the array: the word two
 before each loop selects the shift register as the global source, and
 the word after it selects the processors again (research survey §27,
@@ -3735,6 +3778,24 @@ routine's two-word wait is the same shape and is skipped too. Idle
 skipping thus covers the display's counted wait, by a horizon in closed
 form that the idle-skipping pair proves equal to stepping
 (`design-panel.md` §6.7).
+
+**Cores out of phase.** Sequencers in groups of their own run their
+loops independently, at phases of their own (`design-partitions.md`
+§6.10). When a program releases a gang, *Lisp's `(cm:detach)` or its
+exit among them, each of its sequencers runs the dispatch cycle and
+the blinking routine on its own, and their counted waits run a slot or
+two apart: in each slot, one core branches back while another is at
+its first word and a third at its counting word. A head named only by
+a branch back in every core would never be named, and the waits would
+be stepped while the front end, whose time follows the machine's,
+waits for them. One core's branch names the head instead, and every
+other core's period is a rotation of its loop, which the rules above
+cover as they cover the loop from its first word: the period still
+ends when every core is back at its head, and a core whose rotation
+puts its counting word last is bounded by K_last. Each core leaves its
+wait at its own count, so the least K_c over the cores ends each skip,
+the leaving core's scan is stepped while the others wait, and the
+next head is named when it returns.
 
 **Other loops it covers.** The dispatch cycle's wait is a period of two
 words with no counter: one calls the FIFO-drain handler on a time-sharing
@@ -4575,8 +4636,11 @@ skipping's heads, log and back-off (section 6.9), which run when either
 fast path is on. A log is a candidate for two kinds of summary at once:
 for an idle one while `log_idle` holds and for an active one while
 `auditing` does (`src/seq/seq_skip.c`). `seq_skip_open_log()` makes it
-a candidate for each kind whose fast path is on, and no other. Each
-logged slot first passes the clauses every log has (no host operation
+a candidate for an idle summary when `seq-idle-skip` is on, and for an
+active one when `seq-active-skip` is on and every running core branched
+back in the slot that named the head; a head that leaves it a
+candidate for neither opens no log (section 6.9, "Finding a period").
+Each logged slot first passes the clauses every log has (no host operation
 since the head, the same running cores); then `narrow_candidacy()`
 drops each candidacy the slot refuses, and the log ends when it is a
 candidate for neither:
@@ -4907,8 +4971,8 @@ field, whose NEW PAGE differs (research survey §65, finding 3), and the
 pass that finds a row to show.
 
 **What a refused attempt costs.** With `seq-active-skip` on, a log runs
-at every head the back-off allows, active loops included, and each runs
-under an audit. A log on a loop that is not quiet ends at its first
+at every head the back-off allows and named where every running core
+branched back, active loops included, and each runs under an audit. A log on a loop that is not quiet ends at its first
 refusal: the first effect besides bundles and samples, the first bundle
 that changes the array, which `cm2_array_audit_refusal()` reports at the
 end of its slot, or 32 slots without a return to the head. Beyond the
@@ -8252,6 +8316,13 @@ Each risky path has a named case:
   called from a slot observer and on a failed sequencer, refused
   before it changes anything; K capped by the array's cycle limit,
   failing where stepping fails;
+  four groups of one in the counted wait at three phases, one core's
+  counting word ending the period and one count above 2^31 whose
+  results cross bit 31, skipped while every core waits and through
+  each core's exit as stepping runs them;
+  K_last at both senses' edges, 0, 1, bit 31 and 2^32 − 1, by value
+  and by a one-word counted self-loop whose counting word ends its
+  period, counting down from 0 included, skipped as stepping runs it;
   a gang member's period beside a held member whose section has an error
   line pending, skipped as stepping runs it; an eligible loop entered
   with the performance monitor in each sticky mode and in none, skipped
@@ -8858,8 +8929,9 @@ formation, cost model and array. The numbers, each with its kind:
   §18.
 
 **Where active skipping does not apply.** With `seq-active-skip` on,
-every head the back-off allows is logged under an audit, active loops
-included (section 6.17, "What a refused attempt costs"):
+every head the back-off allows and named where every running core
+branched back is logged under an audit, active loops included
+(section 6.17, "What a refused attempt costs"):
 
 - **A refused attempt:** the drain at the audit's start, which only
   moves work, and the bundles up to the first refusal, each drained at

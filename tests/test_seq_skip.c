@@ -60,6 +60,7 @@
 #define LONG_LIMIT	UINT64_C(400000)	/* ticks: about 57 ms */
 #define CORE_FLIPS	2000	/* random one-element changes of a core */
 #define ROUTINE		0x140	/* the dispatch loop's routine */
+#define WAITS_TOGETHER	2000	/* ticks: within every out-of-phase wait */
 
 /* A pair of runs of one program: skipping, and stepping every slot. */
 typedef struct pair {
@@ -376,6 +377,84 @@ test_counted_wait(test_context_t *context)
 	    "a stepped slot left the log"), "the exit ends the summary");
 	pair_close(&pair);
 	(void)tally;
+}
+
+/*
+ * Four sequencers, each a group of its own, each in the counted wait of
+ * counted_wait() with its own count, entered at a phase of its own: core
+ * x starts at start[x], so that the cores branch back in different slots
+ * and, in every slot, some core's next word is the one after its
+ * counting word. This is the shape the four sequencers of a released
+ * gang run (design-sequencer.md 6.9, "Cores out of phase").
+ */
+static void
+phased_waits(seq_loops_program_t *program, const uint32_t count[4],
+    const uint16_t start[4])
+{
+	seq_core_t *registers;
+
+	bzero(program, sizeof(*program));
+	for (uint32_t x = 0; x < 4; x++) {
+		PUT(program, x, HEAD, FIELD(SYNC_CNTL, 1));
+		PUT(program, x, HEAD + 1, COUNT_DOWN(C),
+		    FIELD(SYNC_CNTL, 1));
+		PUT(program, x, HEAD + 2,
+		    BRANCH(MICROWORD_BR_CNTL_ADDR_ZERO, 1, HEAD));
+		PUT(program, x, HEAD + 3, JUMP(HEAD + 3));
+		PUT(program, x, ENTRY, JUMP(HEAD));
+	}
+	for (uint32_t x = 0; x < 4; x++) {
+		registers = seq_loops_start(program, x, start[x]);
+		registers->reg[C] = count[x];
+	}
+}
+
+/*
+ * The counted waits of four sequencers out of phase are skipped, as
+ * stepping runs them, bit for bit and tick for tick: through each
+ * core's exit while the others still wait, and with a count above 2^31
+ * whose results cross the sign of the latched status in a core whose
+ * counting word ends the period. Every count is at least 1,000, so every
+ * core still waits at WAITS_TOGETHER, by when hundreds of periods are
+ * skipped; a head named only by a branch back in every core would
+ * never be named, since no slot branches back in every core.
+ */
+static void
+test_counted_waits_out_of_phase(test_context_t *context)
+{
+	static const uint16_t start[4] = { HEAD, HEAD + 1, HEAD + 2, ENTRY };
+	static const uint32_t counts[][4] = {
+		{ 1000, 1500, 2000, 2500 },
+		{ 2500, 2000, 1500, 1000 },
+		{ 1000, UINT32_C(0x80000000) + 600, 3000, 1800 },
+	};
+	seq_loops_program_t program;
+	const seq_loops_tally_t *tally;
+	pair_t pair;
+
+	for (size_t i = 0; i < CM2_NITEMS(counts); i++) {
+		phased_waits(&program, counts[i], start);
+		if (!pair_open_idle_alone(context, &pair, 4,
+		    CM2_BUDGET_UNLIMITED, &program))
+			return;
+		tally = &pair.skipping.tally;
+		if (pair_advance(context, &pair, WAITS_TOGETHER,
+		    "the waits out of phase, every core waiting"))
+			TEST_CHECK(context, tally->periods >= 100,
+			    "counts %zu: %llu periods skipped in %llu stepped "
+			    "slots while every core waits; last refusal %s",
+			    i, (unsigned long long)tally->periods,
+			    (unsigned long long)tally->slots,
+			    tally->last_refused != NULL ?
+			    tally->last_refused : "none");
+		for (uint64_t limit = WAITS_TOGETHER + 1001;
+		    limit < 40000; limit += 3001) {
+			if (!pair_advance(context, &pair, limit,
+			    "the waits out of phase, cores leaving"))
+				break;
+		}
+		pair_close(&pair);
+	}
 }
 
 /* A trace sink's one required hook, which keeps nothing. */
@@ -804,6 +883,50 @@ test_repeats(test_context_t *context)
 }
 
 /*
+ * K_last at the edges of the count: the further results keep c1's
+ * status while they are neither 0 nor across bit 31, and counting down
+ * from 2^32 - 1 keeps none, since the count that left c1 started at 0
+ * and alone cleared the carry.
+ */
+static void
+test_status_repeats(test_context_t *context)
+{
+	static const struct {
+		seq_count_t	count;
+		uint32_t	c1;
+		uint64_t	repeats;
+	} cases[] = {
+		{ SEQ_COUNT_UP, 0, 0 },
+		{ SEQ_COUNT_UP, 1, 0x7ffffffe },
+		{ SEQ_COUNT_UP, 0x7ffffffe, 1 },
+		{ SEQ_COUNT_UP, 0x7fffffff, 0 },
+		{ SEQ_COUNT_UP, 0x80000000, 0x7fffffff },
+		{ SEQ_COUNT_UP, 0x80000001, 0x7ffffffe },
+		{ SEQ_COUNT_UP, UINT32_MAX - 1, 1 },
+		{ SEQ_COUNT_UP, UINT32_MAX, 0 },
+		{ SEQ_COUNT_DOWN, 0, 0 },
+		{ SEQ_COUNT_DOWN, 1, 0 },
+		{ SEQ_COUNT_DOWN, 2, 1 },
+		{ SEQ_COUNT_DOWN, 0x7fffffff, 0x7ffffffe },
+		{ SEQ_COUNT_DOWN, 0x80000000, 0 },
+		{ SEQ_COUNT_DOWN, 0x80000001, 1 },
+		{ SEQ_COUNT_DOWN, UINT32_MAX - 1, 0x7ffffffe },
+		{ SEQ_COUNT_DOWN, UINT32_MAX, 0 },
+	};
+
+	for (size_t i = 0; i < CM2_NITEMS(cases); i++) {
+		uint64_t repeats = seq_skip_status_repeats(cases[i].count,
+		    cases[i].c1);
+
+		TEST_CHECK(context, repeats == cases[i].repeats, "counting %s "
+		    "from c1 = 0x%x keeps its status %llu periods, not %llu",
+		    cases[i].count == SEQ_COUNT_UP ? "up" : "down",
+		    (unsigned int)cases[i].c1, (unsigned long long)repeats,
+		    (unsigned long long)cases[i].repeats);
+	}
+}
+
+/*
  * The counted loop of the K_c edges: HEAD counts C in direction up or
  * down, HEAD + 1 branches back on the zero test, inverted with invert,
  * and falls through to a halt. ENTRY enters it with C one count before
@@ -876,6 +999,70 @@ test_k_edges(test_context_t *context)
 				pair_close(&pair);
 			}
 		}
+	}
+}
+
+/*
+ * A one-word counted self-loop, whose counting word is its period's
+ * last, at the edges of K_last: ENTRY counts register D from start in
+ * the same direction as HEAD counts C from start, and jumps to HEAD,
+ * naming it with the status the first count of C latches too, so the
+ * observed period repeats the head's status and leaves C at
+ * start + delta. Each run skips as stepping runs it at every limit:
+ * counting down from 0 leaves the carry clear only at the head, and
+ * the other starts put c1 at 0, 1 or the sign bit's edges.
+ */
+static void
+test_last_count_edges(test_context_t *context)
+{
+	static const struct {
+		bool		up;
+		uint32_t	start;
+	} cases[] = {
+		{ false, 0 },
+		{ false, 1 },
+		{ false, 2 },
+		{ false, 0x80000000 },
+		{ false, 0x80000001 },
+		{ false, 0x80000002 },
+		{ true, 0x7ffffffd },
+		{ true, 0x7ffffffe },
+		{ true, 0x7fffffff },
+		{ true, 0xfffffffe },
+		{ true, UINT32_MAX },
+		{ true, 0 },
+	};
+	static const uint64_t limits[] = { 3, 9, 225, 1000, 5555 };
+	const uint8_t D = C + 1;
+	seq_loops_program_t program;
+	seq_core_t *registers;
+	char what[64];
+	pair_t pair;
+
+	for (size_t i = 0; i < CM2_NITEMS(cases); i++) {
+		bzero(&program, sizeof(program));
+		if (cases[i].up) {
+			PUT(&program, 0, HEAD, COUNT_UP(C), JUMP(HEAD));
+			PUT(&program, 0, ENTRY, COUNT_UP(D), JUMP(HEAD));
+		} else {
+			PUT(&program, 0, HEAD, COUNT_DOWN(C), JUMP(HEAD));
+			PUT(&program, 0, ENTRY, COUNT_DOWN(D), JUMP(HEAD));
+		}
+		registers = seq_loops_start(&program, 0, ENTRY);
+		registers->reg[C] = cases[i].start;
+		registers->reg[D] = cases[i].start;
+		if (!pair_open(context, &pair, 1, CM2_BUDGET_UNLIMITED,
+		    &program))
+			return;
+		(void)snprintf(what, sizeof(what), "counting %s from 0x%x",
+		    cases[i].up ? "up" : "down", (unsigned int)cases[i].start);
+		for (size_t l = 0; l < CM2_NITEMS(limits); l++) {
+			if (!pair_advance(context, &pair, limits[l], what))
+				break;
+		}
+		TEST_CHECK(context, pair.skipping.tally.made >= 1,
+		    "%s: no summary made", what);
+		pair_close(&pair);
 	}
 }
 
@@ -2147,11 +2334,14 @@ static const test_case_t cases[] = {
 	TEST_CASE(test_marked_dispatch),
 	TEST_CASE(test_counted_wait),
 	TEST_CASE(test_counted_wait_traced),
+	TEST_CASE(test_counted_waits_out_of_phase),
 	TEST_CASE(test_strict_mode),
 	TEST_CASE(test_core_exemption),
 	TEST_CASE(test_environment_compare),
 	TEST_CASE(test_repeats),
+	TEST_CASE(test_status_repeats),
 	TEST_CASE(test_k_edges),
+	TEST_CASE(test_last_count_edges),
 	TEST_CASE(test_budget_cap),
 	TEST_CASE(test_cycle_cap),
 	TEST_CASE(test_limit),

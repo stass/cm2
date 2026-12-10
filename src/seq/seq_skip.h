@@ -8,19 +8,22 @@
  * The skipper watches every committed slot (seq_skip_watch(), which
  * seq_slot() calls) and moves between three phases:
  *
- * - Watching. A slot after which every running core's next address is
+ * - Watching. A slot after which any running core's next address is
  *   at or below the address it executed (a backward branch, or a branch
- *   to itself) names those next addresses a candidate head. Unless the
- *   head is in back-off, the skipper captures the slot environment,
- *   everything a slot reads besides its word, the memories and its
- *   samples, and starts logging.
+ *   to itself) names every running core's next address a candidate
+ *   head, so cores looping out of phase are watched too. Unless the
+ *   head is in back-off, or would make the log a candidate for no
+ *   summary (seq_skip_open_log()), the skipper captures the slot
+ *   environment, everything a slot reads besides its word, the
+ *   memories and its samples, and starts logging.
  * - Logging. Each later slot is logged: every running core's address,
  *   the bundle and the timing records. The log fails when a slot has an
  *   effect besides its bundle or an active bundle, or when
  *   CM2_ARRAY_PERIOD_MAX slots pass without every core back at its head.
  *   With seq-active-skip on the log also takes active bundles and
  *   samples, keeps what active skipping evaluates further periods from,
- *   and runs under the array's audit (seq_skip_active.c). When every
+ *   and runs under the array's audit (seq_skip_active.c), at a head
+ *   named where every running core branched back. When every
  *   core is back, the
  *   observed period of p slots ends and is summarized if it is eligible:
  *   the environment returned to the captured one apart from at most one
@@ -82,6 +85,7 @@ typedef struct seq_counter {
 	uint8_t		reg;	/* 0..63, unless count is SEQ_COUNT_NONE */
 	bool		tested;	/* the next word tests the counting result */
 	bool		read_zero; /* the observed period's result was 0 */
+	bool		last;	/* the counting word ends the period */
 } seq_counter_t;
 
 /*
@@ -186,7 +190,9 @@ typedef struct seq_skip_backoff {
  * with the array's audit open over it, active_refused the clause that
  * ended the active candidacy, NULL while it lasts, and log_cycle and
  * log_tick are the first logged slot's issue cycle and start tick; the
- * log ends when it is a candidate for neither.
+ * log ends when it is a candidate for neither. all_branched_back says
+ * every running core branched back in the slot that named the head,
+ * which an active candidacy requires (seq_skip_open_log()).
  */
 typedef struct seq_skipper {
 	seq_skip_phase_t	phase;
@@ -195,6 +201,7 @@ typedef struct seq_skipper {
 	uint64_t		host_generation;
 	uint32_t		head[CM2_ARRAY_MAX_SECTIONS];
 	uint8_t			cores;		/* the cores the period runs */
+	bool			all_branched_back;
 	bool			auditing;
 	bool			log_idle;
 	const char		*active_refused;
@@ -295,6 +302,19 @@ bool		seq_core_differs_exempt(const seq_core_t *a,
 uint64_t	seq_skip_repeats(seq_count_t count, uint32_t c1);
 
 /*
+ * The further periods a counter whose counting word ends the period
+ * lets repeat, from the value c1 its register holds at the head, the
+ * result whose status the period starts with: those whose results are
+ * neither 0 nor across bit 31 from c1. Each such result latches the
+ * status c1 latched, since the counting form's status is its result's
+ * zero and sign bits and its carry (seq_alu.c), which counting up sets
+ * only for the result 0 and counting down clears only for the result
+ * 2^32 - 1, whose count started at 0. 0 when c1 is 0, and counting down
+ * when c1 is 2^32 - 1. count is SEQ_COUNT_UP or SEQ_COUNT_DOWN. Pure.
+ */
+uint64_t	seq_skip_status_repeats(seq_count_t count, uint32_t c1);
+
+/*
  * Whether u is a counting word of register c in direction count: its DP
  * fields compute c + 1 (up) or c - 1 (down) for every value of c and
  * write the result to c alone, every other field is on the allowlist or
@@ -311,9 +331,10 @@ bool		seq_skip_counting_word(const microword_t *u, uint32_t c,
  * whether a word of the logged period uses the monitor.
  * seq_skip_backoff_fail(): the head failed again. seq_skip_open_log():
  * capture the environment at the skipper's head and start logging, a
- * candidate for each kind of summary whose fast path is on, opening the
- * array's audit with seq-active-skip on; it fails as the audit's begin
- * fails.
+ * candidate for an idle summary with seq-idle-skip on and for an active
+ * one with seq-active-skip on at a head named where every running core
+ * branched back, opening the array's audit for it, or else leaves the
+ * skipper watching; it fails as the audit's begin fails.
  */
 bool		seq_skip_covers(uint8_t cores, uint32_t core);
 const microword_t *seq_skip_period_word(seq_t *seq,

@@ -1003,23 +1003,28 @@ history records them.
   slot, running or halted, and measure it with those runs and
   recordings.
 - **[Medium] Machine: after *Lisp lets go of the 64K gang, the guest
-  runs about a hundred times slower** (`src/seq/seq_skip.c`,
-  `src/core/machine.c` `machine_advance()`; `docs/user-guide.md` §4.8).
-  On the `cm2-64k` image, `starlisp-ts`, `(cm:attach :64kp)` and
-  `(*cold-boot)` leave the front panel's effective clock at 50 to
-  60 MHz while *Lisp stays attached, so idle skipping covers the gang.
-  After `(cm:detach)` or `(lcl:quit)` it falls to about 0.66 MHz and
-  stays there for the rest of the run: compiling `maze.cs` with `cs`
-  then took 194 s instead of 1.9 s, and `halt` 139 s, in two such runs
-  side by side on the primary host; in a third, alone, the guest had
-  not halted 300 s after `halt`. After a one-sequencer `(cm:attach)`,
-  `(*cold-boot)` and `(lcl:quit)` the clock stays near 100 MHz, and
-  after `cmattach`'s detach of a gang the item above measured idle
-  skipping covering it, so the slowdown follows *Lisp's release of a
-  gang. Find what the members run after it (a loop idle skipping does
-  not recognize, or members left out of step), and make it skippable.
-  The user guide puts the four-sequencer demo last, and ends its run
-  with Ctrl-A x, for this reason.
+  runs about ten times slower** (`src/seq/seq_skip.c`,
+  `src/seq/seq_skip_active.c`; `docs/user-guide.md` §4.8). On the
+  `cm2-64k` image, after `starlisp-ts`, `(cm:attach :64kp)`,
+  `(*cold-boot)` and `(lcl:quit)`, the four sequencers are groups of
+  their own and run the blinking routine out of phase, each at its own
+  count and with its own scan lengths. Idle skipping covers their
+  counted waits (`docs/design-sequencer.md` §6.9, "Cores out of
+  phase"), but not a display scan of one core beside another core's
+  wait or scan at another phase: the joint period, the least common
+  multiple of a scan pass and the wait's three slots, passes
+  `CM2_ARRAY_PERIOD_MAX`, and a waiting core would count more than once
+  in it. Replaying a recording of that sequence with `cm2-emu replay`,
+  about 10% of the slots after the release were stepped, nearly all of
+  them in such scans; the gang's scans, in step, are actively skipped.
+  `cs -o maze` then took 17.9 s and `halt` 31 s, against about 2 s and
+  a few seconds on one sequencer (one run each on the primary host,
+  beside a test run). A design for skipping each group on its own,
+  which covers those scans, is on the local branch
+  `parked/per-group-skip` (that branch's `docs/design-sequencer.md`
+  §6.18). The user
+  guide puts the four-sequencer demo last, and ends its run with
+  Ctrl-A x, for this reason.
 - **[Medium] Machine: no machine trace** (`src/core/machine.c`,
   `src/seq/seq_febi.c`; `docs/design-sequencer.md` §9, §11.4). The
   design describes the trace's events and who writes them, but names no
@@ -1287,9 +1292,25 @@ history records them.
   program that loops back to more than eight distinct heads in turn
   evicts each head's entry before it comes round again, so every head
   is retried at every loop-back, and with `seq-active-skip` on each
-  retry logs under the array's audit. Measure on the cold-boot
-  replays whether any session cycles through more heads, and size the
-  table or key it differently if one does.
+  retry at a head named where every running core branched back logs
+  under the array's audit. With `seq-idle-skip` on, sequencers in
+  groups of their own that run programs of their own name a head at
+  nearly every branch back of any core, as a vector of all their next
+  addresses that seldom repeats, so back-off seldom engages and each
+  such head pays an environment capture and a log that dies within a
+  few slots; `cm2-bench` has no workload of independent groups to
+  measure it. Measure on the cold-boot replays and on such a workload,
+  and size the table or key it differently (for a head one core named,
+  by that core and its address) if either shows the cost.
+- **[Low] Sequencer: a summary whose head stops matching stays**
+  (`src/seq/seq_skip.c` `apply_summary()`, `keep_summary()`). When the
+  head re-check (`still_repeats()`) fails, the skip is refused but the
+  summary lives on while the slots follow its log, so a loop whose
+  latched status changes for good, a counting word that ends the
+  period crossing bit 31, is stepped until the counter returns,
+  up to 2^31 periods. Retire the summary when the re-check fails, so
+  the loop is observed again, with a test that skipping resumes after
+  the crossing.
 - **[Low] Fuzzing: `fuzz_seq` compares padded structures as bytes**
   (`tests/fuzz/fuzz_seq.c`, the comparisons of `seq_compute()` with
   `seq_compute_stop()` and of the rig's per-slot effects). `memcmp()`

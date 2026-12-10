@@ -2007,7 +2007,9 @@ wires through the DIM PAL is `design-router.md`'s (section 7.6).
 
 **Idle skipping** (`design-sequencer.md`, "Idle skipping") covers the
 running cores. A period is found when every running core is back at its
-head within 32 slots (`CM2_ARRAY_PERIOD_MAX`); cores that do not run are
+head within 32 slots (`CM2_ARRAY_PERIOD_MAX`), the head named by any
+core's branch back, so that groups looping out of phase are covered
+(`design-sequencer.md`, "Cores out of phase"); cores that do not run are
 outside the period and
 unchanged by it, and their sections are outside every bundle's mask. Run
 states change only at commits (`design-sequencer.md`, "Reset, RUN, the

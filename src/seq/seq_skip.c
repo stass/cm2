@@ -25,6 +25,16 @@
  * repeat. A summary kept across a slot off its log could meet memories
  * that outer code changed, which no comparison of the environment sees.
  *
+ * Cores out of phase. Sequencers in groups of their own run their loops
+ * at phases of their own, so a head is named when any running core
+ * branches back, every other core's head being its next address, and a
+ * core's counting word may then be its period's last.
+ * Such a core starts each period with the status its counting word
+ * latched, which the environment compares; seq_skip_status_repeats()
+ * bounds the skip so that every skipped result keeps that status, and
+ * before the skip the first and last skipped counts, run through the
+ * ALU itself, must latch it (last_count_repeats()).
+ *
  * Why a skipped period equals a stepped one. A slot reads only the
  * environment, the memories and its samples. The environment repeats but
  * for the counting registers and the monitors' counts; the read sets show
@@ -87,8 +97,6 @@ static const char REFUSED_READERS[] =
     "counting register: not exactly one word reads it";
 static const char REFUSED_FORM[] =
     "counting register: its reader is not in the counting form";
-static const char REFUSED_LAST[] =
-    "counting register: its counting word is the period's last";
 static const char REFUSED_STATUS[] =
     "counting register: the next word tests a status besides zero";
 static const char REFUSED_MONITOR[] =
@@ -130,7 +138,9 @@ static const char *check_counting_word(seq_t *seq,
 static cm2_status_t watch_for_head(seq_t *seq, const seq_env_t *env,
 		    seq_skipper_t *skipper, const seq_skip_slot_t *slot,
 		    cm2_error_t *error);
-static bool	loops_back(const seq_skip_slot_t *slot);
+static bool	some_core_loops_back(const seq_skip_slot_t *slot);
+static bool	every_core_loops_back(const seq_skip_slot_t *slot);
+static bool	loops_back(const seq_skip_slot_t *slot, uint32_t x);
 static seq_skip_backoff_t *backoff_find(seq_skipper_t *skipper);
 static void	backoff_succeed(seq_skipper_t *skipper);
 static cm2_status_t apply_summary(seq_t *seq, const seq_env_t *env,
@@ -144,6 +154,11 @@ static uint64_t	least(uint64_t a, uint64_t b);
 static void	advanced_registers(seq_t *seq, const seq_skipper_t *skipper,
 		    uint64_t periods, const cm2_timing_events_t *events,
 		    seq_core_t registers[CM2_ARRAY_MAX_SECTIONS]);
+static uint64_t	last_count_repeats(seq_t *seq, const seq_skipper_t *skipper,
+		    uint32_t x);
+static bool	count_keeps_status(seq_t *seq, const microword_t *w,
+		    const seq_counter_t *counter, const seq_core_t *core,
+		    uint64_t k);
 
 /* Whether core is among the cores of mask cores. */
 bool
@@ -355,7 +370,7 @@ active_refusal(const seq_env_t *env, const seq_skipper_t *skipper,
 /*
  * A log is a candidate for an idle summary while log_idle holds and for
  * an active summary while auditing does; seq_skip_open_log() makes it a
- * candidate for each kind whose fast path is on. Drop each candidacy the
+ * candidate for at least one kind. Drop each candidacy the
  * slot refuses; dropping the active one closes the audit, so the rest of
  * an idle log drains no bundle for it, and keeps its clause. A slot that
  * leaves the log a candidate for neither sets *refused to the active
@@ -560,11 +575,13 @@ counter_exemptions(uint8_t cores,
 
 /*
  * The counting register c of core may be read by one word u of the
- * period alone, which counts it in the counting form, is not the
- * period's last, and whose next word reads the status only through the
- * zero test, if at all: every word latches its own status, so the status
- * the period starts with never depends on c, and only the zero test
- * after u sees the counting result, which is what bounds the periods.
+ * period alone, which counts it in the counting form, and whose next
+ * word, the period's first when u is its last, reads the status only
+ * through the zero test, if at all. Every other word latches its own
+ * status, so only the zero test after u sees the counting result, which
+ * is what bounds the periods. When u is the period's last, the status
+ * the period starts with is u's, and the counter is marked last so that
+ * the skip keeps that status (seq_skip_status_repeats()).
  */
 static const char *
 check_counting_word(seq_t *seq, const seq_skipper_t *skipper, uint32_t core,
@@ -589,10 +606,10 @@ check_counting_word(seq_t *seq, const seq_skipper_t *skipper, uint32_t core,
 	w = seq_skip_period_word(seq, skipper, u, core, &scratch);
 	if (!seq_skip_counting_word(w, counter->reg, counter->count))
 		return (REFUSED_FORM);
-	if (u + 1 == summary->period)
-		return (REFUSED_LAST);
+	counter->last = u + 1 == summary->period;
 
-	w = seq_skip_period_word(seq, skipper, u + 1, core, &scratch);
+	w = seq_skip_period_word(seq, skipper, (u + 1) % summary->period, core,
+	    &scratch);
 	microword_reads(w, &reads);
 	if (reads.status && w->br_cntl != MICROWORD_BR_CNTL_ADDR_ZERO)
 		return (REFUSED_STATUS);
@@ -643,9 +660,12 @@ seq_skip_period_uses_monitor(seq_t *seq, const seq_skipper_t *skipper)
 }
 
 /*
- * A slot that branches back in every running core names a candidate
- * head: the cores' next addresses. Unless the head is in back-off,
- * logging begins with the next slot.
+ * A slot that branches back in any running core names a candidate head:
+ * every running core's next address. Requiring every running core would
+ * name no head while cores of groups of their own wait out of phase.
+ * all_branched_back records whether every running core did, which an
+ * active candidacy requires (seq_skip_open_log()). Unless the head is
+ * in back-off, logging begins with the next slot.
  */
 static cm2_status_t
 watch_for_head(seq_t *seq, const seq_env_t *env, seq_skipper_t *skipper,
@@ -653,9 +673,10 @@ watch_for_head(seq_t *seq, const seq_env_t *env, seq_skipper_t *skipper,
 {
 	seq_skip_backoff_t *backoff;
 
-	if (!loops_back(slot))
+	if (!some_core_loops_back(slot))
 		return (CM2_OK);
 	skipper->cores = slot->executed;
+	skipper->all_branched_back = every_core_loops_back(slot);
 	for (uint32_t x = 0; x < CM2_ARRAY_MAX_SECTIONS; x++)
 		skipper->head[x] = seq_skip_covers(slot->executed, x) ?
 		    slot->next_address[x] : 0;
@@ -669,10 +690,15 @@ watch_for_head(seq_t *seq, const seq_env_t *env, seq_skipper_t *skipper,
 
 /*
  * Capture the environment at the head and log from the next slot, a
- * candidate for each kind of summary whose fast path is on. With
- * seq-active-skip on the array's audit opens here, so that the window's
- * first bundle is the one the first logged slot issues; its begin
- * drains the queue.
+ * candidate for an idle summary with seq-idle-skip on and for an active
+ * one with seq-active-skip on at a head named where every running core
+ * branched back; at any other head the skipper keeps watching, so no log
+ * is a candidate for nothing. An active log drains the queue run-ahead
+ * fills, at its audit's begin and at every slot it logs (commit_slot()),
+ * and cores of groups that run programs of their own would open one at
+ * nearly every branch back. For an active candidate the array's audit
+ * opens here, so that the window's first bundle is the one the first
+ * logged slot issues.
  */
 cm2_status_t
 seq_skip_open_log(seq_t *seq, const seq_env_t *env, seq_skipper_t *skipper,
@@ -680,17 +706,22 @@ seq_skip_open_log(seq_t *seq, const seq_env_t *env, seq_skipper_t *skipper,
 {
 	seq_environment_view_t view;
 	cm2_status_t status;
+	bool idle, active;
 
+	idle = cm2_fastpath_enabled(seq_params_of(seq)->fastpaths,
+	    CM2_FASTPATH_SEQ_IDLE_SKIP);
+	active = active_skipping(seq) && skipper->all_branched_back;
+	if (!idle && !active)
+		return (CM2_OK);
 	seq_environment_view(seq, env->timing->pending, env->route, &view);
 	seq_environment_capture(&view, &skipper->head_environment);
 	skipper->host_generation = *view.host_generation;
 	bzero(&skipper->summary, sizeof(skipper->summary));
-	skipper->log_idle = cm2_fastpath_enabled(seq_params_of(seq)->fastpaths,
-	    CM2_FASTPATH_SEQ_IDLE_SKIP);
+	skipper->log_idle = idle;
 	skipper->auditing = false;
 	skipper->active_refused = NULL;
 	skipper->phase = SEQ_SKIP_LOGGING;
-	if (!active_skipping(seq))
+	if (!active)
 		return (CM2_OK);
 	status = cm2_array_audit_begin(env->array, error);
 	if (status != CM2_OK)
@@ -699,16 +730,33 @@ seq_skip_open_log(seq_t *seq, const seq_env_t *env, seq_skipper_t *skipper,
 	return (CM2_OK);
 }
 
-/* Every executing core's next address is at or below the one it ran. */
+/* Some executing core loops back. */
 static bool
-loops_back(const seq_skip_slot_t *slot)
+some_core_loops_back(const seq_skip_slot_t *slot)
 {
 	for (uint32_t x = 0; x < CM2_ARRAY_MAX_SECTIONS; x++) {
-		if (seq_skip_covers(slot->executed, x) &&
-		    slot->next_address[x] > slot->address[x])
+		if (seq_skip_covers(slot->executed, x) && loops_back(slot, x))
+			return (true);
+	}
+	return (false);
+}
+
+/* Every executing core loops back. */
+static bool
+every_core_loops_back(const seq_skip_slot_t *slot)
+{
+	for (uint32_t x = 0; x < CM2_ARRAY_MAX_SECTIONS; x++) {
+		if (seq_skip_covers(slot->executed, x) && !loops_back(slot, x))
 			return (false);
 	}
 	return (true);
+}
+
+/* Executing core x's next address is at or below the one it ran. */
+static bool
+loops_back(const seq_skip_slot_t *slot, uint32_t x)
+{
+	return (slot->next_address[x] <= slot->address[x]);
 }
 
 /* The back-off entry of the skipper's head, or NULL. */
@@ -904,6 +952,34 @@ seq_skip_repeats(seq_count_t count, uint32_t c1)
 	return ((uint64_t)first_exit - 1);
 }
 
+uint64_t
+seq_skip_status_repeats(seq_count_t count, uint32_t c1)
+{
+	const uint32_t sign = UINT32_C(0x80000000);
+
+	if (c1 == 0)
+		return (0);
+	switch (count) {
+	case SEQ_COUNT_UP:
+		/* Up to 2^31 - 1 below the sign bit, else up to 2^32 - 1. */
+		return (c1 < sign ? (uint64_t)(sign - 1 - c1) :
+		    (uint64_t)(UINT32_MAX - c1));
+	case SEQ_COUNT_DOWN:
+		/*
+		 * Down to 2^31 at or above the sign bit, else down to 1; none
+		 * from 2^32 - 1, whose count from 0 alone cleared the carry.
+		 */
+		if (c1 == UINT32_MAX)
+			return (0);
+		return (c1 >= sign ? (uint64_t)(c1 - sign) :
+		    (uint64_t)(c1 - 1));
+	case SEQ_COUNT_NONE:
+	default:
+		cm2_fatal("the status repeats of a counter that does not "
+		    "count");
+	}
+}
+
 /*
  * An entry point (seq_enter()): any failure of the body fails the
  * sequencer for good, so a skip applied part way is never built on.
@@ -1041,9 +1117,12 @@ still_repeats(const seq_skipper_t *skipper, const seq_environment_view_t *view)
 
 /*
  * The periods that may be skipped: the least K_c of the tested counters,
- * and no more than the microcycles left before the budget's limit and
- * the cycles left before the array's limit allow, so that a skip never
- * passes the slot at which stepping would stop or fail.
+ * the least K_last of the counters whose counting word ends the period,
+ * tested or not (last_count_repeats()), since the status their last
+ * result latches outlives the skip; and no more than the microcycles
+ * left before the budget's limit and the cycles left before the array's
+ * limit allow, so that a skip never passes the slot at which stepping
+ * would stop or fail.
  */
 static uint64_t
 periods_allowed(seq_t *seq, const seq_env_t *env, const seq_skipper_t *skipper)
@@ -1054,10 +1133,14 @@ periods_allowed(seq_t *seq, const seq_env_t *env, const seq_skipper_t *skipper)
 
 	for (uint32_t x = 0; x < CM2_ARRAY_MAX_SECTIONS; x++) {
 		counter = &summary->counter[x];
-		if (!seq_skip_covers(skipper->cores, x) || !counter->tested)
+		if (!seq_skip_covers(skipper->cores, x))
 			continue;
-		allowed = least(allowed, seq_skip_repeats(counter->count,
-		    seq_core(seq, x)->reg[counter->reg]));
+		if (counter->tested)
+			allowed = least(allowed, seq_skip_repeats(
+			    counter->count, seq_core(seq, x)->reg[counter->reg]));
+		if (counter->last)
+			allowed = least(allowed,
+			    last_count_repeats(seq, skipper, x));
 	}
 	microcycles_left = cm2_budget_available(env->budget,
 	    CM2_RESOURCE_MICROCYCLES);
@@ -1066,6 +1149,79 @@ periods_allowed(seq_t *seq, const seq_env_t *env, const seq_skipper_t *skipper)
 	    cm2_array_next_cycle(env->array);
 	allowed = least(allowed, cycles_left / summary->period);
 	return (allowed);
+}
+
+/*
+ * The end-point check below decides every status bit of the counting
+ * form only because each is either independent of the counted value
+ * (ram0, ram31, ram_ends_valid, carry_from_logic: the form neither
+ * shifts nor runs a logic function) or changes at most once along the
+ * counts seq_skip_status_repeats() allows (zero, negative, carry). A
+ * new status field must be judged against that before this count is
+ * raised.
+ */
+_Static_assert(SEQ_ALU_STATUS_FIELD_COUNT == 7,
+    "each status field is judged for last_count_repeats()");
+
+/*
+ * K_last for core x, whose counting word ends the period: the periods
+ * seq_skip_status_repeats() allows from the register's value c1, if the
+ * first and the last of their counts, computed through the ALU itself,
+ * yield their results and latch the status the core holds, the head's
+ * (still_repeats()), else none. Each status bit is constant along the
+ * counts or changes at most once (the assertion above), so the two end
+ * points decide every count between them. Checked before the skip
+ * changes anything, a mismatch is a refusal.
+ */
+static uint64_t
+last_count_repeats(seq_t *seq, const seq_skipper_t *skipper, uint32_t x)
+{
+	const seq_counter_t *counter = &skipper->summary.counter[x];
+	const seq_core_t *core = seq_core(seq, x);
+	const microword_t *w;
+	microword_t scratch;
+	uint64_t repeats;
+
+	repeats = seq_skip_status_repeats(counter->count,
+	    core->reg[counter->reg]);
+	if (repeats == 0)
+		return (0);
+	w = seq_skip_period_word(seq, skipper,
+	    (uint32_t)skipper->summary.period - 1, x, &scratch);
+	if (!count_keeps_status(seq, w, counter, core, 1) ||
+	    !count_keeps_status(seq, w, counter, core, repeats))
+		return (0);
+	return (repeats);
+}
+
+/*
+ * Whether the k-th further count of core's counter (k >= 1) by its
+ * counting word w, run through the ALU from the register's value after
+ * k - 1 counts, yields c1 + k * delta and latches the status the core
+ * holds now, in the compared schema.
+ */
+static bool
+count_keeps_status(seq_t *seq, const microword_t *w,
+    const seq_counter_t *counter, const seq_core_t *core, uint64_t k)
+{
+	uint32_t before_steps = (uint32_t)(k - 1);	/* modulo 2^32 */
+	uint32_t steps = (uint32_t)k;			/* modulo 2^32 */
+	seq_alu_out_t out;
+	seq_core_t before;
+	uint32_t expected;
+
+	before = *core;
+	if (counter->count == SEQ_COUNT_UP) {
+		before.reg[counter->reg] += before_steps;
+		expected = core->reg[counter->reg] + steps;
+	} else {
+		before.reg[counter->reg] -= before_steps;
+		expected = core->reg[counter->reg] - steps;
+	}
+	seq_alu(w, &before, 0, &out);
+	return (out.reg_value == expected &&
+	    !seq_alu_status_differs(&out.status, &core->status,
+	    seq_params_of(seq), CM2_SCHEMA_COMPARED, NULL));
 }
 
 /*
