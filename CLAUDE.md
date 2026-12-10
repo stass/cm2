@@ -248,7 +248,7 @@ historical documents and recovered software, not by our preferences.
     the source.
 * **Performance is a product goal.** Changes to the array kernels, router,
   microword interpreter or SPARC interpreter come with before/after
-  `cm2-bench` numbers on the primary host (Apple M4 Max). Any performance
+  `cm2-bench` numbers on the primary host (Apple M3 Max). Any performance
   number written into docs states host, compiler, flags, workload and
   baseline.
 * **`make check-asan`** rebuilds with AddressSanitizer and runs the full suite

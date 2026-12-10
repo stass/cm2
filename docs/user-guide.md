@@ -22,7 +22,7 @@ it:
   (your Mac is the *host*);
 - a command after `>` goes to *Lisp, running on the guest (section 4.2).
 
-The times given were measured on an Apple M4 Max; a slower computer
+The times given were measured on an Apple M3 Max; a slower computer
 takes longer.
 
 ## 1. What you need

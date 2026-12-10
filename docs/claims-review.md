@@ -8,7 +8,7 @@ commit (`git show 65d7ec6:cm2-emulator-design-plan.md`).
 **Checked against:** the sources and archive members listed in
 [research-survey.md](research-survey.md) §1 and §3, the measurements in its
 §6, and the explanatory synthesis in [cm2-manual.md](cm2-manual.md).
-**Host:** Apple M4 Max, macOS 27.0.1.
+**Host:** Apple M3 Max, macOS 27.0.1.
 
 This record states which of the proposal's claims hold, which need
 correction, which unknowns the archive check resolved, and how cm2's

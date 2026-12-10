@@ -417,7 +417,7 @@ its reasons are recorded in design §10.2.
 the full-system front end. The spike also measured the host cost of one
 synchronous forwarded access: a median of 5 to 9 us without `-icount`,
 with a C responder standing in for cm2 (research survey §10, step 5, on
-the M4 Max). Stage 4 ships the vme-remote protocol, version 1.1, over
+the M3 Max). Stage 4 ships the vme-remote protocol, version 1.1, over
 felink (`design-frontend.md` §5.2): every access is forwarded
 synchronously except input-FIFO writes, which may be posted within the
 credit cm2 grants (design §10.2), and a credit of zero, posting's off

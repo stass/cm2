@@ -1170,7 +1170,7 @@ on request, as `cm2_machine_store_identity()` does, costs about 0.43 ms
 a core, 7 ms a second for four cores glimpsed four times a second
 (section 15.17). The 0.43 ms is the SHA-256 of 1 MiB, a store's raw
 words, with the ARMv8 SHA-2 instructions: 0.425 to 0.430 ms over three
-runs on the primary host, an Apple M4 Max, built by Apple clang 21.0.0
+runs on the primary host, an Apple M3 Max, built by Apple clang 21.0.0
 with `-O2` (measured, host measurements §4, as `design-sequencer.md`
 §6.11 cites it).
 
@@ -2524,7 +2524,7 @@ them.
   host measurements §24 takes 162.6 to 164.4 ns an `array-nop` bundle
   and 261.6 to 264.0 ns an `array-context` one at 8,192 processors, one
   section, and 391.4 to 394.5 ns and 1,287.9 to 1,330.2 ns at 65,536
-  processors, four sections (measured there: Apple M4 Max, Apple clang
+  processors, four sections (measured there: Apple M3 Max, Apple clang
   21.0.0, `-std=c17 -O2 -g`, default fast paths, one thread); `array-lls`
   took 262.5 to 269.2 ns at 8,192 in the same section's medians. So the
   count costs about 0.6 to 1.2% of `array-nop` and 0.4 to 0.8% of

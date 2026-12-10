@@ -5782,7 +5782,7 @@ inputs, no receive, no commit.
 
 ### 12.2 Numbers
 
-Measured on the primary host (Apple M4 Max, macOS 27.0.1, Apple clang
+Measured on the primary host (Apple M3 Max, macOS 27.0.1, Apple clang
 21.0.0, `-O2 -std=c17`), with the scratch programs, outputs and
 conditions recorded in host-measurements.md §5:
 

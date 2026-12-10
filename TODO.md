@@ -129,7 +129,7 @@ history records them.
   as 0) and so runs latch delivers, measures 101 to 113 µs per ROUTE at
   8,192 processors and 0.83 to 0.96 ms at 65,536 (4,096 chips), against
   126 to 142 µs and 1.10 to 1.20 ms for master 116a555 in the same
-  rounds (Apple M4 Max, Apple clang 21.0.0, -O2 -g, `cm2-bench -r 5`,
+  rounds (Apple M3 Max, Apple clang 21.0.0, -O2 -g, `cm2-bench -r 5`,
   median of 5, two rounds alternating, host loads 60 to 150). The
   breakdown below was measured at master 5c094ce, whose step checked
   each driver's slot chip by chip and read every driver's lanes, at
@@ -314,7 +314,7 @@ history records them.
   the step bus by bus. With `array-chips-alone` off, `cm2-bench -r 5
   sprint-transpose` gives 20.1 to 20.7 µs per bundle at 8,192
   processors and 159 µs at 65,536 in four sections, of which SPRINT's
-  hooks take about 4.8 µs at 8,192 (Apple M4 Max, Apple clang 21.0.0,
+  hooks take about 4.8 µs at 8,192 (Apple M3 Max, Apple clang 21.0.0,
   `-O2 -g`, one shard, median of 5, load averages 4 to 6; host
   measurements §28). A Time Profiler recording of it under the default
   set, whose MB reads keep the step bus by bus, put 22.0% of the
@@ -349,7 +349,7 @@ history records them.
   `src/seq/seq_state_gen.c`, `seq_core_check()`; `src/seq/seq.c`, the
   check and relation hooks). `seq_host_registers_check()` takes 19 ns
   against 13 ns at 0f62150, before the sequencer's state moved to the
-  schema (5 x 10^6 calls on a valid core, Apple M4 Max, Apple clang 21,
+  schema (5 x 10^6 calls on a valid core, Apple M3 Max, Apple clang 21,
   -O2, five interleaved rounds on a host at load average 46; an earlier
   measurement on a quieter host gave 12 ns against 7 ns at c06a298). The
   generated check calls no nested check that refuses nothing; the cost
@@ -504,7 +504,7 @@ history records them.
   generic `array_read_item()`; the differential runs walk the state
   without memory after every bundle statement, so `test_array_differential`
   takes about 55 s against 44 s for a walk written out field by field
-  (M4 Max, Apple clang, -O2 -g, host load about 33, three alternating
+  (M3 Max, Apple clang, -O2 -g, host load about 33, three alternating
   runs each). Stepping only the indices a field uses, or reading a
   field's elements through one reader chosen per field, would win most
   of it back without a list of fields.
@@ -514,7 +514,7 @@ history records them.
   design runs at least 10^6 bundles under the default set and 10^5
   under each other set, in about 2 s and 0.25 s. The suite runs
   2 × 10^5 and 2 × 10^4, and its default set alone takes about 35 s
-  (M4 Max, Apple clang, -O2 -g, `CM2_TEST_FASTPATH_SET="all fast
+  (M3 Max, Apple clang, -O2 -g, `CM2_TEST_FASTPATH_SET="all fast
   paths"`, load average near 11). Measure where the time goes, then
   either reach the design's counts within a stated time or restate
   §11.2's counts and estimate from the measurement.
@@ -524,7 +524,7 @@ history records them.
   At 8,192 processors the reference engine takes 41 to 50 µs per
   `array-lls` bundle (`-F`) against B4's 20 µs, and the packed engine bus
   by bus (`-n array-chips-alone`) 21 to 24 µs, against 64 to 66 µs and
-  40 to 45 µs for master 116a555 in the same rounds (Apple M4 Max,
+  40 to 45 µs for master 116a555 in the same rounds (Apple M3 Max,
   Apple clang 21.0.0, `-O2 -g`, `cm2-bench -r 5`, two rounds
   alternating, host loads 60 to 150). Each driver's slot is checked in
   one pass and the memory lanes read only the declared drivers; what
@@ -598,7 +598,7 @@ history records them.
   `fpu-host` on, and about 24 ns with it off, against F1's 0.6 ns and
   F2's 30 ns; `fpu-wrapper-kernel`, whose lanes all leave the domain,
   gives about 18 ns off and 20 ns on, the kernel's pass wasted (Apple
-  M4 Max, Apple clang 21, `-O2 -g`, 256 and 2,048 nodes, the median of
+  M3 Max, Apple clang 21, `-O2 -g`, 256 and 2,048 nodes, the median of
   three interleaved rounds, each the median of 5 runs, on a host with a
   load average near 50; no idle-host figure yet). A review of the code puts about 15 ns per node in bookkeeping
   around the arithmetic: `fpu_at()` recomputed for every slot,
@@ -974,7 +974,7 @@ history records them.
     against 0.50, 0.79 and 1.29 us on the baseline, master at fd17b56:
     67.5 million slots a run, the median of
     five `-r 1` runs, each run paired with one of the baseline and the
-    pair's order alternating. Apple M4 Max, Apple LLVM 21.0.0
+    pair's order alternating. Apple M3 Max, Apple LLVM 21.0.0
     (clang-2100.3.34.2), `-O2 -g`, 2026-10-29, one-minute load
     averages 6 to 17.
   - Where a stepped slot's host time goes (`sample(1)` of the same
@@ -1710,7 +1710,7 @@ history records them.
 - **[Medium] Microword: formation costs three times its stand-in**
   (`src/seq/microword_form.c`, `src/seq/microword_form_gen.c`;
   `docs/design-microword.md` §12). Measured on the primary host (Apple
-  M4 Max, macOS 27.0.1, Apple clang 21.0.0 clang-2100.3.34.2,
+  M3 Max, macOS 27.0.1, Apple clang 21.0.0 clang-2100.3.34.2,
   `-std=c17 -O2`, linked against `build/default/libcm2.a`) under a load
   average of 47-114, with a scratch program forming one section per word
   from 65,536 xorshift words (seed 20261022) and canonical views, 200

@@ -88,7 +88,7 @@ endif
 FUZZ_SECONDS	?= 60
 # fuzz_seq_restore is slow: it puts a 1 MiB control store of zero words
 # into each input per core, and runs 16 to 22 inputs a second in the
-# fuzz build (Apple M4 Max, Homebrew clang 23.1.4, ASan, UBSan and
+# fuzz build (Apple M3 Max, Homebrew clang 23.1.4, ASan, UBSan and
 # libFuzzer, 30 s from the seed corpus at load average 50), so
 # FUZZ_SECONDS gives it about a thousand inputs.
 # Longest fuzz input: past CM2_CONFIG_MAX_BYTES (65536), so the fuzzer

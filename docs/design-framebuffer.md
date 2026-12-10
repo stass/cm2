@@ -3214,7 +3214,7 @@ Host measurements §29 measures a bundle that latches on the cube wires
 on both steps at 65,536 processors: a cube swap's NOP (`cube-swap`)
 152 to 156 µs on the step bus by bus and 87 to 89 µs on the one-pass
 step beside its cube bus, a NEWS STORE (`news-shift`) 218 to 219 µs
-and 95 to 98 µs (Apple M4 Max, Apple clang 21.0.0, `-O2 -g`,
+and 95 to 98 µs (Apple M3 Max, Apple clang 21.0.0, `-O2 -g`,
 `cm2-bench -r 5`, one shard, medians of five, `design-array.md`
 §12.1). A full 8-bit picture's swaps then take about 3.1 to 3.5 s at
 65,536, against 5.4 to 7.8 s for the same bundles on the step bus by
@@ -3303,7 +3303,7 @@ generated code walks the large arrays in loops.
 ### 12.3 Benchmarks
 
 `cm2-bench` has four workloads for the I/O system, run on the primary
-host (Apple M4 Max) with the compiler, flags, load and baseline recorded
+host (Apple M3 Max) with the compiler, flags, load and baseline recorded
 in `docs/host-measurements.md`:
 
 - `io-superword`: TMC's write-loop pairs, a STORE that strobes the

@@ -2,7 +2,7 @@
 
 **Record type:** point-in-time research record.
 **Checked:** 2026-10-20.
-**Host:** Apple M4 Max, macOS 27.0.1, Apple clang 21.0.0.
+**Host:** Apple M3 Max, macOS 27.0.1, Apple clang 21.0.0.
 **Tools:** Apple Vision `RecognizeDocumentsRequest` (OCR of image-only
 scans), PDFKit text extraction (scans with a text layer), Docling (in the
 chipdocs venv; Docling Parse 5.7.0), chipdocs (project-local index), curl
@@ -933,7 +933,7 @@ bits and reads the Nexus status of every unit (`cm_read_nexstat`, ARC611
 
 ## 12. Checks for the front-end design
 
-**Checked:** 2026-10-21, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-21, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434, Apple clang 21.0.0). QEMU 11.1.2 from the `cm2-qemu` patches
 at commit 0608c3e, with QEMU's bundled OpenBIOS v1.1 and, where stated,
 the spike's NVRAM script; Homebrew `qemu-img` 11.1.2 and bsdtar 3.5.3;
@@ -1113,7 +1113,7 @@ interface.
 
 ## 13. The microword layout (gate G1)
 
-**Checked:** 2026-10-21, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-21, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434). Homebrew Ruby 4.0.7; radare2 `rasm2` 6.2.4 for SPARC
 disassembly of fasl code; Ghidra 12.1.4 through the `coldboot-paris`
 decompile made for §6 and §11 (`.research/ghidra/coldboot-all.c`, not
@@ -1441,7 +1441,7 @@ enabled, 5 dispatch through the cycle at 2610, 6 a FIFO loop-back routine,
 
 ## 14. Source search for sequencer, processor-chip and FPU documentation
 
-**Checked:** 2026-10-21, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-21, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434). curl 8.7.1; poppler 26.10.0 (`pdftotext`, `pdfinfo`,
 `pdfseparate`, `pdfunite`); Apple Vision OCR (`RecognizeDocumentsRequest`
 for prose, `VNRecognizeTextRequest` line by line for program listings and
@@ -1741,7 +1741,7 @@ SHA-256 for every file, and fuller notes are in
 
 ## 15. Microword table checked against the schematics and the Beta specification
 
-**Checked:** 2026-10-21, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-21, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434). Homebrew Ruby 4.0.7; poppler 26.10.0 (`pdftotext`,
 `pdftoppm`); chipdocs for retrieval; the OCR text made for §14. The
 research tools at these versions (SHA-256): `research/ucdecode.rb`
@@ -2024,7 +2024,7 @@ and refused; hexadecimal locations work.
 
 ## 16. Traps, router, Nexus, FEBI, clock and assembler rules from TMC sources
 
-**Checked:** 2026-10-21, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-21, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), in five tracks whose results are recorded together here.
 Homebrew Ruby 4.0.7; poppler 26.10.0 (`pdftotext`, `pdftoppm`); chipdocs for
 retrieval and page renders; Ghidra 12.1.4 with the recipe of
@@ -3032,7 +3032,7 @@ give output byte-identical to the table before these corrections on the
 ### 16.10 The fasl reader's corpus check
 
 `lfasl.rb check` (research-methods §4.2) was run over every Lucid fasl in
-the local archive on 2026-10-21, on an Apple M4 Max under macOS 27 with
+the local archive on 2026-10-21, on an Apple M3 Max under macOS 27 with
 Ruby 4.0.7 and `research/lfasl.rb`
 `4dd607bf399996a035820e0195e7cc5a54583c0fb3c4f2cbf8b9226e9ca43bba`:
 
@@ -3071,7 +3071,7 @@ names remembered object 256k + i:
 
 ## 17. Lucid Common Lisp: the fasl loader, a running copy and the corpus check
 
-**Checked:** 2026-10-21 and 2026-10-22, on the primary host (Apple M4 Max,
+**Checked:** 2026-10-21 and 2026-10-22, on the primary host (Apple M3 Max,
 macOS 27.0.1 build 26A434). Homebrew Ruby 4.0.7; capstone `cstool` 5.0.9
 for SPARC disassembly of byte strings; Apple gzip 487.0.1 to expand `.Z`
 files; `tar`, `strings`, `xxd` and `shasum`. QEMU 11.1.2 from its release
@@ -3284,7 +3284,7 @@ not naming its symbol".
 
 ## 18. The microcode image rebuilt with TMC's own assembler
 
-**Checked:** 2026-10-22, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-22, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Homebrew Ruby 4.0.7 and the patched QEMU 11.1.2 of
 §17. TMC's assembler, linker and image writers ran inside the `lisp-paris`
 band (§17.1) in the SunOS guest, on a throwaway disk overlay with no
@@ -3589,7 +3589,7 @@ source, being derived from TMC's microcode, stays in `.research/`.
 
 ## 19. The 1991 Beta definitions and the 6.1.04 image, checked for the array
 
-**Checked:** 2026-10-22, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-22, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Homebrew Ruby 4.0.7 and poppler 26.10.0 (`pdftotext`,
 `pdftoppm`). Research tools at these versions (SHA-256):
 `research/ucdecode.rb`
@@ -3892,7 +3892,7 @@ the RUG map, flipper tables, ECC and pinout uncompared.
 
 ## 20. Other CM-1 and CM-2 emulators
 
-**Checked:** 2026-10-22, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-22, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with poppler 26.10.0 (`pdftotext`) and Homebrew Ruby 4.0.7.
 Downloaded code and documents were read as text; nothing downloaded was
 built or run. Web search, the GitHub repository search API and the Hacker
@@ -3974,7 +3974,7 @@ are printed pages; the printed page is the PDF page minus 3.
 
 ## 21. The 6.1.04 image and TMC's definitions, checked for the microword decoder
 
-**Checked:** 2026-10-22, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-22, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Homebrew Ruby 4.0.7. Scratch scripts of ours,
 `historical/scripts/microword-design/measure*.rb`, decoded every mapped
 word of both layouts with the field positions of
@@ -4179,7 +4179,7 @@ statement that the field table gives NA-SF only under LIT-VERT 3.
 
 ## 22. The macroinstructions cold boot issues
 
-**Checked:** 2026-10-22, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-22, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Homebrew Ruby 4.0.7 (standard library only), Ghidra
 12.1.4 headless on Temurin OpenJDK 26 with the research-methods §5
 recipe, and radare2 6.2.4 for spot disassembly. Our scripts are in
@@ -4347,7 +4347,7 @@ and call site; `historical/fixtures/coldboot-scratch-values-6104.txt`
 
 ## 23. The memory address mapping
 
-**Checked:** 2026-10-22, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-22, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Homebrew Ruby 4.0.7 (standard library only), radare2
 6.2.4 (`rasm2 -a sparc.gnu -b 32 -e`, static disassembly only), poppler
 26.10.0 for the drawings, and cm2's `research/lfasl.rb` for the fasl
@@ -4546,7 +4546,7 @@ time of the rev 4 drawings; it shows which parts of rev-4-uwdefs are old
 and which changed. The companion is the manual's microcode volume,
 [cm2-manual-microcode.md](cm2-manual-microcode.md).
 
-**Checked:** 2026-10-22, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-22, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with poppler 26.10.0, Apple Swift 6.4 building
 `historical/scripts/ocrlines.swift` (Apple Vision line-mode OCR at 3
 pixels per PDF point, accurate level, no language correction),
@@ -4812,7 +4812,7 @@ shows, and what they look like. Asked for the panel design
 ([design-panel.md](design-panel.md)) and manual section 11.4.
 
 **Checked:** 2026-10-22 (downloads 2026-10-23 06:26-06:45 UTC), on the
-primary host (Apple M4 Max, macOS 27.0.1 build 26A434), with poppler
+primary host (Apple M3 Max, macOS 27.0.1 build 26A434), with poppler
 26.10.0, ImageMagick 7.1.2-34 for crops of renders and photographs read
 by eye and for reducing video frames to one value per light, Apple Swift
 6.4 building `historical/scripts/ocrlines.swift` (Apple Vision OCR),
@@ -5197,7 +5197,7 @@ Nexus that manual sections 3.3 and 10.2 state wrongly or leave unknown.
 This section records an independent check of each reading against the
 sources.
 
-**Checked:** 2026-10-23, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-23, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with radare2 6.2.4 (Homebrew, run with `-n` so that it
 parses nothing in the file and `-N` so that it loads no user settings)
 for SPARC disassembly of `vbutil`, mapped raw
@@ -5487,7 +5487,7 @@ sequencer board's clock circuits, drafted with them as nine findings.
 This section records an independent check of each: findings 1-6, 8 and 9
 against the image, finding 7 against the drawing.
 
-**Checked:** 2026-10-23, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-23, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Homebrew Ruby 4.0.7 and these tools:
 
 - `historical/scripts/seq-image-counts/seq-image-counts.rb`
@@ -5686,7 +5686,7 @@ loop-back's behaviour beyond its name, and how a CMIS instruction can be
 issued at all. It re-checks §22 on the way and records what it found
 against the manual and the designs.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Homebrew Ruby 4.0.7 (standard library only), radare2
 6.2.4 for spot disassembly, chipdocs for the CMIS and IMP manuals, and
 these research tools, run read-only by path:
@@ -5913,7 +5913,7 @@ measures only after a completed boot; §13 left that unchecked, since the
 §11 run completed no boot. This section records the check and the other
 uses of the configured size found on the way.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with these tools:
 
 - Ghidra 12.1.4 (Homebrew) on Temurin OpenJDK 26, by research methods
@@ -6082,7 +6082,7 @@ takes up the point §16 finding 44 left open, what reads microword bit
 C runtime by decompilation and in the Lisp runtime by a census of its
 compiled files.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with these tools:
 
 - Homebrew Ruby 4.0.7 (standard library only) and these research tools,
@@ -6468,7 +6468,7 @@ reaches the FIFO chips' reset. This section records what the sequencer
 drawings, TMC's 1991 FIFO diagnostics, the driver and the utilities
 settle.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434). Tools:
 
 - Homebrew Ruby 4.0.7 (standard library only).
@@ -6780,7 +6780,7 @@ layout of the 6.1.04 image. This section records a census of all three
 pairs over both layouts and the whole pool of every shipped image and of
 the `lisp-paris` band's own control store.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434). Tools, run read-only by path from commit 4961b7f:
 
 - Homebrew Ruby 4.0.7 (standard library only).
@@ -6909,7 +6909,7 @@ reads that microcode, the 1991 host-side tests that run it, and the
 values those tests expect. It asks whether any test sets a conflict pair,
 and what the expected values show about the units' behaviour.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), against commit c915d7b. Tools, run read-only by path:
 
 - Homebrew Ruby 4.0.7 (standard library only).
@@ -7114,7 +7114,7 @@ boot. It asks which of the program's routines complete with the result
 the Paris Reference Manual documents, which hang, stop or answer wrongly,
 and why.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Apple clang 21.0.0 (clang-2100.3.34.2) and the
 default build flags (`-std=c17 -O2 -g`), on commit 5312ad4 with this
 section's change. The program is `tests/test_paris_smoke.c`. Routine
@@ -7282,7 +7282,7 @@ format the first research item. This section records how the 6.1.04
 programs read both files, from their code, and compares TMC's
 documents with it.
 
-**Checked:** 2026-10-24, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-24, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with these tools:
 
 - Ghidra 12.1.4 (Homebrew) on Temurin OpenJDK 26, by research methods
@@ -8052,7 +8052,7 @@ They were read for the configuration files, for references to the
 guide, and for anything bearing on cold boot, attach, the FEBI and
 Nexus set-up or the clock.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with these tools:
 
 - curl 8.7.1 bounded by GNU `timeout` 9.12 (`gtimeout`), for listings,
@@ -8415,7 +8415,7 @@ definition [DEF5 p. 7], as part of the inference `seq-bounds-model`.
 rule. This section gathers every source that sets or tests a bound at
 its edge and asks which comparison each implies.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), against commit 324dd6b with this section's change and again
 against 4c9371c (the matrix boards' model) with it; the run with
 exclusive bounds in finding 8 is of commit 7511a01. Tools,
@@ -8731,7 +8731,7 @@ the memory-part code of the configured size (inference
 expects of a working board, and how the 1991 decoder names the
 memory-part codes, as evidence for that inference.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Ruby 4.0.7 and `research/lfasl.rb`
 `efab92b5f348bfd4be7987b08526241e0728642b6a7877de06bcbb862f91e7c3`,
 which reads the fasls as data; nothing historical was run.
@@ -8801,7 +8801,7 @@ from the decision table and from the outputs the heart tester records,
 and what the other testers and the microcode say about the stages the
 heart tester does not reach.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with Ruby 4.0.7 (2026-09-15 revision 229531a6cf) +PRISM
 [arm64-darwin27], on commit 7511a01 with this section's change. Every
 historical file was read as data; nothing historical was run. The
@@ -9323,7 +9323,7 @@ It supersedes §37 finding 11's statement that `cm-config-lookup` and the
 other members `tar` lists come before the damage, and refines §11's
 description of the SIMH images' failed reads.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with these tools:
 
 - Info-ZIP UnZip 6.00 (macOS): `-p` to copy the three readings of tape 1
@@ -9637,7 +9637,7 @@ previous member's length puts it once each failed read is replaced by
 one block of zeros, did not by itself establish `libparis-pg.a`'s loss.
 §41's list of short members stands for the first reading.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with these tools:
 
 - Info-ZIP UnZip 6.00 (macOS), to copy the three readings of tape 1 out
@@ -9916,7 +9916,7 @@ evidence map's note 6 of section 13.1 cite it.
 its `key=value` form. This section checks whether that form can say that
 a qcow2 node has no backing file, as `backing=null` does in QMP's JSON.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), with these tools:
 
 - the patched QEMU's `qemu-system-sparc` and `qemu-img`, version 11.1.2,
@@ -9997,7 +9997,7 @@ routines and diagnostics, the 6.1.04 image, the 1987 user's manual
 [VAS87] and the data sheets agree, where they disagree, and which
 choices rest on inference. The counts are host measurements §9's.
 
-**Checked:** 2026-10-25, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-25, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434). The Lisp sources were read as text and the `.sbin4` files
 with `research/lfasl.rb`
 (`efab92b5f348bfd4be7987b08526241e0728642b6a7877de06bcbb862f91e7c3`),
@@ -10508,7 +10508,7 @@ each first FIFO word, what the source says of them, and which calls of
 cold boot meet the cleared mask. The manual states the result in
 companion §4.4 and manual §16.4.
 
-**Checked:** 2026-10-26, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-26, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434, Apple clang 21.0.0, Ruby 4.0.7). The image was listed
 with `cm2-dis` built from cm2 commit 0eb8a26
 (`tools/cm2-dis.c`
@@ -10634,7 +10634,7 @@ table of section 22 does not trace them, and manual §16.4 listed their
 values as unknown. This section traces them in `coldboot-paris`, as
 data.
 
-**Checked:** 2026-10-26, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-26, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434, Ruby 4.0.7), on cm2 commit c06a298. The executable
 was read with `research/aout.rb`
 (`8dd375e02cba3d12ebabf347a50b9d0f137bd862d858e37dc51059b55928fd30`):
@@ -10722,7 +10722,7 @@ reads the register traffic of those three host steps in
 `coldboot-paris`, and the routine behind step 7's "FEBI error traps"
 flag, as data, and records the replay run with all three in place.
 
-**Checked:** 2026-10-26, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-26, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), with Apple clang 21.0.0 (clang-2100.3.34.2) and
 the default build flags (`-std=c17 -O2 -g`), on cm2 commit 0f62150 with
 this section's change. The decompiled C and the Ghidra listing were read
@@ -10931,7 +10931,7 @@ send writes the router's request and receives what the router
 delivers, and measures both on recorded runs of cm2 under the full
 system.
 
-**Checked:** 2026-10-27, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-27, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), with Apple clang 21.0.0 (clang-2100.3.34.2) and
 the default build flags (`-std=c17 -O2 -g`), on cm2 commit 56920e3 and
 on that commit with this section's change. The Lisp sources were read
@@ -11100,7 +11100,7 @@ This section reads TMC's sources for how the ejector, the path from the
 combiner to the processors' route bus, is built and clocked, and for
 what the forward parity check compares.
 
-**Checked:** 2026-10-27, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-27, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), with Ruby 4.0.7 (2026-09-15 revision 229531a6cf)
 +PRISM [arm64-darwin27] and `research/lfasl.rb` (SHA-256
 `efab92b5f348bfd4be7987b08526241e0728642b6a7877de06bcbb862f91e7c3`),
@@ -11370,7 +11370,7 @@ cmverify's basic routing test, the two programs that
 `historical/qemu/runs/cmverify-1` ran before.
 
 **Checked:** 2026-10-27, from about 19:27 to 19:57 PDT, on the primary
-host (Apple M4 Max, macOS 27.0.1 build 26A434), at load averages
+host (Apple M3 Max, macOS 27.0.1 build 26A434), at load averages
 between 6 and 87 from other work. cm2 was commit b5ca894 with the
 change that builds `design-router.md` §§6.12 and 6.13 applied,
 compiled by Apple clang 21.0.0 (clang-2100.3.34.2) with the default
@@ -11478,7 +11478,7 @@ carries, and runs cmverify's basic routing again with the parity command
 taken as CUBE<2:0>.
 
 **Checked:** 2026-10-27, from about 20:50 to 22:45 PDT, on the primary
-host (Apple M4 Max, macOS 27.0.1 build 26A434), at load averages between
+host (Apple M3 Max, macOS 27.0.1 build 26A434), at load averages between
 about 10 and 135 from other work. cm2 was commit 2d52bc4, compiled by
 Apple clang 21.0.0 (clang-2100.3.34.2) with the default build flags
 (`-std=c17 -O2 -g`); its `cm2-dis` (SHA-256
@@ -11728,7 +11728,7 @@ reaches one member at a time, and what each of cold boot's reads must
 answer on that machine. It tests the partitions design's reading of a
 read without the direct bit.
 
-**Checked:** 2026-10-27, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-27, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), against cm2 master 6cbd257; the research
 worktree was at 7b400c3, and every section cited exists in both.
 Tools:
@@ -12223,7 +12223,7 @@ sections 11.2 and 11.4, "Appearance". Earlier estimates made without a
 record are confirmed or corrected here.
 
 **Checked:** 2026-10-27 23:18 PDT to 2026-10-28 00:40 PDT (2026-10-28
-06:18-07:40 UTC), on the primary host (Apple M4 Max, macOS 27.0.1 build
+06:18-07:40 UTC), on the primary host (Apple M3 Max, macOS 27.0.1 build
 26A434), with ImageMagick 7.1.2-34 (Q16-HDRI) for crops, enlargements,
 contrast stretches, intensity profiles and pixel dumps, poppler 26.10.0
 for page renders, and `shasum -a 256`. The full record, with every
@@ -12355,7 +12355,7 @@ measurement against the recordings, and finds the cause in the guest's
 clock.
 
 **Checked:** 2026-10-28, from about 00:00 to 02:00 PDT, on the primary
-host (Apple M4 Max, macOS 27.0.1 build 26A434), heavily loaded by other
+host (Apple M3 Max, macOS 27.0.1 build 26A434), heavily loaded by other
 work. cm2-emu was built from cm2 master 0dfc57c with the default build
 flags (`-std=c17 -O2 -g`); the host's compiler was Apple clang 21.0.0
 (clang-2100.3.34.2) and its Ruby 4.0.7 (2026-09-15 revision
@@ -12567,7 +12567,7 @@ the write issues and what it does there, and cm2 stopped the write as
 microcode that executes it, the 1991 software's other uses of the
 board's registers and the sequencer drawings, for a model of the write.
 
-**Checked:** 2026-10-28, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-28, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), on cm2 master bdc4586 with the historical
 submodule at 96ebc460. The control-store words were decoded by that
 checkout's `build/default/bin/cm2-dis` (SHA-256
@@ -12791,7 +12791,7 @@ chip-select register held, and reads the words involved in the 6.1.04
 image.
 
 **Checked:** 2026-10-28, from about 02:50 to 07:35 PDT, on the primary
-host (Apple M4 Max, macOS 27.0.1 build 26A434), loaded by other work:
+host (Apple M3 Max, macOS 27.0.1 build 26A434), loaded by other work:
 the one-minute load average, sampled every five minutes, ranged from
 6.6 to 283. Runs 1 to 4 used cm2-emu built from a `git archive` copy of
 cm2 4867e49 (binary SHA-256
@@ -13070,7 +13070,7 @@ This section records the find and asks what the WTL3164 data sheet
 establishes, and how it compares, point by point, with what cm2 models
 and infers. Section 14's record of the search is not changed by it.
 
-**Checked:** 2026-10-28, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-28, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), against cm2 master 5976211 and the `historical/`
 submodule at 581b5fb9, the revision that holds the three PDFs. The text
 layers made for this record (below) are not in that revision; they
@@ -13730,7 +13730,7 @@ provide for TMC's demos to draw on it. It designs nothing.
 
 **Checked:** from 2026-10-28 about 13:00 PDT to 2026-10-29 00:45 PDT
 (07:45 UTC), interrupted by a host sleep and a network loss, on the
-primary host (Apple M4 Max, macOS 27.0.1 build 26A434), loaded by other
+primary host (Apple M3 Max, macOS 27.0.1 build 26A434), loaded by other
 work (one-minute load average 31 to 94). Tools: Poppler 26.10.0 (`pdftotext -layout`, `pdfinfo`);
 the chipdocs store at `.chipdocs/` and its MCP tools, code at
 `~/chipdocs-mcp` revision 2d5fcf8, for the indexed documents and to
@@ -14628,7 +14628,7 @@ traced the fault to two places in the backward heart's timing, and the
 runs of the model that changes both.
 
 **Checked:** 2026-10-28, from about 16:05 PDT, to 2026-10-29, about
-00:12 PDT, on the primary host (Apple M4 Max, macOS 27.0.1 build
+00:12 PDT, on the primary host (Apple M3 Max, macOS 27.0.1 build
 26A434), heavily loaded by other work: the one-minute load average was
 82.7 at 23:53 and 78.8 at 00:11, with a fifteen-minute average of
 131.0. The compiler was Apple clang 21.0.0 (clang-2100.3.34.2) and Ruby
@@ -14778,7 +14778,7 @@ names it a CM-1; the model is the CM-2, so every feature is checked
 against the CM-2 photographs of section 53.
 
 **Checked:** 2026-10-29 06:40 to 08:10 UTC, on the primary host (Apple
-M4 Max, macOS 27.0.1 build 26A434), with `sips` (sips-316) to convert the
+M3 Max, macOS 27.0.1 build 26A434), with `sips` (sips-316) to convert the
 HEIC originals to JPEG copies in scratch, ImageMagick 7.1.2-34 (Q16-HDRI)
 for orientation, crops, enlargements, level stretches and row and column
 intensity profiles, and `shasum -a 256`. Finding 15 was checked on
@@ -15104,7 +15104,7 @@ at 8,192 and at 65,536 processors, in the `starlisp-ts` band on the
 takes a write of either as a write of nothing.
 
 **Checked:** 2026-10-29, from about 03:05 to 04:05 PDT, on the primary
-host (Apple M4 Max, macOS 27.0.1 build 26A434), heavily loaded by other
+host (Apple M3 Max, macOS 27.0.1 build 26A434), heavily loaded by other
 work: the one-minute load average was 57.9 at 03:07 and 132.3 at 03:59.
 Tools: Apple clang 21.0.0 (clang-2100.3.34.2), Ruby 4.0.7, Homebrew
 LLVM 23.1.4 (`llvm-mc --disassemble -triple=sparc`), cm2's `cm2-dis -s`
@@ -15336,7 +15336,7 @@ also records the board fact that p. 21 adds to the status-lines
 question, and counts the dynamic words that design-fpu.md's
 `fpu_may_stop()` marks.
 
-**Checked:** 2026-10-29, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-29, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), against cm2 revision 4c1acd1 (the
 `wtl3164-design` worktree, whose design documents carried uncommitted
 edits) and the `historical/` submodule at d8cb79bd. Tools: Ruby 4.0.7
@@ -15658,7 +15658,7 @@ overflowing result. It reads the SPRINT set-up that turns the
 floating-point exception signal off, and the release note itself. It does
 not measure the chip.
 
-**Checked:** 2026-10-29, on the primary host (Apple M4 Max, macOS 27.0.1
+**Checked:** 2026-10-29, on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), against cm2 4c1acd1 (the `wtl3164-design` worktree) and
 the `historical/` submodule at 30152bac. TMC's sources were read as text
 with `sed`, `cat -n` and `grep`. Two compiled definition files were read
@@ -16071,7 +16071,7 @@ transfer and its data, and the code that can load other modes. It
 decodes the WTL3132 words cold boot's FPU probe issues to a WTL3164, and
 traces the chained multiply-add verifier word by word under two rules.
 
-**Checked:** 2026-10-29, on the primary host (Apple M4 Max, macOS
+**Checked:** 2026-10-29, on the primary host (Apple M3 Max, macOS
 27.0.1 build 26A434), against cm2 revision 4c1acd1 (the
 `wtl3164-design` worktree, whose design documents carried uncommitted
 edits) and the `historical/` submodule at d8cb79bd. Tools: Ruby
@@ -16777,7 +16777,7 @@ processor memory are left half written.
 **Checked:** 2026-10-29, from about 06:15 to 08:10 PDT and, for the
 review's additions (finding 4's access timing, finding 5, finding 7 and
 runs LP and LP-W), from about 08:40 to 09:50 PDT, on the primary host
-(Apple M4 Max, macOS 27.0.1 build 26A434), shared with other work: the
+(Apple M3 Max, macOS 27.0.1 build 26A434), shared with other work: the
 one-minute load average was 78.1 at 06:15, 10.0 at 07:51 and 10.4 at
 09:08. Tools: Apple clang 21.0.0 (clang-2100.3.34.2), Ruby 4.0.7, zstd
 1.5.7, cm2's `cm2-dis -s`, `cm2-xchg` and `research/lfasl.rb`
@@ -17143,7 +17143,7 @@ SPARCserver 600MP's processor modules, QEMU's default CPU for its
 SS-600MP model, and the CPU models the cm2-qemu installation offers.
 
 **Checked:** 2026-10-29, from about 14:10 to 14:45 PDT, on the primary
-host (Apple M4 Max, macOS 27.0.1 build 26A434). Tools: macOS's curl
+host (Apple M3 Max, macOS 27.0.1 build 26A434). Tools: macOS's curl
 8.7.1 and bsdtar 3.5.3 (libarchive 3.7.4), `shasum -a 256`, `grep` and
 `sed`.
 
@@ -17220,7 +17220,7 @@ takes, the effects of one pass and the measurements.
 
 **Checked:** 2026-10-29, from about 10:30 to 10:42 PDT for the timed
 runs and the profile, and at about 11:41 PDT for a repeat of the
-counting pass, on the primary host (Apple M4 Max, macOS 27.0.1 build
+counting pass, on the primary host (Apple M3 Max, macOS 27.0.1 build
 26A434), shared with other work: the one-minute load average was 6.53
 at 10:30, 7.77 at 10:37, 8.83 at 10:42 and 98.89 at 11:41, when only
 the counting pass, which counts and does not time, ran. Tools: Apple
@@ -17418,7 +17418,7 @@ runs are kept in `historical/qemu/runs/apps-1/`, the scripts in
 `historical/scripts/apps-2026-10-29/`.
 
 **Checked:** 2026-10-29 at about 22:30 PDT to 2026-10-30 at about
-06:10 PDT, on the primary host (Apple M4 Max, macOS 27.0.1 build 26A434), shared with other
+06:10 PDT, on the primary host (Apple M3 Max, macOS 27.0.1 build 26A434), shared with other
 work. Tools: cm2 at 5308f56 built with the default flags (Apple clang
 21.0.0, `-std=c17 -O2 -g`), its `cm2-emu` copied out (SHA-256
 `672a5972e8ede171780a272e3f3610347c898eb736eee61923da3248f7a5d22a`),
@@ -18122,7 +18122,7 @@ board returns, I/O ready, scan-out, sync timing and the 6.1.04 patch,
 configuration and allocation, and the CM-200. It designs nothing.
 
 **Checked:** 2026-10-29, from about 22:20 to 23:10 PDT (05:20 to 06:10
-UTC on 30 October), on the primary host (Apple M4 Max, macOS 27.0.1
+UTC on 30 October), on the primary host (Apple M3 Max, macOS 27.0.1
 build 26A434), shared with other work (one-minute load average 50 to
 100). cm2 at master 5308f56, the `historical/` submodule at 5cbda68a.
 Tools: the chipdocs store at `.chipdocs/` and its MCP tools, code at
@@ -18596,7 +18596,7 @@ the error path. It then tests on the full system, with a research
 build, the answer it recommends.
 
 **Checked:** 2026-10-30, from about 06:00 to 07:15 PDT (13:00 to 14:15
-UTC), on the primary host (Apple M4 Max, macOS 27.0.1 build 26A434),
+UTC), on the primary host (Apple M3 Max, macOS 27.0.1 build 26A434),
 shared with other work (one-minute load average 4 to 30). The code read
 and the run's build are cm2 master 09570ac; the record is written on
 master 7e97ece, which adds section 66 and changes no code. The
@@ -18960,7 +18960,7 @@ is kept in `historical/qemu/runs/xephyr-1/`, the scripts in
 
 **Checked:** 2026-10-30, from about 10:17 to 11:15 PDT (17:17 to 18:15
 UTC); the session ran from 10:23:46 to 10:46:31. Host: the primary host
-(Apple M4 Max, macOS 27.0.1 build 26A434), shared with other work.
+(Apple M3 Max, macOS 27.0.1 build 26A434), shared with other work.
 Tools: cm2 at 45518f2 built with the default flags (Apple clang 21.0.0,
 clang-2100.3.34.2, `-std=c17 -O2 -g`), its `cm2-emu` copied out
 (SHA-256
@@ -19174,7 +19174,7 @@ so this record counts the I/O controls over every word of the image,
 not only the framebuffer routines. It designs nothing.
 
 **Checked:** 2026-10-30, from about 10:00 to 10:25 PDT (17:00 to 17:25
-UTC), on the primary host (Apple M4 Max, macOS 27.0.1 build 26A434),
+UTC), on the primary host (Apple M3 Max, macOS 27.0.1 build 26A434),
 shared with other work (one-minute load average about 22). cm2's
 tools as at master `3b96aa4`, the `historical/` repository at
 `4a567751`. Tools: `research/ucdecode.rb` (SHA-256
@@ -19259,7 +19259,7 @@ calls, the words WCS-SP-4 marks, give one entry per front-end
 macroinstruction (finding 5).
 
 **Checked:** 2026-10-31, from about 02:15 to 03:40 PDT (09:15 to 10:40
-UTC), on the primary host (Apple M4 Max, macOS 27.0.1 build 26A434),
+UTC), on the primary host (Apple M3 Max, macOS 27.0.1 build 26A434),
 shared with other work (one-minute load average 8 to 14). cm2 at master
 `582c763`, the `historical/` repository at `cd310bd1`. Tools: cm2-dis
 built from that tree with Apple clang 21.0.0 (clang-2100.3.34.2)
@@ -19691,7 +19691,7 @@ two different things. This record states what the two docstrings say
 and the open reading. It designs nothing.
 
 **Checked:** 2026-10-31, 22:00 to 22:10 PDT (2026-11-01, 05:00 to 05:10
-UTC), on the primary host (Apple M4 Max, macOS 27.0.1 build 26A434),
+UTC), on the primary host (Apple M3 Max, macOS 27.0.1 build 26A434),
 shared with other work (one-minute load average about 13). The files
 were read as text with `grep` and `shasum -a 256`; BETA p. 16 was read
 through the chipdocs index of the scan and its OCR checked against

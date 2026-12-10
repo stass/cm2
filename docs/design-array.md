@@ -9702,7 +9702,7 @@ the step's hot path.
 take pays the step bus by bus, whose per-chip drive slots and resolution
 cost tens of microseconds a bundle at 8,192 processors and hundreds at
 65,536 (host measurements §6, §25). Host measurements §25 measured
-what the rule of section 6.12 moves, before and after it (Apple M4 Max,
+what the rule of section 6.12 moves, before and after it (Apple M3 Max,
 Apple clang 21.0.0, `-O2 -g`, default fast paths, one shard, median of
 5, load averages 8 to 15). Those measurements precede the lanes' fill,
 which takes about 30% off the step bus by bus of a bundle whose chips
@@ -9844,7 +9844,7 @@ the one-pass step and the fill.
 
 Host measurements §29 measured both steps on the workloads of
 `design-router.md` §12.4 (`cm2-bench -r 5`, medians of five, two
-passes; Apple M4 Max, Apple clang 21.0.0, `-O2 -g`, one shard, load
+passes; Apple M3 Max, Apple clang 21.0.0, `-O2 -g`, one shard, load
 averages 9.5 to 19.4), the step bus by bus at master `f55f067`, with
 the lanes' fill, and the one pass on it. Per latching bundle, the
 workloads' LOADBs taken out:
@@ -9890,7 +9890,7 @@ benchmarks' savings above are the measure.
 ### 12.2 Numbers
 
 The cost model's measured inputs come from scratch kernels run on the
-primary host (Apple M4 Max; Apple clang 21.0.0, `-std=c17 -O2`; one
+primary host (Apple M3 Max; Apple clang 21.0.0, `-std=c17 -O2`; one
 thread; inputs resident in the first- or second-level cache). Host
 measurements §1 records their sources, workloads, runs and conditions,
 and §2 a re-check. The figures this document uses are the first

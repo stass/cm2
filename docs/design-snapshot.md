@@ -3976,7 +3976,7 @@ next yield's time.
 and `snapshot-restore-written`: a fresh machine and one whose every
 memory word holds a pattern, at the smallest configuration and at
 65,536 × 64 Kbit, saved to and restored from a file in `$TMPDIR`. Host
-Apple M4 Max, clang with the build's `-O2`, the default fast paths; the
+Apple M3 Max, clang with the build's `-O2`, the default fast paths; the
 first measurement is the baseline the next change compares with
 (design §13). If the budgets fail, the remedy is a fast path for the
 memory fields that encodes whole rows from the engine's packed words,

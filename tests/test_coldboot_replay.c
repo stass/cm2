@@ -3899,7 +3899,7 @@ static const struct {
  * Without any one of them the array executes every bundle processor by
  * processor (drain() and execute_bundle()), and the gang's 65,536
  * processors take more than 15 minutes a set. On the primary host, an
- * Apple M4 Max: with the ten sets that run it side by side at a load of
+ * Apple M3 Max: with the ten sets that run it side by side at a load of
  * about 10, the default set's job took 49 s and each other set's, which
  * replays the default set too, 95 to 99 s; with 13 sets side by side at
  * a load of 57 to 84, each of those three ran past 15 minutes. The set
@@ -3979,7 +3979,7 @@ test_replay_gang(test_context_t *context)
  * answers and end as the default set did: the same answers and waits at
  * the same microcycles and modeled time, the same inference record and
  * the same machine state, memory included. On the primary host, an
- * Apple M4 Max, with five sets side by side and a load that rose from
+ * Apple M3 Max, with five sets side by side and a load that rose from
  * 10 to 200 under other work, the case took 18 s without any fast path,
  * the default set's bounded replay for reference included, and 5 to
  * 14 s under the other sets.

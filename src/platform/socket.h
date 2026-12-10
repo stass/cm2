@@ -52,7 +52,7 @@ ssize_t		cm2_socket_send(int fd, const void *bytes, size_t length);
  * read, fails with EAGAIN instead of waiting. The descriptor's flag is
  * used rather than MSG_DONTWAIT, which the primary host ignores on
  * AF_UNIX stream sockets (a send with it still blocks; measured on macOS
- * 27, Apple M4 Max). CM2_ERR_IO on failure.
+ * 27, Apple M3 Max). CM2_ERR_IO on failure.
  */
 cm2_status_t	cm2_socket_nonblocking(int fd, cm2_error_t *error);
 

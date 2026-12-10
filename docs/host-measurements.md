@@ -8,7 +8,7 @@
 18 re-stated from an earlier record of that day), 2026-10-30 UTC
 (sections 20, 20.1, 20.2, 21 to 23, 23.1, 24, 25, 25.1 and 26) and
 2026-10-31 UTC (sections 27, 28, 28.1 and 29).
-**Host:** Apple M4 Max, 12 performance and 4 efficiency cores, macOS
+**Host:** Apple M3 Max, 12 performance and 4 efficiency cores, macOS
 27.0.1 (build 26A434).
 **Tools:** Apple clang 21.0.0 (clang-2100.3.34.2); Ruby 4.0.7; for
 section 7, awklog `c0e57ed`, BWK awk 20200816, mawk 1.3.4 and gawk 5.4.1;
@@ -2108,7 +2108,7 @@ bound the viewer's test checks.
 `f62501898b79936a07c97759502138a20a0761272b1a2b9f1680f5e81090cda6`, as
 in section 15, loading the tree's `tools/panel/lib`.
 
-**Tools.** Homebrew Ruby 4.0.7, on the primary host (Apple M4 Max).
+**Tools.** Homebrew Ruby 4.0.7, on the primary host (Apple M3 Max).
 
 **Run.** In the tree's root:
 
@@ -3399,7 +3399,7 @@ read through `cm2_array_read()`, on standard error after the replay.
 **Build.** `make -j8 build/default/bin/cm2-bench
 build/default/bin/cm2-emu` in each tree: Apple clang 21.0.0
 (clang-2100.3.34.2), `-std=c17 -O2 -g`, no LTO; macOS 27.0.1 (26A434),
-Darwin 27.0.0, arm64, Apple M4 Max.
+Darwin 27.0.0, arm64, Apple M3 Max.
 
 **Workloads** (`design-array.md` §12.4): `lights-strobe`, whose mixes
 put a STORE every N bundles into `array-lls`'s adds, with LATCH-LED
@@ -3576,7 +3576,7 @@ are the sizes of the channel's RGB-TILE, 3,096 bytes, and of its FRAME,
 **Sources.** `research/launcher/sndbufprobe.rb`, SHA-256
 `265c88b252e77893f445fb621a978c77da3c9f1cf1fc7d0e685a987ede6f74a9`.
 
-**Tools.** Homebrew Ruby 4.0.7, on the primary host (Apple M4 Max,
+**Tools.** Homebrew Ruby 4.0.7, on the primary host (Apple M3 Max,
 macOS 27.0.1 build 26A434, Darwin 27.0.0). The kernel's limits, read
 with `sysctl`: `kern.ipc.maxsockbuf` 8,388,608, and
 `net.local.stream.sendspace` and `net.local.stream.recvspace` 8,192
@@ -3752,7 +3752,7 @@ benchmarks.
 
 **Build.** `make -j4 build/default/bin/cm2-emu` (and `cm2-bench`) in
 each tree: Apple clang 21.0.0 (clang-2100.3.34.2), `-std=c17 -O2 -g`,
-no LTO; macOS 27.0.1 (26A434), Darwin 27.0.0, arm64, Apple M4 Max.
+no LTO; macOS 27.0.1 (26A434), Darwin 27.0.0, arm64, Apple M3 Max.
 `mach_absolute_time()`'s timebase was 125/3 ns a tick (24 MHz). In a
 separate loop of 10^8 calls, five trials, one call cost 5.64 to 5.73 ns.
 
@@ -4187,7 +4187,7 @@ the replays. Each matched the SHA-256 section 27 gives:
 **Build.** `make -j4 build/default/bin/cm2-bench
 build/default/bin/cm2-emu` in each tree: Apple clang 21.0.0
 (clang-2100.3.34.2), `-std=c17 -O2 -g`, no LTO; macOS 27.0.1 (26A434),
-Darwin 27.0.0, arm64, Apple M4 Max.
+Darwin 27.0.0, arm64, Apple M3 Max.
 
 **Workloads** (`design-array.md` §12.4): `sprint-transpose`, whose 32
 memory-bus writes of every 64 bundles are SOPs beside NOPs that the
@@ -4591,7 +4591,7 @@ the replays. Each matched the SHA-256 section 27 gives.
 **Build.** `make -j4 build/default/bin/cm2-bench
 build/default/bin/cm2-emu` in each tree: Apple clang 21.0.0
 (clang-2100.3.34.2), `-std=c17 -O2 -g`, no LTO; macOS 27.0.1 (26A434),
-Darwin 27.0.0, arm64, Apple M4 Max.
+Darwin 27.0.0, arm64, Apple M3 Max.
 
 **Workloads** (`design-router.md` §12.4, `design-array.md` §12.4):
 `news-shift`, per bit a LOADB and 32 NEWS STOREs that latch;
@@ -4915,7 +4915,7 @@ built there, or built in the branch's worktree:
 
 **Build.** `make -j4 build/default/bin/cm2-bench`: Apple clang 21.0.0
 (clang-2100.3.34.2), `-std=c17 -O2 -g`, no LTO; macOS 27.0.1 (26A434),
-Darwin 27.0.0, arm64, Apple M4 Max.
+Darwin 27.0.0, arm64, Apple M3 Max.
 
 **Runs.** `cm2-bench -r 5 -p N workload ...`, the median of five runs
 under the default set on one shard, at 8,192 processors in one section

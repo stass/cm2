@@ -8857,7 +8857,7 @@ formation, cost model and array. The numbers, each with its kind:
 - **A stepped slot of the display's address scan:** 388 to 396 ns on
   8,192 processors and one sequencer, 652 ns on 32,768 and two,
   1,174 to 1,266 ns on 65,536 and four. *Measured:* research survey
-  §65, finding 5: one run each, Apple M4 Max, Apple clang 21.0.0,
+  §65, finding 5: one run each, Apple M3 Max, Apple clang 21.0.0,
   `-O2 -g`, one-minute load averages 6.5 to 8.8, memory that holds
   nothing, idle skipping and run-ahead on.
 - **The interpreter's share of that slot:** `seq_compute()` 18.7% on

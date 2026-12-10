@@ -3209,7 +3209,7 @@ per ROUTE (estimated: about 41,000 operations at the stand-in's rate
 of section 12.2, about 84 operations per chip in 33 µs), against the 0.84
 to 0.85 ms per ROUTE that `router-route` measured at that size on a
 workload that drew snarf codes 4 and 7 as 0, and 0.83 to 1.09 ms on one
-that drew latch deliver too (Apple M4 Max, Apple clang 21.0.0, `-O2 -g`,
+that drew latch deliver too (Apple M3 Max, Apple clang 21.0.0, `-O2 -g`,
 median of five; `TODO.md`, the ROUTE cost item). Memory: the stages
 add three bytes per chip to each router state, 12 KiB per state and 24 KiB for the two at
 4,096 chips, and 12 KiB to a snapshot. A LOADA with BSEL declares no
@@ -3350,7 +3350,7 @@ their wire outputs and one ROUTE, and a forward petit cycle about 150 to
 about nine tenths of it, so the router's own budgets are not what limits
 a send.
 
-Measured with the full router (host measurements §27; Apple M4 Max,
+Measured with the full router (host measurements §27; Apple M3 Max,
 Apple clang 21.0.0, `-O2 -g`, `cm2-bench -r 5`, one shard, two passes,
 load averages 7 to 8), on the step bus by bus: a latching LOADB under
 WDS 19 costs 38.2 µs at 8,192 processors and 309 µs at 65,536 in four

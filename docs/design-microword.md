@@ -3095,7 +3095,7 @@ the fast path on is a load from one decoded word. Parsing is linear in
 the file, and a digest is a 1 MiB serialization and one SHA-256.
 
 **Numbers.** From scratch stand-ins for the generated code (host
-measurements §4: Apple M4 Max, macOS 27.0.1, Apple clang 21.0.0,
+measurements §4: Apple M3 Max, macOS 27.0.1, Apple clang 21.0.0,
 `-std=c17 -O2`, 65,536 pseudo-random words, the range of three runs):
 
 | Quantity | Measured | Budget |

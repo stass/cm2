@@ -262,7 +262,7 @@ and says whether each is rejected, that is, fails at least one of them.
 Both exit with status 1 when a criterion fails or a wrong layout is not
 rejected. `show` decodes single addresses of one layout (`primary` or
 `alternate`). The reader refuses a table in which any field or directive
-lacks a citation of a declared source. On an Apple M4 Max with Ruby 4.0.7,
+lacks a citation of a declared source. On an Apple M3 Max with Ruby 4.0.7,
 on the 1.8 MB 6.1.04 image, a run of `check` takes about 14 s and
 `controls` about 22 s.
 The tool states in its header the readings it makes that are inferences.
